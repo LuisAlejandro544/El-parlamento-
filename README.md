@@ -9,7 +9,7 @@ Videojuego móvil de simulación política construido con **Rust 1.101.0**, **Lu
 | **Godot Engine** | `4.8` (stable) | UI móvil en GDScript, mapa interactivo, rasterización SVG y render Vulkan 1.1 / GLES 3.0 |
 | **Rust** | `1.101.0` (edition 2024) | Núcleo de simulación en tiempo real, D'Hondt, generador SVG/nombres y GDExtension |
 | **Lua** | `5.5.1` (`mlua 0.12.3` vendored) | Reglas de ideologías, impacto económico/fiscal de leyes, IA CPU y eventos |
-| **godot-rust (gdext)** | `0.5.6` (`api-4-8`) | Enlace nativo GDExtension para Android `arm64-v8a` y `armeabi-v7a` |
+| **godot-rust (gdext)** | `0.5.6` (`api-4-7`) | Enlace nativo GDExtension para Android `arm64-v8a` y `armeabi-v7a` (compatible con Godot 4.8) |
 | **Python** | `3.11+` | Script `tools/build_world_map.py` para optimizar los GeoJSON mundiales |
 
 ## Decisión de UI: GDScript vs C#
