@@ -20,8 +20,9 @@ godot_bridge = ["dep:godot"]
 
 [dependencies]
 # Enlace oficial GDExtension para Godot 4 (licencia MPL-2.0, compatible con apps cerradas).
-# godot 0.5.6 expone hasta api-4-7 (compatible hacia adelante con Godot 4.8).
-godot = { version = "0.5.6", features = ["api-4-7"], optional = true }
+# Fijado al commit de gdext que incluye alineación de 8 bytes para OpaqueVariant en
+# Android 32 bits (armv7-linux-androideabi, PR #1732) y soporte nativo api-4-8 (PR #1743).
+godot = { git = "https://github.com/godot-rust/gdext", rev = "0d0db0ac0a22dd34a606241f76e3b1ffa64709e9", features = ["api-4-8"], optional = true }
 # Motor Lua 5.5.1 compilado estáticamente (vendored) para Android 32/64 bits sin libs externas
 mlua = { version = "0.12.3", features = ["lua55", "vendored", "serde"] }
 # Serialización JSON para guardar partidas, cargar mapas y comunicar snapshots a GDScript
