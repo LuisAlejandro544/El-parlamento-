@@ -204,6 +204,7 @@ pub fn build_portrait_svg(
         rx = rx,
         eye_y = eye_y,
         eye_color = eye_color,
+        hair = hair,
         lbx1 = lx - 5.2,
         lby1 = brow_y + brow_tilt * 0.4,
         lbx2 = lx + 4.8,
