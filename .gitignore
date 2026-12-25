@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Archivos pesados del mapa (se regeneran en GitHub Actions con tools/generate_map_assets.py)
+tools/raw_geo/
+godot_project/data/map/*.glb
+godot_project/data/map/*.gltf
+godot_project/data/map/*.bin
+godot_project/data/map/world_*.json
+godot_project/data/map/playable/*.json
+

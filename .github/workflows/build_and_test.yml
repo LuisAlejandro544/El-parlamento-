@@ -1,0 +1,125 @@
+# Flujo automático de GitHub Actions para Pulso Cívico.
+#
+# Propósito y lógica:
+# - Permite compilar, probar y generar el APK Android universal (32 bits + 64 bits)
+#   sin necesidad de PC, ideal para trabajar desde el teléfono.
+# - Ejecuta `cargo check`, pruebas unitarias `cargo test` y `cargo clean`
+#   cumpliendo la regla de mantener limpio el directorio target en pruebas.
+# - Compila Rust 1.101.0 con Lua 5.5.1 vendored para arm64-v8a y armeabi-v7a,
+#   copia las librerías .so dentro de godot_project/bin/android/ y exporta el APK
+#   con Godot 4.8 listo para subir a Uptodown u otras tiendas de APK.
+
+name: Compilar y Testear Pulso Cívico (Rust 1.101 + Lua 5.5 + Godot 4.8)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  RUST_VERSION: "1.101.0"
+  GODOT_VERSION: "4.8"
+  GODOT_STATUS: "stable"
+  ANDROID_NDK_VERSION: "27.2.12479018"
+
+jobs:
+  rust_unit_tests:
+    name: Pruebas Rust + Lua 5.5.1 (check, test, clean)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust ${{ env.RUST_VERSION }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy, rustfmt
+
+      - name: Verificar sintaxis y tipos (cargo check)
+        working-directory: rust_core
+        run: cargo check --no-default-features --all-targets
+
+      - name: Ejecutar pruebas unitarias (sin objetivo APK / target persistente)
+        working-directory: rust_core
+        run: cargo test --no-default-features -- --nocapture
+
+      - name: Validar sintaxis de scripts Python (mapa JSON, GLB y limpieza)
+        run: python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/clean_heavy_assets.py
+
+      - name: Limpiar caché de compilación (cargo clean)
+        working-directory: rust_core
+        run: cargo clean
+
+  build_android_apk:
+    name: Compilar APK Universal Android (arm64-v8a + armeabi-v7a)
+    needs: rust_unit_tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust ${{ env.RUST_VERSION }} con targets 32/64 bits
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Configurar Android SDK y NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar NDK y cargo-ndk
+        run: |
+          sdkmanager "ndk;${ANDROID_NDK_VERSION}" "build-tools;35.0.0" "platforms;android-35"
+          cargo install cargo-ndk --locked
+
+      - name: Compilar Rust 1.101 + Lua 5.5.1 para arm64-v8a (64 bits) y armeabi-v7a (32 bits)
+        working-directory: rust_core
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}
+        run: |
+          mkdir -p ../godot_project/bin/android/arm64-v8a
+          mkdir -p ../godot_project/bin/android/armeabi-v7a
+          cargo ndk -t arm64-v8a -t armeabi-v7a --platform 24 build --release
+          cp target/aarch64-linux-android/release/libpulso_civico_core.so ../godot_project/bin/android/arm64-v8a/
+          cp target/armv7-linux-androideabi/release/libpulso_civico_core.so ../godot_project/bin/android/armeabi-v7a/
+
+      - name: Limpiar target de Rust tras copiar binarios (.so)
+        working-directory: rust_core
+        run: cargo clean
+
+      - name: Descargar Godot ${{ env.GODOT_VERSION }} y plantillas de exportación Android
+        run: |
+          mkdir -p /tmp/godot dist
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip" -O /tmp/godot/godot.zip
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz" -O /tmp/godot/templates.tpz
+          unzip -q /tmp/godot/godot.zip -d /tmp/godot/
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl/
+          mv /tmp/godot/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/"
+          chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64"
+
+      - name: Generar mapa 3D (.glb) y JSONs de países si faltan en el repo
+        run: |
+          if [ ! -f godot_project/data/map/world_political_map.glb ] || [ ! -f godot_project/data/map/playable/MEX.json ]; then
+            python3 -m pip install -r tools/requirements.txt
+            python3 tools/generate_map_assets.py --skip-if-present
+          else
+            echo "Los archivos .glb y .json de países ya existen en el repositorio."
+          fi
+
+      - name: Exportar APK Universal (Vulkan 1.1 + OpenGL ES 3.0)
+        run: |
+          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
+            --headless \
+            --path godot_project \
+            --export-release "Android APK (32 y 64 bits)" \
+            ../dist/pulso_civico_universal.apk
+
+      - name: Subir APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulso-civico-android-universal-apk
+          path: dist/pulso_civico_universal.apk
