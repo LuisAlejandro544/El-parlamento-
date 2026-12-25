@@ -67,18 +67,39 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: aarch64-linux-android,armv7-linux-androideabi
 
-      - name: Configurar Android SDK y NDK
-        uses: android-actions/setup-android@v3
+      - name: Instalar JDK 17 (requerido por Gradle y firma APK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
 
-      - name: Instalar NDK y cargo-ndk
+      - name: Configurar Android SDK y NDK (sin paquete obsoleto 'tools')
         run: |
-          sdkmanager "ndk;${ANDROID_NDK_VERSION}" "build-tools;35.0.0" "platforms;android-35"
-          cargo install cargo-ndk --locked
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "${SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          if [ -z "${SDKMANAGER}" ] || [ ! -x "${SDKMANAGER}" ]; then
+            echo "No se encontró sdkmanager en ${SDK_ROOT}"
+            exit 1
+          fi
+          echo "Usando sdkmanager: ${SDKMANAGER}"
+          yes | "${SDKMANAGER}" --licenses > /dev/null || true
+          "${SDKMANAGER}" --install "ndk;${ANDROID_NDK_VERSION}" "build-tools;35.0.0" "platforms;android-35" "platform-tools"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
+          echo "${SDK_ROOT}/platform-tools" >> "${GITHUB_PATH}"
+          echo "$(dirname "${SDKMANAGER}")" >> "${GITHUB_PATH}"
+
+      - name: Instalar cargo-ndk
+        run: cargo install cargo-ndk --locked
 
       - name: Compilar Rust 1.101 + Lua 5.5.1 para arm64-v8a (64 bits) y armeabi-v7a (32 bits)
         working-directory: rust_core
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}
         run: |
           mkdir -p ../godot_project/bin/android/arm64-v8a
           mkdir -p ../godot_project/bin/android/armeabi-v7a
@@ -92,26 +113,73 @@ jobs:
 
       - name: Descargar Godot ${{ env.GODOT_VERSION }} y plantillas de exportación Android
         run: |
-          mkdir -p /tmp/godot dist
+          mkdir -p /tmp/godot dist "$HOME/.config/godot"
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip" -O /tmp/godot/godot.zip
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz" -O /tmp/godot/templates.tpz
           unzip -q /tmp/godot/godot.zip -d /tmp/godot/
-          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          mkdir -p "$TPL_DIR"
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl/
-          mv /tmp/godot/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/"
+          mv /tmp/godot/tpl/templates/* "$TPL_DIR/"
           chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64"
+          # Instalar plantilla Gradle de Android (requerida por use_gradle_build=true)
+          mkdir -p godot_project/android/build
+          unzip -qo "$TPL_DIR/android_source.zip" -d godot_project/android/build/
+          chmod +x godot_project/android/build/gradlew || true
+          echo "${GODOT_VERSION}.${GODOT_STATUS}" > godot_project/android/.build_version
+          # Configurar rutas SDK/JDK en Godot headless
+          cat <<EOF > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres"
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+          cp "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" "$HOME/.config/godot/editor_settings-4.tres"
 
       - name: Generar mapa 3D (.glb) y JSONs de países si faltan en el repo
         run: |
           if [ ! -f godot_project/data/map/world_political_map.glb ] || [ ! -f godot_project/data/map/playable/MEX.json ]; then
-            python3 -m pip install -r tools/requirements.txt
-            python3 tools/generate_map_assets.py --skip-if-present
+            python3 -m venv /tmp/geo_venv
+            /tmp/geo_venv/bin/pip install --upgrade pip
+            /tmp/geo_venv/bin/pip install -r tools/requirements.txt
+            /tmp/geo_venv/bin/python tools/generate_map_assets.py --skip-if-present
+            rm -rf /tmp/geo_venv
           else
             echo "Los archivos .glb y .json de países ya existen en el repositorio."
           fi
 
+      - name: Preparar firma keystore para exportar APK release
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          KS_PATH="/tmp/pulso_civico_release.keystore"
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASS}" ]; then
+            echo "${KEYSTORE_B64}" | base64 --decode > "${KS_PATH}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=${KEY_ALIAS}" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASS=${KEY_PASS}" >> "${GITHUB_ENV}"
+            echo "Usando keystore de release configurado en GitHub Secrets."
+          else
+            keytool -genkeypair -v -keystore "${KS_PATH}" -alias pulsocivico \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass pulsocivico123 -keypass pulsocivico123 \
+              -dname "CN=Pulso Civico, OU=CI, O=Pulso Civico, L=CDMX, S=CDMX, C=MX"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=pulsocivico" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASS=pulsocivico123" >> "${GITHUB_ENV}"
+            echo "Aviso: no hay Secrets de firma; se generó un keystore temporal para pruebas."
+          fi
+
       - name: Exportar APK Universal (Vulkan 1.1 + OpenGL ES 3.0)
         run: |
+          mkdir -p dist
+          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
+            --headless \
+            --path godot_project \
+            --import
           "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
             --headless \
             --path godot_project \
