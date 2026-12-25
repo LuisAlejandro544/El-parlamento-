@@ -54,7 +54,8 @@ impl PoliticalSimulation {
             supermajority_ratio: parsed["supermajority_ratio"].as_f64().unwrap_or(0.6667) as f32,
         };
 
-        let mut rng = DetRng::new(seed);
+        let effective_seed = if seed == 0 { rand::random::<u64>() } else { seed };
+        let mut rng = DetRng::new(effective_seed);
         let mut states = Vec::new();
         if let Some(arr) = parsed["states"].as_array() {
             for s in arr {
@@ -102,7 +103,7 @@ impl PoliticalSimulation {
         };
 
         let mut state = GameState {
-            seed,
+            seed: effective_seed,
             country: meta,
             day: 0,
             hour: 9.0,
@@ -154,10 +155,13 @@ impl PoliticalSimulation {
             return Err(format!("No existe el partido {party_id}"));
         }
         self.state.player_party_id = party_id.to_string();
+        let player_ideo = self.player_ideology();
         for p in &mut self.state.parties {
             p.is_player = p.id == party_id;
-            p.relation_with_player = if p.is_player { 1.0 } else {
-                0.6 - p.ideology.distance(&self.player_ideology()) * 1.1
+            p.relation_with_player = if p.is_player {
+                1.0
+            } else {
+                0.6 - p.ideology.distance(&player_ideo) * 1.1
             };
         }
         Ok(())
@@ -933,16 +937,21 @@ impl PoliticalSimulation {
             };
 
             if let Some(win_party) = self.state.parties.iter().find(|p| p.id == final_winner_id) {
-                self.state.president.leader = win_party.leader.clone();
-                self.state.president.approval_rating = (win_party.national_support + 14.0).clamp(38.0, 74.0);
-                self.state.president.term_start_day = self.state.day;
+                let win_leader = win_party.leader.clone();
+                let win_support = win_party.national_support;
+                let win_party_name = win_party.name.clone();
+                let win_leader_name = win_leader.full_name.clone();
+                let country_name = self.state.country.name.clone();
                 let term_days = (self.state.country.presidential_term_years as u64) * 365;
+                self.state.president.leader = win_leader;
+                self.state.president.approval_rating = (win_support + 14.0).clamp(38.0, 74.0);
+                self.state.president.term_start_day = self.state.day;
                 self.state.president.term_end_day = self.state.day + term_days;
                 self.state.president.next_election_day = self.state.day + term_days;
                 self.push_news(
                     "Elecciones",
-                    format!("{} gana la presidencia de {}", win_party.name, self.state.country.name),
-                    format!("Asume {} con {:.1}% de respaldo nacional.", win_party.leader.full_name, winner_pct),
+                    format!("{} gana la presidencia de {}", win_party_name, country_name),
+                    format!("Asume {} con {:.1}% de respaldo nacional.", win_leader_name, winner_pct),
                 );
             }
         }
@@ -996,10 +1005,11 @@ impl PoliticalSimulation {
                 clauses,
                 false,
             );
-            // Asigna la autoría inicial al oficialismo
-            if let Some(b) = self.state.active_bills.last_mut() {
-                b.proposer_party_id = self.state.president.leader.party_id.clone();
-                b.projected_yes_pct = self.estimate_bill_support(b);
+            // Asigna la autoría inicial al oficialismo y recalcula proyección sin conflicto de borrow
+            if let Some(mut bill) = self.state.active_bills.pop() {
+                bill.proposer_party_id = self.state.president.leader.party_id.clone();
+                bill.projected_yes_pct = self.estimate_bill_support(&bill);
+                self.state.active_bills.push(bill);
             }
         }
     }

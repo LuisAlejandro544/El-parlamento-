@@ -127,7 +127,7 @@ pub fn build_portrait_svg(
         let bx1 = 50.0 - eye_sep + 6.5;
         let bx2 = 50.0 + eye_sep - 6.5;
         format!(
-            r#"<g fill="none" stroke="#2B3038" stroke-width="1.6"><rect x="{lx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><rect x="{rx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><line x1="{bx1:.1}" y1="{eye_y:.1}" x2="{bx2:.1}" y2="{eye_y:.1}"/></g>"#
+            r##"<g fill="none" stroke="#2B3038" stroke-width="1.6"><rect x="{lx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><rect x="{rx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><line x1="{bx1:.1}" y1="{eye_y:.1}" x2="{bx2:.1}" y2="{eye_y:.1}"/></g>"##
         )
     } else {
         String::new()
@@ -139,12 +139,12 @@ pub fn build_portrait_svg(
         )
     } else {
         format!(
-            r#"<path d="M40,78 Q50,86 60,78 L58,83 Q50,91 42,83 Z" fill="{shirt}"/><circle cx="36" cy="87" r="2.6" fill="{accent}" stroke="#FFFFFF" stroke-width="0.6"/>"#
+            r##"<path d="M40,78 Q50,86 60,78 L58,83 Q50,91 42,83 Z" fill="{shirt}"/><circle cx="36" cy="87" r="2.6" fill="{accent}" stroke="#FFFFFF" stroke-width="0.6"/>"##
         )
     };
 
     let wrinkle_svg = if age >= 50 {
-        r#"<path d="M37,39 Q50,37 63,39" fill="none" stroke="#5E402B" stroke-opacity="0.22" stroke-width="1.1"/>"#
+        r##"<path d="M37,39 Q50,37 63,39" fill="none" stroke="#5E402B" stroke-opacity="0.22" stroke-width="1.1"/>"##
     } else {
         ""
     };
@@ -157,34 +157,34 @@ pub fn build_portrait_svg(
 
     format!(
         concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"#,
-            r#"<rect width="100" height="100" rx="14" fill="{bg}"/>"#,
-            r#"<rect x="0" y="92" width="100" height="8" fill="{accent}" fill-opacity="0.88"/>"#,
-            r#"<circle cx="50" cy="48" r="38" fill="#FFFFFF" fill-opacity="0.45"/>"#,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
+            r##"<rect width="100" height="100" rx="14" fill="{bg}"/>"##,
+            r##"<rect x="0" y="92" width="100" height="8" fill="{accent}" fill-opacity="0.88"/>"##,
+            r##"<circle cx="50" cy="48" r="38" fill="#FFFFFF" fill-opacity="0.45"/>"##,
             "{back_hair}",
-            r#"<path d="M12,100 C14,82 28,74 50,74 C72,74 86,82 88,100 Z" fill="{suit}"/>"#,
-            r#"<polygon points="36,76 64,76 58,100 42,100" fill="{shirt}"/>"#,
-            r#"<polygon points="32,76 46,98 37,100 26,82" fill="#1C2833" fill-opacity="0.35"/>"#,
-            r#"<polygon points="68,76 54,98 63,100 74,82" fill="#1C2833" fill-opacity="0.35"/>"#,
+            r##"<path d="M12,100 C14,82 28,74 50,74 C72,74 86,82 88,100 Z" fill="{suit}"/>"##,
+            r##"<polygon points="36,76 64,76 58,100 42,100" fill="{shirt}"/>"##,
+            r##"<polygon points="32,76 46,98 37,100 26,82" fill="#1C2833" fill-opacity="0.35"/>"##,
+            r##"<polygon points="68,76 54,98 63,100 74,82" fill="#1C2833" fill-opacity="0.35"/>"##,
             "{tie_or_pin}",
-            r#"<rect x="42.5" y="64" width="15" height="16" rx="4" fill="{skin}"/>"#,
-            r#"<ellipse cx="42.5" cy="70" rx="10" ry="6" fill="#000000" fill-opacity="0.06"/>"#,
-            r#"<ellipse cx="{ear_lx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"#,
-            r#"<ellipse cx="{ear_rx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"#,
-            r#"<ellipse cx="50" cy="48.5" rx="{head_rx:.1}" ry="{head_ry:.1}" fill="{skin}"/>"#,
+            r##"<rect x="42.5" y="64" width="15" height="16" rx="4" fill="{skin}"/>"##,
+            r##"<ellipse cx="42.5" cy="70" rx="10" ry="6" fill="#000000" fill-opacity="0.06"/>"##,
+            r##"<ellipse cx="{ear_lx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"##,
+            r##"<ellipse cx="{ear_rx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"##,
+            r##"<ellipse cx="50" cy="48.5" rx="{head_rx:.1}" ry="{head_ry:.1}" fill="{skin}"/>"##,
             "{wrinkles}",
             "{beard}",
-            r#"<path d="M50,48 L48.2,57.5 L52.0,57.5" fill="none" stroke="#4D3322" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>"#,
-            r#"<ellipse cx="{lx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"#,
-            r#"<ellipse cx="{rx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"#,
-            r#"<circle cx="{lx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"#,
-            r#"<circle cx="{rx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"#,
-            r#"<line x1="{lbx1:.1}" y1="{lby1:.1}" x2="{lbx2:.1}" y2="{lby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"#,
-            r#"<line x1="{rbx1:.1}" y1="{rby1:.1}" x2="{rbx2:.1}" y2="{rby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"#,
-            r#"<path d="M42.5,{mouth_y:.1} Q50,{mouth_ctrl:.1} 57.5,{mouth_y:.1}" fill="none" stroke="#6E3B35" stroke-width="2.0" stroke-linecap="round"/>"#,
+            r##"<path d="M50,48 L48.2,57.5 L52.0,57.5" fill="none" stroke="#4D3322" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>"##,
+            r##"<ellipse cx="{lx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"##,
+            r##"<ellipse cx="{rx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"##,
+            r##"<circle cx="{lx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"##,
+            r##"<circle cx="{rx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"##,
+            r##"<line x1="{lbx1:.1}" y1="{lby1:.1}" x2="{lbx2:.1}" y2="{lby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"##,
+            r##"<line x1="{rbx1:.1}" y1="{rby1:.1}" x2="{rbx2:.1}" y2="{rby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"##,
+            r##"<path d="M42.5,{mouth_y:.1} Q50,{mouth_ctrl:.1} 57.5,{mouth_y:.1}" fill="none" stroke="#6E3B35" stroke-width="2.0" stroke-linecap="round"/>"##,
             "{front_hair}",
             "{glasses}",
-            r#"</svg>"#
+            r##"</svg>"##
         ),
         size = size,
         bg = bg,
