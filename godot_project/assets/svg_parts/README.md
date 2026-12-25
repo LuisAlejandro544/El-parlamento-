@@ -2,10 +2,20 @@
 
 Esta carpeta contiene piezas SVG individuales (cabello, rostro, traje, gafas)
 que sirven como guía visual y referencia de diseño. En tiempo de ejecución, el
-módulo Rust `rust_core/src/svg_portrait.rs` ensambla proceduralmente retratos
-SVG completos combinando tonos de piel, formas faciales, peinados, barba/bigote,
-gafas, trajes y corbatas/distintivos del partido a partir de la semilla única de
-cada persona.
+módulo Rust `rust_core/src/svg_portrait.rs` genera proceduralmente tres tipos de
+gráficos vectoriales SVG:
+
+1. **`build_portrait_svg`**: retrato de busto detallado (tonos de piel, formas
+   faciales, peinados, barba/bigote, gafas, trajes y corbatas/distintivos) para
+   tarjetas de perfil y creación del Secretario General.
+2. **`build_mini_person_svg`**: icono compacto y plano de busto de persona para
+   listas de miembros del partido, barra inferior, negociación de coaliciones y
+   filas reducidas.
+3. **`build_party_logo_svg`**: logotipo de silueta de grupo de 3 personas
+   teñido dinámicamente con el color hexadecimal de cada partido para tarjetas
+   de partido, barra superior, coaliciones y barras de votación parlamentaria
+   (**A favor / Abstención / En contra**).
 
 Godot 4.8 rasteriza cada SVG en memoria con `Image.load_svg_from_string()` y lo
-cachea como `ImageTexture`, funcionando igual en **OpenGL ES 3.0** y **Vulkan 1.1**.
+guarda en la caché LRU compartida de `GameBridge` como `ImageTexture`,
+funcionando igual en **OpenGL ES 3.0** y **Vulkan 1.1**.

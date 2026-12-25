@@ -11,6 +11,7 @@ extends Node
 signal screen_changed(screen_id: String)
 
 const SCREEN_TITLE := "title"
+const SCREEN_NEW_GAME := "new_game"
 const SCREEN_PARTY_SETUP := "party_setup"
 const SCREEN_WORLD_MAP := "world_map"
 const SCREEN_PARTY := "party"
@@ -21,6 +22,7 @@ const SCREEN_SETTINGS := "settings"
 
 const SCENE_PATHS := {
 	SCREEN_TITLE: "res://scenes/screens/title_screen.tscn",
+	SCREEN_NEW_GAME: "res://scenes/screens/new_game_screen.tscn",
 	SCREEN_PARTY_SETUP: "res://scenes/screens/party_setup_screen.tscn",
 	SCREEN_WORLD_MAP: "res://scenes/screens/world_map_screen.tscn",
 	SCREEN_PARTY: "res://scenes/screens/party_screen.tscn",

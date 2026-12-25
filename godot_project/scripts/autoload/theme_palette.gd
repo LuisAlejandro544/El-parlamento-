@@ -31,19 +31,29 @@ func make_card_style(bg: Color = SURFACE_CARD, border: Color = BORDER_CRISP, rad
 	s.set_content_margin_all(pad)
 	return s
 
-func make_button_style(bg: Color, border: Color = Color(0, 0, 0, 0.12), radius: int = 10) -> StyleBoxFlat:
+func safe_color(hex: String, fallback: Color = ACCENT_BLUE) -> Color:
+	var trimmed := hex.strip_edges()
+	if trimmed.is_empty():
+		return fallback
+	if not trimmed.begins_with("#"):
+		trimmed = "#" + trimmed
+	if Color.html_is_valid(trimmed):
+		return Color(trimmed)
+	return fallback
+
+func make_button_style(bg: Color, border: Color = Color(0, 0, 0, 0.12), radius: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
-	s.content_margin_left = 18
-	s.content_margin_right = 18
-	s.content_margin_top = 12
-	s.content_margin_bottom = 12
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
 	return s
 
-func style_button(btn: Button, bg: Color, fg: Color = TEXT_LIGHT, font_size: int = 24) -> void:
+func style_button(btn: Button, bg: Color, fg: Color = TEXT_LIGHT, font_size: int = 18) -> void:
 	btn.add_theme_stylebox_override("normal", make_button_style(bg))
 	btn.add_theme_stylebox_override("hover", make_button_style(bg.lightened(0.08)))
 	btn.add_theme_stylebox_override("pressed", make_button_style(bg.darkened(0.10)))
@@ -54,6 +64,6 @@ func style_button(btn: Button, bg: Color, fg: Color = TEXT_LIGHT, font_size: int
 	btn.add_theme_color_override("font_disabled_color", TEXT_MUTED)
 	btn.add_theme_font_size_override("font_size", font_size)
 
-func style_label(lbl: Label, size: int = 22, color: Color = TEXT_PRIMARY) -> void:
+func style_label(lbl: Label, size: int = 18, color: Color = TEXT_PRIMARY) -> void:
 	lbl.add_theme_font_size_override("font_size", size)
 	lbl.add_theme_color_override("font_color", color)

@@ -1,13 +1,14 @@
 # Flujo automático de GitHub Actions para Pulso Cívico.
 #
 # Propósito y lógica:
-# - Permite compilar, probar y generar el APK Android universal (32 bits + 64 bits)
-#   sin necesidad de PC, ideal para trabajar desde el teléfono.
+# - Permite compilar, probar y generar 2 APKs Android separados (uno de 64 bits
+#   `arm64-v8a` y otro de 32 bits `armeabi-v7a`) sin necesidad de PC, ideal para
+#   trabajar desde el teléfono.
 # - Ejecuta `cargo check`, pruebas unitarias `cargo test` y `cargo clean`
 #   cumpliendo la regla de mantener limpio el directorio target en pruebas.
 # - Compila Rust 1.101.0 con Lua 5.5.1 vendored para arm64-v8a y armeabi-v7a,
-#   copia las librerías .so dentro de godot_project/bin/android/ y exporta el APK
-#   con Godot 4.8 listo para subir a Uptodown u otras tiendas de APK.
+#   copia las librerías .so dentro de godot_project/bin/android/ y exporta ambos APKs
+#   con Godot 4.8 listos para subir a Uptodown u otras tiendas de APK.
 
 name: Compilar y Testear Pulso Cívico (Rust 1.101 + Lua 5.5 + Godot 4.8)
 
@@ -54,7 +55,7 @@ jobs:
         run: cargo clean
 
   build_android_apk:
-    name: Compilar APK Universal Android (arm64-v8a + armeabi-v7a)
+    name: Compilar 2 APKs Android (arm64-v8a 64 bits y armeabi-v7a 32 bits)
     needs: rust_unit_tests
     runs-on: ubuntu-latest
     steps:
@@ -173,7 +174,7 @@ jobs:
             echo "Aviso: no hay Secrets de firma; se generó un keystore temporal para pruebas."
           fi
 
-      - name: Exportar APK Universal (Vulkan 1.1 + OpenGL ES 3.0)
+      - name: Exportar APKs separados 64 bits (arm64-v8a) y 32 bits (armeabi-v7a)
         run: |
           mkdir -p dist
           "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
@@ -183,11 +184,23 @@ jobs:
           "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
             --headless \
             --path godot_project \
-            --export-release "Android APK (32 y 64 bits)" \
-            ../dist/pulso_civico_universal.apk
+            --export-release "Android APK (64 bits - arm64-v8a)" \
+            ../dist/pulso_civico_arm64-v8a.apk
+          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
+            --headless \
+            --path godot_project \
+            --export-release "Android APK (32 bits - armeabi-v7a)" \
+            ../dist/pulso_civico_armeabi-v7a.apk
+          ls -lh dist/
 
-      - name: Subir APK como artefacto descargable
+      - name: Subir APK 64 bits (arm64-v8a) como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: pulso-civico-android-universal-apk
-          path: dist/pulso_civico_universal.apk
+          name: pulso-civico-android-arm64-v8a-apk
+          path: dist/pulso_civico_arm64-v8a.apk
+
+      - name: Subir APK 32 bits (armeabi-v7a) como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulso-civico-android-armeabi-v7a-apk
+          path: dist/pulso_civico_armeabi-v7a.apk

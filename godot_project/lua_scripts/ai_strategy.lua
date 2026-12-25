@@ -27,19 +27,22 @@ function M.decide_vote(affinity, loyalty, party_relation, is_same_party, is_coal
         election_pressure = (bill_approval or 0.0) * 0.025
     end
 
-    local coalition_bonus = is_coalition and 0.16 or 0.0
-    local score = (affinity or 0.5) * 0.72
-        + ((party_relation or 0.0) * 0.18)
+    local coalition_bonus = is_coalition and 0.18 or 0.0
+    local rel = party_relation or 0.0
+    local hostility_penalty = (rel <= -0.45) and -0.14 or 0.0
+    local score = (affinity or 0.5) * 0.62
+        + (rel * 0.30)
         + coalition_bonus
+        + hostility_penalty
         + election_pressure
         + (noise or 0.0)
 
     if score >= 0.56 then
-        return "yes", "Coincidencia programática e impacto favorable"
+        return "yes", "Coincidencia programática y buena relación entre partidos"
     elseif score <= 0.44 then
-        return "no", "Choque ideológico o desacuerdo político"
+        return "no", (rel <= -0.30) and "Rivalidad ideológica y mala relación política" or "Choque ideológico o desacuerdo político"
     else
-        return "abstain", "Posición dividida en el distrito"
+        return "abstain", "Posición dividida entre bancadas"
     end
 end
 

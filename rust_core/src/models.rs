@@ -67,6 +67,133 @@ impl IdeologyVector {
     }
 }
 
+/// Definición preestablecida de una ideología seleccionable (1 o 2 por partido/persona).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct IdeologyPreset {
+    pub id: String,
+    pub label: String,
+    pub short_desc: String,
+    pub vector: IdeologyVector,
+}
+
+/// Catálogo oficial de ideologías disponibles para partidos y políticos.
+pub fn ideology_catalog() -> Vec<IdeologyPreset> {
+    vec![
+        IdeologyPreset {
+            id: "socialdemocracia".into(),
+            label: "Socialdemocracia".into(),
+            short_desc: "Estado de bienestar y mercado regulado".into(),
+            vector: IdeologyVector { economic: -0.45, social: 0.45, institutional: 0.05, environmental: 0.35, trade: 0.10 },
+        },
+        IdeologyPreset {
+            id: "liberalismo".into(),
+            label: "Liberalismo".into(),
+            short_desc: "Libre mercado, comercio abierto y libertades".into(),
+            vector: IdeologyVector { economic: 0.70, social: 0.45, institutional: -0.25, environmental: 0.05, trade: 0.75 },
+        },
+        IdeologyPreset {
+            id: "conservadurismo".into(),
+            label: "Conservadurismo".into(),
+            short_desc: "Orden institucional, tradición y disciplina fiscal".into(),
+            vector: IdeologyVector { economic: 0.45, social: -0.65, institutional: 0.15, environmental: -0.20, trade: 0.30 },
+        },
+        IdeologyPreset {
+            id: "progresismo".into(),
+            label: "Progresismo".into(),
+            short_desc: "Derechos civiles, equidad y reformas sociales".into(),
+            vector: IdeologyVector { economic: -0.40, social: 0.78, institutional: -0.10, environmental: 0.55, trade: 0.05 },
+        },
+        IdeologyPreset {
+            id: "populismo".into(),
+            label: "Populismo Social".into(),
+            short_desc: "Gasto social fuerte y soberanía económica".into(),
+            vector: IdeologyVector { economic: -0.62, social: 0.15, institutional: 0.45, environmental: 0.05, trade: -0.35 },
+        },
+        IdeologyPreset {
+            id: "nacionalismo".into(),
+            label: "Nacionalismo".into(),
+            short_desc: "Industria nacional, proteccionismo y unidad".into(),
+            vector: IdeologyVector { economic: -0.25, social: -0.25, institutional: 0.50, environmental: -0.15, trade: -0.75 },
+        },
+        IdeologyPreset {
+            id: "ecologismo".into(),
+            label: "Ecologismo".into(),
+            short_desc: "Transición energética y protección ambiental".into(),
+            vector: IdeologyVector { economic: -0.20, social: 0.50, institutional: -0.20, environmental: 0.90, trade: 0.15 },
+        },
+        IdeologyPreset {
+            id: "libertarismo".into(),
+            label: "Libertarismo".into(),
+            short_desc: "Mínimo Estado, baja tributación y desregulación".into(),
+            vector: IdeologyVector { economic: 0.92, social: 0.25, institutional: -0.55, environmental: -0.35, trade: 0.85 },
+        },
+        IdeologyPreset {
+            id: "socialismo".into(),
+            label: "Socialismo".into(),
+            short_desc: "Control público estratégico y alta redistribución".into(),
+            vector: IdeologyVector { economic: -0.90, social: 0.55, institutional: 0.35, environmental: 0.35, trade: -0.65 },
+        },
+        IdeologyPreset {
+            id: "federalismo".into(),
+            label: "Federalismo".into(),
+            short_desc: "Autonomía fuerte para estados y provincias".into(),
+            vector: IdeologyVector { economic: 0.05, social: 0.05, institutional: -0.82, environmental: 0.10, trade: 0.20 },
+        },
+        IdeologyPreset {
+            id: "centrismo".into(),
+            label: "Centro Pragmático".into(),
+            short_desc: "Acuerdos moderados y estabilidad económica".into(),
+            vector: IdeologyVector { economic: 0.05, social: 0.05, institutional: 0.0, environmental: 0.15, trade: 0.25 },
+        },
+        IdeologyPreset {
+            id: "democracia_cristiana".into(),
+            label: "Humanismo Cívico".into(),
+            short_desc: "Solidaridad comunitaria y valores familiares".into(),
+            vector: IdeologyVector { economic: -0.05, social: -0.35, institutional: -0.25, environmental: 0.20, trade: 0.15 },
+        },
+    ]
+}
+
+/// Busca el vector base de una ideología por su identificador; si no existe devuelve Centro.
+pub fn find_ideology_preset(id: &str) -> IdeologyPreset {
+    let clean = id.trim().to_lowercase();
+    ideology_catalog()
+        .into_iter()
+        .find(|p| p.id == clean || p.label.to_lowercase() == clean)
+        .unwrap_or_else(|| IdeologyPreset {
+            id: "centrismo".into(),
+            label: "Centro Pragmático".into(),
+            short_desc: "Acuerdos moderados y estabilidad económica".into(),
+            vector: IdeologyVector { economic: 0.05, social: 0.05, institutional: 0.0, environmental: 0.15, trade: 0.25 },
+        })
+}
+
+/// Combina 1 o 2 ideologías seleccionadas en un vector ideológico de 5 ejes.
+/// Cuando hay 2 ideologías, la principal aporta 62% y la secundaria 38%.
+pub fn combine_ideologies(primary_id: &str, secondary_id: Option<&str>) -> IdeologyVector {
+    let p = find_ideology_preset(primary_id).vector;
+    let mut out = match secondary_id.map(str::trim).filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("none") && !s.eq_ignore_ascii_case("ninguna") && !s.eq_ignore_ascii_case(primary_id)) {
+        Some(sec) => {
+            let s = find_ideology_preset(sec).vector;
+            IdeologyVector {
+                economic: p.economic * 0.62 + s.economic * 0.38,
+                social: p.social * 0.62 + s.social * 0.38,
+                institutional: p.institutional * 0.62 + s.institutional * 0.38,
+                environmental: p.environmental * 0.62 + s.environmental * 0.38,
+                trade: p.trade * 0.62 + s.trade * 0.38,
+            }
+        }
+        None => p,
+    };
+    out.clamp_all();
+    out
+}
+
+/// Devuelve el nombre legible de una ideología por id.
+pub fn ideology_label(id: &str) -> String {
+    find_ideology_preset(id).label
+}
+
 /// Género gramatical para concordancia de nombres aleatorios y estilo de retrato SVG.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum GenderPresentation {
@@ -75,7 +202,19 @@ pub enum GenderPresentation {
     Neutral,
 }
 
-/// Ficha de un político, líder de partido, presidente o legislador.
+fn default_occupation() -> String {
+    "Político profesional".to_string()
+}
+
+fn default_salary() -> f64 {
+    55_000.0
+}
+
+fn default_ideology_tag() -> String {
+    "centrismo".to_string()
+}
+
+/// Ficha de un político, líder de partido, secretario, presidente o legislador.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Politician {
     pub id: u64,
@@ -87,19 +226,31 @@ pub struct Politician {
     pub state_id: String,
     pub role: String,
     pub chamber: String,
+    #[serde(default = "default_occupation")]
+    pub occupation: String,
+    #[serde(default = "default_salary")]
+    pub monthly_salary: f64,
+    #[serde(default = "default_ideology_tag")]
+    pub ideology_primary: String,
+    #[serde(default)]
+    pub ideology_secondary: Option<String>,
     pub ideology: IdeologyVector,
     pub loyalty: f32,
     pub charisma: f32,
     pub svg_color: String,
 }
 
-/// Partido político (existente o fundado por el jugador).
+/// Partido político (existente o fundado por el jugador) con 1 o 2 ideologías.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PoliticalParty {
     pub id: String,
     pub name: String,
     pub acronym: String,
     pub color_hex: String,
+    #[serde(default = "default_ideology_tag")]
+    pub primary_ideology: String,
+    #[serde(default)]
+    pub secondary_ideology: Option<String>,
     pub ideology: IdeologyVector,
     pub is_player: bool,
     pub is_custom: bool,
@@ -110,14 +261,108 @@ pub struct PoliticalParty {
     pub lower_seats: u32,
     pub upper_seats: u32,
     pub leader: Politician,
+    /// Secretario General asignado (persona elegida del partido o creada por el jugador).
+    #[serde(default)]
+    pub secretary: Option<Politician>,
     /// Apoyo porcentual [0.0..100.0] indexado por state_id.
     pub state_support: HashMap<String, f32>,
     /// Historial reciente de encuestas nacionales para gráficas.
     pub support_history: Vec<f32>,
     /// Relación diplomática/parlamentaria con el partido jugador [-1.0..1.0].
     pub relation_with_player: f32,
+    /// Mapa de relaciones [-1.0..1.0] con cada otro partido (por party_id).
+    #[serde(default)]
+    pub relations: HashMap<String, f32>,
     /// Indica si forma parte de la coalición oficialista o pacto legislativo.
     pub in_coalition: bool,
+}
+
+/// Clasificación legible de la relación diplomática entre dos partidos.
+pub fn relation_tier(value: f32) -> &'static str {
+    if value >= 0.55 {
+        "Aliado"
+    } else if value >= 0.20 {
+        "Amistoso"
+    } else if value > -0.20 {
+        "Neutral"
+    } else if value > -0.55 {
+        "Tenso"
+    } else {
+        "Rival"
+    }
+}
+
+/// Calcula la afinidad/relación inicial [-0.95..0.90] entre dos partidos según sus ideologías.
+pub fn compute_ideological_relation(a: &PoliticalParty, b: &PoliticalParty) -> f32 {
+    if a.id == b.id {
+        return 1.0;
+    }
+    let dist = a.ideology.distance(&b.ideology);
+    let mut rel = 0.72 - dist * 1.65;
+
+    // Bonus cuando comparten una o ambas etiquetas ideológicas declaradas.
+    let a_sec = a.secondary_ideology.as_deref().unwrap_or("");
+    let b_sec = b.secondary_ideology.as_deref().unwrap_or("");
+    if a.primary_ideology == b.primary_ideology {
+        rel += 0.22;
+    }
+    if (!a_sec.is_empty() && a_sec == b_sec)
+        || (!a_sec.is_empty() && a_sec == b.primary_ideology)
+        || (!b_sec.is_empty() && b_sec == a.primary_ideology)
+    {
+        rel += 0.14;
+    }
+
+    // Penalización adicional cuando hay choque frontal en economía y valores sociales.
+    if a.ideology.economic * b.ideology.economic < -0.22 {
+        rel -= 0.12;
+    }
+    if a.ideology.social * b.ideology.social < -0.25 {
+        rel -= 0.10;
+    }
+    rel.clamp(-0.95, 0.90)
+}
+
+/// Vista serializable de la relación de un partido con otro para mostrar en la UI.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartyRelationInfo {
+    pub party_id: String,
+    pub name: String,
+    pub acronym: String,
+    pub color_hex: String,
+    pub primary_ideology: String,
+    pub secondary_ideology: Option<String>,
+    pub relation: f32,
+    pub affinity: f32,
+    pub tier: String,
+    pub in_coalition: bool,
+}
+
+/// Datos enviados al crear un secretario o persona personalizada.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomPersonSpec {
+    pub full_name: String,
+    pub age: u8,
+    pub gender: String,
+    pub occupation: String,
+    pub monthly_salary: f64,
+    pub ideology_primary: String,
+    #[serde(default)]
+    pub ideology_secondary: Option<String>,
+    pub seed: u64,
+}
+
+/// Datos enviados al fundar un partido nuevo con 1 o 2 ideologías y secretario.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomPartySpec {
+    pub name: String,
+    pub acronym: String,
+    pub color_hex: String,
+    pub primary_ideology: String,
+    #[serde(default)]
+    pub secondary_ideology: Option<String>,
+    pub ideology_override: Option<IdeologyVector>,
+    pub leader: CustomPersonSpec,
 }
 
 /// Estado, provincia o departamento de uno de los 3 países jugables.
@@ -343,6 +588,12 @@ pub struct SimulationSummary {
     pub player_party_id: String,
     pub player_party_name: String,
     pub player_party_color: String,
+    #[serde(default)]
+    pub player_primary_ideology: String,
+    #[serde(default)]
+    pub player_secondary_ideology: Option<String>,
+    #[serde(default)]
+    pub player_secretary_name: String,
     pub player_support: f32,
     pub player_lower_seats: u32,
     pub player_upper_seats: u32,

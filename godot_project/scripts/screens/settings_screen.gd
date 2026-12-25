@@ -1,12 +1,9 @@
 extends Control
-## Pantalla de Configuración Gráfica (Vulkan 1.1 / OpenGL ES 3.0) y Sistema.
+## Pantalla horizontal de Configuración Gráfica (Vulkan 1.1 / OpenGL ES 3.0) y Sistema.
 ##
 ## Propósito y lógica:
-## - Permite al usuario elegir explícitamente qué motor de renderizado usar:
-##   * Vulkan 1.1 (`mobile`) — mayor eficiencia en dispositivos modernos Android 10+.
-##   * OpenGL ES 3.0 (`gl_compatibility`) — máxima compatibilidad en teléfonos antiguos.
-## - Administra FPS objetivo, guardado/carga manual, recarga de scripts Lua 5.5.1
-##   y botón para volver al menú de países.
+## - Columna izquierda: selector de motor gráfico (Vulkan 1.1 / OpenGL ES 3.0) y límite FPS.
+## - Columna derecha: guardado/carga, recarga de scripts Lua 5.5.1 y regreso al menú de países.
 
 var btn_vulkan: Button
 var btn_gles3: Button
@@ -23,20 +20,16 @@ func _ready() -> void:
 	_refresh_selection_visuals()
 
 func _build_ui() -> void:
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(scroll)
-
 	var m := MarginContainer.new()
-	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.add_theme_constant_override("margin_left", 24)
-	m.add_theme_constant_override("margin_right", 24)
-	m.add_theme_constant_override("margin_top", 24)
-	m.add_theme_constant_override("margin_bottom", 30)
-	scroll.add_child(m)
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", 18)
+	m.add_theme_constant_override("margin_right", 18)
+	m.add_theme_constant_override("margin_top", 14)
+	m.add_theme_constant_override("margin_bottom", 14)
+	add_child(m)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 16)
+	vb.add_theme_constant_override("separation", 12)
 	m.add_child(vb)
 
 	var hdr := HBoxContainer.new()
@@ -44,36 +37,42 @@ func _build_ui() -> void:
 	var b_back := Button.new()
 	b_back.text = "< Volver"
 	b_back.pressed.connect(func(): NavigationManager.go_back())
-	ThemePalette.style_button(b_back, ThemePalette.HEADER_NAVY_ALT, ThemePalette.TEXT_LIGHT, 20)
+	ThemePalette.style_button(b_back, ThemePalette.HEADER_NAVY_ALT, ThemePalette.TEXT_LIGHT, 16)
 	hdr.add_child(b_back)
 
 	var title := Label.new()
-	title.text = "  Gráficos y Sistema"
+	title.text = "  Gráficos y Sistema (Horizontal)"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePalette.style_label(title, 28, ThemePalette.HEADER_NAVY)
+	ThemePalette.style_label(title, 24, ThemePalette.HEADER_NAVY)
 	hdr.add_child(title)
 
-	# Selector de backend Vulkan 1.1 / OpenGL ES 3.0
+	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 14)
+	vb.add_child(cols)
+
+	# Izquierda: gráficos
 	var gfx_card := PanelContainer.new()
-	gfx_card.add_theme_stylebox_override("panel", ThemePalette.make_card_style(ThemePalette.SURFACE_CARD, ThemePalette.BORDER_CRISP, 14, 18))
-	vb.add_child(gfx_card)
+	gfx_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gfx_card.add_theme_stylebox_override("panel", ThemePalette.make_card_style(ThemePalette.SURFACE_CARD, ThemePalette.BORDER_CRISP, 12, 16))
+	cols.add_child(gfx_card)
 
 	var gv := VBoxContainer.new()
-	gv.add_theme_constant_override("separation", 12)
+	gv.add_theme_constant_override("separation", 10)
 	gfx_card.add_child(gv)
 
 	var g_title := Label.new()
 	g_title.text = "Motor de Renderizado"
-	ThemePalette.style_label(g_title, 24, ThemePalette.HEADER_NAVY)
+	ThemePalette.style_label(g_title, 20, ThemePalette.HEADER_NAVY)
 	gv.add_child(g_title)
 
 	active_lbl = Label.new()
 	active_lbl.text = "Activo ahora: %s" % RendererManager.get_active_renderer_label()
-	ThemePalette.style_label(active_lbl, 20, ThemePalette.TEXT_MUTED)
+	ThemePalette.style_label(active_lbl, 16, ThemePalette.TEXT_MUTED)
 	gv.add_child(active_lbl)
 
 	btn_vulkan = Button.new()
-	btn_vulkan.text = "Vulkan 1.1 (Mobile)\nRecomendado para Android moderno"
+	btn_vulkan.text = "Vulkan 1.1 (Mobile)\nRecomendado en Android moderno"
 	btn_vulkan.pressed.connect(func():
 		pending_backend = RendererManager.BACKEND_VULKAN
 		_refresh_selection_visuals()
@@ -81,7 +80,7 @@ func _build_ui() -> void:
 	gv.add_child(btn_vulkan)
 
 	btn_gles3 = Button.new()
-	btn_gles3.text = "OpenGL ES 3.0 (Compatibility)\nMáxima compatibilidad en gama baja / antigua"
+	btn_gles3.text = "OpenGL ES 3.0 (Compatibility)\nMáxima compatibilidad gama baja / antigua"
 	btn_gles3.pressed.connect(func():
 		pending_backend = RendererManager.BACKEND_GLES3
 		_refresh_selection_visuals()
@@ -93,7 +92,7 @@ func _build_ui() -> void:
 	var fl := Label.new()
 	fl.text = "Límite FPS: "
 	fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ThemePalette.style_label(fl, 21, ThemePalette.TEXT_PRIMARY)
+	ThemePalette.style_label(fl, 17, ThemePalette.TEXT_PRIMARY)
 	fps_row.add_child(fl)
 
 	fps_opt = OptionButton.new()
@@ -106,20 +105,21 @@ func _build_ui() -> void:
 	var btn_apply := Button.new()
 	btn_apply.text = "Guardar Preferencia Gráfica"
 	btn_apply.pressed.connect(_on_apply_graphics)
-	ThemePalette.style_button(btn_apply, ThemePalette.ACCENT_GREEN, ThemePalette.TEXT_LIGHT, 22)
+	ThemePalette.style_button(btn_apply, ThemePalette.ACCENT_GREEN, ThemePalette.TEXT_LIGHT, 17)
 	gv.add_child(btn_apply)
 
 	btn_restart = Button.new()
-	btn_restart.text = "Reiniciar ahora con el nuevo motor"
+	btn_restart.text = "Reiniciar con nuevo motor"
 	btn_restart.visible = false
 	btn_restart.pressed.connect(func(): RendererManager.restart_with_selected_backend())
-	ThemePalette.style_button(btn_restart, ThemePalette.ACCENT_OCHRE, ThemePalette.TEXT_LIGHT, 21)
+	ThemePalette.style_button(btn_restart, ThemePalette.ACCENT_OCHRE, ThemePalette.TEXT_LIGHT, 16)
 	gv.add_child(btn_restart)
 
-	# Partida y scripts Lua 5.5.1
+	# Derecha: sistema y partidas
 	var sys_card := PanelContainer.new()
-	sys_card.add_theme_stylebox_override("panel", ThemePalette.make_card_style(ThemePalette.SURFACE_CARD, ThemePalette.BORDER_CRISP, 14, 18))
-	vb.add_child(sys_card)
+	sys_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sys_card.add_theme_stylebox_override("panel", ThemePalette.make_card_style(ThemePalette.SURFACE_CARD, ThemePalette.BORDER_CRISP, 12, 16))
+	cols.add_child(sys_card)
 
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 10)
@@ -127,11 +127,11 @@ func _build_ui() -> void:
 
 	var s_title := Label.new()
 	s_title.text = "Partida y Scripts Lua 5.5.1"
-	ThemePalette.style_label(s_title, 24, ThemePalette.HEADER_NAVY)
+	ThemePalette.style_label(s_title, 20, ThemePalette.HEADER_NAVY)
 	sv.add_child(s_title)
 
 	var save_row := HBoxContainer.new()
-	save_row.add_theme_constant_override("separation", 10)
+	save_row.add_theme_constant_override("separation", 8)
 	sv.add_child(save_row)
 
 	var btn_save := Button.new()
@@ -140,7 +140,7 @@ func _build_ui() -> void:
 	btn_save.pressed.connect(func():
 		status_lbl.text = "Partida guardada correctamente." if GameBridge.save_game("autosave") else "No hay partida activa para guardar."
 	)
-	ThemePalette.style_button(btn_save, ThemePalette.ACCENT_BLUE, ThemePalette.TEXT_LIGHT, 20)
+	ThemePalette.style_button(btn_save, ThemePalette.ACCENT_BLUE, ThemePalette.TEXT_LIGHT, 17)
 	save_row.add_child(btn_save)
 
 	var btn_load := Button.new()
@@ -149,7 +149,7 @@ func _build_ui() -> void:
 	btn_load.pressed.connect(func():
 		status_lbl.text = "Partida cargada." if GameBridge.load_game("autosave") else "Sin partida guardada."
 	)
-	ThemePalette.style_button(btn_load, ThemePalette.HEADER_NAVY_ALT, ThemePalette.TEXT_LIGHT, 20)
+	ThemePalette.style_button(btn_load, ThemePalette.HEADER_NAVY_ALT, ThemePalette.TEXT_LIGHT, 17)
 	save_row.add_child(btn_load)
 
 	var btn_lua := Button.new()
@@ -158,24 +158,24 @@ func _build_ui() -> void:
 		var cnt := GameBridge.reload_lua_mods()
 		status_lbl.text = "Scripts Lua 5.5.1 recargados desde usuario: %d" % cnt
 	)
-	ThemePalette.style_button(btn_lua, ThemePalette.ACCENT_PLUM, ThemePalette.TEXT_LIGHT, 20)
+	ThemePalette.style_button(btn_lua, ThemePalette.ACCENT_PLUM, ThemePalette.TEXT_LIGHT, 16)
 	sv.add_child(btn_lua)
 
 	var btn_menu := Button.new()
-	btn_menu.text = "Cambiar País / Menú Principal"
+	btn_menu.text = "Volver al Menú Principal"
 	btn_menu.pressed.connect(func(): NavigationManager.go_to(NavigationManager.SCREEN_TITLE))
-	ThemePalette.style_button(btn_menu, ThemePalette.ACCENT_RED, ThemePalette.TEXT_LIGHT, 20)
+	ThemePalette.style_button(btn_menu, ThemePalette.ACCENT_RED, ThemePalette.TEXT_LIGHT, 17)
 	sv.add_child(btn_menu)
 
 	status_lbl = Label.new()
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ThemePalette.style_label(status_lbl, 20, ThemePalette.ACCENT_BLUE)
-	vb.add_child(status_lbl)
+	ThemePalette.style_label(status_lbl, 16, ThemePalette.ACCENT_BLUE)
+	sv.add_child(status_lbl)
 
 func _refresh_selection_visuals() -> void:
 	var vk_sel := pending_backend == RendererManager.BACKEND_VULKAN
-	ThemePalette.style_button(btn_vulkan, ThemePalette.ACCENT_BLUE if vk_sel else ThemePalette.SURFACE_ALT, ThemePalette.TEXT_LIGHT if vk_sel else ThemePalette.TEXT_PRIMARY, 21)
-	ThemePalette.style_button(btn_gles3, ThemePalette.ACCENT_BLUE if not vk_sel else ThemePalette.SURFACE_ALT, ThemePalette.TEXT_LIGHT if not vk_sel else ThemePalette.TEXT_PRIMARY, 21)
+	ThemePalette.style_button(btn_vulkan, ThemePalette.ACCENT_BLUE if vk_sel else ThemePalette.SURFACE_ALT, ThemePalette.TEXT_LIGHT if vk_sel else ThemePalette.TEXT_PRIMARY, 16)
+	ThemePalette.style_button(btn_gles3, ThemePalette.ACCENT_BLUE if not vk_sel else ThemePalette.SURFACE_ALT, ThemePalette.TEXT_LIGHT if not vk_sel else ThemePalette.TEXT_PRIMARY, 16)
 
 func _on_apply_graphics() -> void:
 	var fps_val := fps_opt.get_selected_id()

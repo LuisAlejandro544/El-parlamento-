@@ -232,3 +232,100 @@ fn sanitize_hex(raw: &str) -> String {
         "#2B5B84".to_string()
     }
 }
+
+/// Oscurece o aclara un color hexadecimal `#RRGGBB` para dar profundidad a las siluetas.
+fn shift_hex_brightness(hex: &str, delta: i32) -> String {
+    let clean = sanitize_hex(hex);
+    if clean.len() != 7 {
+        return clean;
+    }
+    let r = i32::from_str_radix(&clean[1..3], 16).unwrap_or(80);
+    let g = i32::from_str_radix(&clean[3..5], 16).unwrap_or(100);
+    let b = i32::from_str_radix(&clean[5..7], 16).unwrap_or(120);
+    let clamp = |v: i32| v.clamp(0, 255) as u8;
+    format!("#{:02X}{:02X}{:02X}", clamp(r + delta), clamp(g + delta), clamp(b + delta))
+}
+
+/// Genera el logotipo SVG de un partido político como silueta de grupo de personas (3 figuras),
+/// inspirado en la iconografía parlamentaria de referencia enviada por el usuario.
+pub fn build_party_logo_svg(party_color_hex: &str, size: u32) -> String {
+    let base = sanitize_hex(party_color_hex);
+    let side = shift_hex_brightness(&base, -32);
+    let outline = shift_hex_brightness(&base, -56);
+    format!(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
+            r##"<circle cx="24" cy="39" r="10.5" fill="{side}" stroke="{outline}" stroke-width="2"/>"##,
+            r##"<path d="M6,82 C7,62 14,52 24,52 C34,52 41,62 42,82 Z" fill="{side}" stroke="{outline}" stroke-width="2" stroke-linejoin="round"/>"##,
+            r##"<circle cx="76" cy="39" r="10.5" fill="{side}" stroke="{outline}" stroke-width="2"/>"##,
+            r##"<path d="M58,82 C59,62 66,52 76,52 C86,52 93,62 94,82 Z" fill="{side}" stroke="{outline}" stroke-width="2" stroke-linejoin="round"/>"##,
+            r##"<circle cx="50" cy="31" r="13.5" fill="{base}" stroke="{outline}" stroke-width="2.4"/>"##,
+            r##"<path d="M25,86 C26,61 36,48 50,48 C64,48 74,61 75,86 Z" fill="{base}" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>"##,
+            r##"<ellipse cx="46" cy="26" rx="4.5" ry="2.8" fill="#FFFFFF" fill-opacity="0.22"/>"##,
+            r##"</svg>"##
+        ),
+        size = size,
+        base = base,
+        side = side,
+        outline = outline,
+    )
+}
+
+/// Genera un icono SVG plano/minimalista de busto de persona (estilo referencia compacta)
+/// ideal para listas de miembros, votaciones y escaños del parlamento en formato horizontal.
+pub fn build_mini_person_svg(
+    seed: u64,
+    gender: GenderPresentation,
+    age: u8,
+    accent_color_hex: &str,
+    size: u32,
+) -> String {
+    let mut rng = DetRng::new(seed ^ 0x1357_2468_ABCD_EF01);
+    let accent = sanitize_hex(accent_color_hex);
+    let skin = rng.pick(SKIN_TONES);
+    let mut hair = rng.pick(HAIR_COLORS);
+    if age >= 55 && rng.next_f32() < 0.65 {
+        hair = "#7A7D84";
+    }
+    let suit = rng.pick(SUIT_COLORS);
+    let hair_back = if matches!(gender, GenderPresentation::Feminine) {
+        format!(r#"<path d="M26,44 C24,22 36,14 50,14 C64,14 76,22 74,44 L75,68 L25,68 Z" fill="{hair}"/>"#)
+    } else {
+        String::new()
+    };
+    let hair_top = if matches!(gender, GenderPresentation::Feminine) {
+        format!(r#"<path d="M28,41 C28,22 38,16 50,16 C62,16 72,22 72,41 C66,28 56,26 50,24 C42,27 33,30 28,41 Z" fill="{hair}"/>"#)
+    } else {
+        format!(r#"<path d="M29,40 C29,23 39,17 50,17 C61,17 71,23 71,40 C67,29 59,26 50,26 C41,26 33,29 29,40 Z" fill="{hair}"/>"#)
+    };
+    let tie = if matches!(gender, GenderPresentation::Feminine) {
+        format!(r#"<circle cx="38" cy="83" r="3.4" fill="{accent}"/>"#)
+    } else {
+        format!(r#"<polygon points="46,72 54,72 52,96 48,96" fill="{accent}"/>"#)
+    };
+    format!(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
+            r##"<rect width="100" height="100" rx="16" fill="#E8E4DA"/>"##,
+            r##"<rect x="0" y="90" width="100" height="10" rx="4" fill="{accent}"/>"##,
+            "{hair_back}",
+            r##"<path d="M16,96 C18,75 30,66 50,66 C70,66 82,75 84,96 Z" fill="{suit}"/>"##,
+            r##"<polygon points="40,68 60,68 55,96 45,96" fill="#F4F3EE"/>"##,
+            "{tie}",
+            r##"<rect x="43" y="56" width="14" height="14" rx="4" fill="{skin}"/>"##,
+            r##"<ellipse cx="50" cy="43" rx="21" ry="24" fill="{skin}"/>"##,
+            "{hair_top}",
+            r##"<circle cx="42" cy="44" r="2.2" fill="#2A2420"/>"##,
+            r##"<circle cx="58" cy="44" r="2.2" fill="#2A2420"/>"##,
+            r##"<path d="M44,54 Q50,58 56,54" fill="none" stroke="#6E3B35" stroke-width="2" stroke-linecap="round"/>"##,
+            r##"</svg>"##
+        ),
+        size = size,
+        accent = accent,
+        hair_back = hair_back,
+        suit = suit,
+        tie = tie,
+        skin = skin,
+        hair_top = hair_top,
+    )
+}

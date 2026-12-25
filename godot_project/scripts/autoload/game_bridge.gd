@@ -207,16 +207,86 @@ func get_random_name(seed_val: int, country_id: String) -> Dictionary:
 		"gender": parts[1] if parts.size() > 1 else "Masculine",
 	}
 
-## Construye y cachea un retrato SVG procedural como `ImageTexture` listo para TextureRect.
-func get_portrait_texture(seed_val: int, gender_key: String, age: int, accent_hex: String, px_size: int = 128) -> ImageTexture:
-	var key := "%d_%s_%d_%s_%d" % [seed_val, gender_key, age, accent_hex, px_size]
+func get_ideology_catalog() -> Array:
+	if not is_ready():
+		return []
+	var raw := str(engine.call("get_ideology_catalog_json"))
+	var parsed: Variant = JSON.parse_string(raw)
+	return parsed if typeof(parsed) == TYPE_ARRAY else []
+
+func format_ideologies(primary_id: String, secondary_val: Variant = null) -> String:
+	var catalog := get_ideology_catalog()
+	var labels := {}
+	for item in catalog:
+		labels[str(item.get("id", ""))] = str(item.get("label", ""))
+	var p_lbl := str(labels.get(primary_id, primary_id.capitalize()))
+	var sec := "" if secondary_val == null else str(secondary_val).strip_edges()
+	if not sec.is_empty() and sec != "none" and sec != "ninguna" and sec != primary_id:
+		var s_lbl := str(labels.get(sec, sec.capitalize()))
+		return "%s · %s" % [p_lbl, s_lbl]
+	return p_lbl
+
+func get_party_members(party_id: String) -> Array:
+	if not is_ready():
+		return []
+	var raw := str(engine.call("get_party_members_json", party_id))
+	var parsed: Variant = JSON.parse_string(raw)
+	return parsed if typeof(parsed) == TYPE_ARRAY else []
+
+func get_party_relations(party_id: String) -> Array:
+	if not is_ready():
+		return []
+	var raw := str(engine.call("get_party_relations_json", party_id))
+	var parsed: Variant = JSON.parse_string(raw)
+	return parsed if typeof(parsed) == TYPE_ARRAY else []
+
+func relation_tier_label(val: float) -> String:
+	if val >= 0.55:
+		return "Aliado"
+	elif val >= 0.20:
+		return "Amistoso"
+	elif val > -0.20:
+		return "Neutral"
+	elif val > -0.55:
+		return "Tenso"
+	else:
+		return "Rival"
+
+func relation_tier_color(val: float) -> Color:
+	if val >= 0.55:
+		return ThemePalette.ACCENT_GREEN
+	elif val >= 0.20:
+		return Color("#3B7A8C")
+	elif val > -0.20:
+		return ThemePalette.TEXT_MUTED
+	elif val > -0.55:
+		return ThemePalette.ACCENT_OCHRE
+	else:
+		return ThemePalette.ACCENT_RED
+
+func select_party_with_member(payload: Dictionary) -> String:
+	if not is_ready():
+		return "ERR:Núcleo nativo no disponible"
+	var res := str(engine.call("select_party_with_member_json", JSON.stringify(payload)))
+	if not res.begins_with("ERR:"):
+		refresh_caches()
+		emit_signal("state_updated", cached_summary)
+	return res
+
+func found_custom_party_v2(payload: Dictionary) -> String:
+	if not is_ready():
+		return "ERR:Núcleo nativo no disponible"
+	var res := str(engine.call("found_custom_party_json", JSON.stringify(payload)))
+	if not res.begins_with("ERR:"):
+		refresh_caches()
+		emit_signal("state_updated", cached_summary)
+	return res
+
+func _cache_svg_texture(key: String, svg_xml: String) -> ImageTexture:
 	if _portrait_cache.has(key):
 		return _portrait_cache[key]
-
-	if not is_ready():
+	if svg_xml.is_empty():
 		return null
-
-	var svg_xml := str(engine.call("generate_portrait_svg", seed_val, gender_key, age, accent_hex, px_size))
 	var img := Image.new()
 	var err := img.load_svg_from_string(svg_xml, 1.0)
 	if err != OK:
@@ -228,6 +298,36 @@ func get_portrait_texture(seed_val: int, gender_key: String, age: int, accent_he
 		var oldest: String = str(_portrait_order.pop_front())
 		_portrait_cache.erase(oldest)
 	return tex
+
+## Construye y cachea el logotipo SVG de partido (silueta de grupo de personas).
+func get_party_logo_texture(color_hex: String, px_size: int = 72) -> ImageTexture:
+	var key := "logo_%s_%d" % [color_hex, px_size]
+	if _portrait_cache.has(key):
+		return _portrait_cache[key]
+	if not is_ready():
+		return null
+	var svg_xml := str(engine.call("generate_party_logo_svg", color_hex, px_size))
+	return _cache_svg_texture(key, svg_xml)
+
+## Construye y cachea un icono SVG plano de busto de persona para listas y votaciones.
+func get_mini_person_texture(seed_val: int, gender_key: String, age: int, accent_hex: String, px_size: int = 64) -> ImageTexture:
+	var key := "mini_%d_%s_%d_%s_%d" % [seed_val, gender_key, age, accent_hex, px_size]
+	if _portrait_cache.has(key):
+		return _portrait_cache[key]
+	if not is_ready():
+		return null
+	var svg_xml := str(engine.call("generate_mini_person_svg", seed_val, gender_key, age, accent_hex, px_size))
+	return _cache_svg_texture(key, svg_xml)
+
+## Construye y cachea un retrato SVG procedural como `ImageTexture` listo para TextureRect.
+func get_portrait_texture(seed_val: int, gender_key: String, age: int, accent_hex: String, px_size: int = 128) -> ImageTexture:
+	var key := "%d_%s_%d_%s_%d" % [seed_val, gender_key, age, accent_hex, px_size]
+	if _portrait_cache.has(key):
+		return _portrait_cache[key]
+	if not is_ready():
+		return null
+	var svg_xml := str(engine.call("generate_portrait_svg", seed_val, gender_key, age, accent_hex, px_size))
+	return _cache_svg_texture(key, svg_xml)
 
 func save_game(slot_name: String = "autosave") -> bool:
 	if not is_ready():

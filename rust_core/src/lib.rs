@@ -364,9 +364,142 @@ mod gd_bridge {
                 gender,
                 age.clamp(22, 85) as u8,
                 &accent_hex.to_string(),
-                size.clamp(64, 512) as u32,
+                size.clamp(48, 512) as u32,
             );
             GString::from(&svg)
+        }
+
+        /// Devuelve el logotipo SVG de partido como silueta de grupo de personas (3 figuras).
+        #[func]
+        fn generate_party_logo_svg(&self, color_hex: GString, size: i64) -> GString {
+            let svg = crate::svg_portrait::build_party_logo_svg(
+                &color_hex.to_string(),
+                size.clamp(32, 256) as u32,
+            );
+            GString::from(&svg)
+        }
+
+        /// Devuelve un icono SVG plano/minimalista de busto de persona para listas y votaciones.
+        #[func]
+        fn generate_mini_person_svg(
+            &self,
+            seed: i64,
+            gender_key: GString,
+            age: i64,
+            accent_hex: GString,
+            size: i64,
+        ) -> GString {
+            let gender = match gender_key.to_string().as_str() {
+                "Feminine" | "f" => GenderPresentation::Feminine,
+                "Neutral" | "n" => GenderPresentation::Neutral,
+                _ => GenderPresentation::Masculine,
+            };
+            let svg = crate::svg_portrait::build_mini_person_svg(
+                seed.max(1) as u64,
+                gender,
+                age.clamp(22, 85) as u8,
+                &accent_hex.to_string(),
+                size.clamp(32, 256) as u32,
+            );
+            GString::from(&svg)
+        }
+
+        /// Devuelve el catálogo JSON de ideologías seleccionables (1 o 2 por partido/persona).
+        #[func]
+        fn get_ideology_catalog_json(&self) -> GString {
+            let list = crate::models::ideology_catalog();
+            GString::from(&serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string()))
+        }
+
+        /// Devuelve los miembros disponibles de un partido en JSON para elegir como Secretario.
+        #[func]
+        fn get_party_members_json(&self, party_id: GString) -> GString {
+            if let Ok(guard) = self.sim.lock() {
+                if let Some(sim) = guard.as_ref() {
+                    let members = sim.party_members(&party_id.to_string());
+                    return GString::from(
+                        &serde_json::to_string(&members).unwrap_or_else(|_| "[]".to_string()),
+                    );
+                }
+            }
+            GString::from("[]")
+        }
+
+        /// Devuelve las relaciones diplomáticas/ideológicas de un partido con los demás partidos.
+        #[func]
+        fn get_party_relations_json(&self, party_id: GString) -> GString {
+            if let Ok(guard) = self.sim.lock() {
+                if let Some(sim) = guard.as_ref() {
+                    let rels = sim.get_party_relations(&party_id.to_string());
+                    return GString::from(
+                        &serde_json::to_string(&rels).unwrap_or_else(|_| "[]".to_string()),
+                    );
+                }
+            }
+            GString::from("[]")
+        }
+
+        /// Selecciona un partido existente asignando un miembro existente o creando un Secretario personalizado.
+        /// Payload JSON: `{ party_id, member_id? , custom_person? }`.
+        #[func]
+        fn select_party_with_member_json(&mut self, payload_json: GString) -> GString {
+            let val: serde_json::Value = match serde_json::from_str(&payload_json.to_string()) {
+                Ok(v) => v,
+                Err(e) => return GString::from(&format!("ERR:Datos inválidos: {e}")),
+            };
+            let party_id = val["party_id"].as_str().unwrap_or("").trim().to_string();
+            if party_id.is_empty() {
+                return GString::from("ERR:Partido no especificado.");
+            }
+            if let Ok(mut guard) = self.sim.lock() {
+                if let Some(sim) = guard.as_mut() {
+                    let res = if let Some(cp_val) = val.get("custom_person").filter(|v| v.is_object()) {
+                        match serde_json::from_value::<crate::models::CustomPersonSpec>(cp_val.clone()) {
+                            Ok(spec) => sim
+                                .select_party_with_custom_secretary(&party_id, spec)
+                                .map(|_| "OK".to_string()),
+                            Err(e) => Err(format!("Datos de secretario inválidos: {e}")),
+                        }
+                    } else if let Some(mid) = val["member_id"].as_u64() {
+                        sim.select_party_with_existing_member(&party_id, mid)
+                            .map(|_| "OK".to_string())
+                    } else {
+                        sim.select_existing_party(&party_id).map(|_| "OK".to_string())
+                    };
+                    return match res {
+                        Ok(_) => {
+                            self.last_summary_json =
+                                serde_json::to_string(&sim.summary()).unwrap_or_default();
+                            GString::from("OK")
+                        }
+                        Err(e) => GString::from(&format!("ERR:{e}")),
+                    };
+                }
+            }
+            GString::from("ERR:Sin simulación activa")
+        }
+
+        /// Funda un partido nuevo vía JSON seguro (evita exceso de argumentos en Android 32 bits).
+        #[func]
+        fn found_custom_party_json(&mut self, payload_json: GString) -> GString {
+            let spec: crate::models::CustomPartySpec =
+                match serde_json::from_str(&payload_json.to_string()) {
+                    Ok(s) => s,
+                    Err(e) => return GString::from(&format!("ERR:Datos de partido inválidos: {e}")),
+                };
+            if let Ok(mut guard) = self.sim.lock() {
+                if let Some(sim) = guard.as_mut() {
+                    return match sim.found_custom_party_v2(spec) {
+                        Ok(pid) => {
+                            self.last_summary_json =
+                                serde_json::to_string(&sim.summary()).unwrap_or_default();
+                            GString::from(&pid)
+                        }
+                        Err(e) => GString::from(&format!("ERR:{e}")),
+                    };
+                }
+            }
+            GString::from("ERR:Sin simulación activa")
         }
 
         #[func]

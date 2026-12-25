@@ -139,3 +139,125 @@ fn lua_ideology_affinity_bounds() {
     assert!((lua.ideology_affinity(&a, &a) - 1.0).abs() < 0.001);
     assert!(lua.ideology_affinity(&a, &b) < 0.05);
 }
+
+#[test]
+fn party_logo_and_mini_person_svgs_are_valid() {
+    let logo = crate::svg_portrait::build_party_logo_svg("#234C8A", 96);
+    assert!(logo.starts_with("<svg"));
+    assert!(logo.ends_with("</svg>"));
+    assert!(logo.contains("#234C8A"));
+
+    let bust = crate::svg_portrait::build_mini_person_svg(1024, GenderPresentation::Feminine, 41, "#7A2326", 64);
+    assert!(bust.starts_with("<svg"));
+    assert!(bust.ends_with("</svg>"));
+    assert!(bust.contains("#7A2326"));
+}
+
+#[test]
+fn dual_ideologies_and_custom_secretary_flow() {
+    use crate::models::{combine_ideologies, CustomPartySpec, CustomPersonSpec};
+
+    let one = combine_ideologies("liberalismo", None);
+    let two = combine_ideologies("liberalismo", Some("ecologismo"));
+    assert!(two.environmental > one.environmental);
+
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 999).expect("Simulación MEX");
+
+    // 1. Elegir partido existente y promover a un miembro existente como Secretario
+    let existing_pid = sim.state.parties[1].id.clone();
+    let members = sim.party_members(&existing_pid);
+    assert!(members.len() >= 2);
+    sim.select_party_with_existing_member(&existing_pid, members[1].id)
+        .expect("Promover miembro existente a secretario");
+    assert_eq!(sim.state.player_party_id, existing_pid);
+    assert_eq!(
+        sim.state.parties[1].secretary.as_ref().unwrap().role,
+        "Secretario General"
+    );
+
+    // 2. Crear persona personalizada con trabajo, sueldo, edad e ideología como Secretario
+    let sec = sim
+        .select_party_with_custom_secretary(
+            &existing_pid,
+            CustomPersonSpec {
+                full_name: "Sofía Mendoza Ruiz".into(),
+                age: 39,
+                gender: "Feminine".into(),
+                occupation: "Economista".into(),
+                monthly_salary: 82_500.0,
+                ideology_primary: "liberalismo".into(),
+                ideology_secondary: Some("ecologismo".into()),
+                seed: 7771,
+            },
+        )
+        .expect("Crear secretario personalizado");
+    assert_eq!(sec.role, "Secretario General");
+    assert_eq!(sec.occupation, "Economista");
+    assert_eq!(sec.monthly_salary, 82_500.0);
+
+    // 3. Fundar partido con 2 ideologías
+    let new_pid = sim
+        .found_custom_party_v2(CustomPartySpec {
+            name: "Alianza Verde Federal".into(),
+            acronym: "AVF".into(),
+            color_hex: "#2E6F4E".into(),
+            primary_ideology: "ecologismo".into(),
+            secondary_ideology: Some("federalismo".into()),
+            ideology_override: None,
+            leader: CustomPersonSpec {
+                full_name: "Mateo Herrera".into(),
+                age: 44,
+                gender: "Masculine".into(),
+                occupation: "Ingeniero ambiental".into(),
+                monthly_salary: 74_000.0,
+                ideology_primary: "ecologismo".into(),
+                ideology_secondary: None,
+                seed: 8881,
+            },
+        })
+        .expect("Fundar partido con 2 ideologías");
+    let created = sim.state.parties.iter().find(|p| p.id == new_pid).unwrap();
+    assert_eq!(created.primary_ideology, "ecologismo");
+    assert_eq!(created.secondary_ideology.as_deref(), Some("federalismo"));
+    assert_eq!(created.secretary.as_ref().unwrap().full_name, "Mateo Herrera");
+}
+
+#[test]
+fn ideology_driven_party_relations_affect_gameplay() {
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 2027).expect("Simulación MEX");
+
+    // 1. Verificar que los partidos tienen relaciones calculadas según ideología.
+    let tp_id = sim.state.parties[0].id.clone(); // populismo + progresismo
+    let rels = sim.get_party_relations(&tp_id);
+    assert_eq!(rels.len(), sim.state.parties.len() - 1);
+
+    let mcl = rels.iter().find(|r| r.acronym == "MCL").expect("MCL presente");
+    let acn = rels.iter().find(|r| r.acronym == "ACN").expect("ACN presente");
+    assert!(
+        mcl.relation > acn.relation,
+        "MCL (socialdemocracia/progresismo) debe tener mejor relación ({}) que ACN (conservadurismo/liberalismo, {})",
+        mcl.relation,
+        acn.relation
+    );
+
+    // 2. Un discurso público del jugador desplaza las relaciones según afinidad.
+    let prev_acn_rel = acn.relation;
+    let _ = sim.deliver_speech("social", "firme", None).expect("Discurso social");
+    let after_rels = sim.get_party_relations(&tp_id);
+    let after_acn = after_rels.iter().find(|r| r.acronym == "ACN").unwrap();
+    assert!((after_acn.relation - prev_acn_rel).abs() > 0.001);
+
+    // 3. Compatibilidad hacia atrás al cargar una partida sin el campo `relations`.
+    let mut raw: serde_json::Value = serde_json::from_str(&sim.save_to_json().unwrap()).unwrap();
+    if let Some(arr) = raw["parties"].as_array_mut() {
+        for p in arr {
+            if let Some(obj) = p.as_object_mut() {
+                obj.remove("relations");
+            }
+        }
+    }
+    let reloaded = PoliticalSimulation::load_from_json(&raw.to_string()).expect("Cargar guardado antiguo");
+    assert!(!reloaded.state.parties[0].relations.is_empty());
+}

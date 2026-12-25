@@ -146,8 +146,147 @@ impl PoliticalSimulation {
         });
 
         let mut sim = Self { state, lua, day_accumulator: 0.0 };
+        sim.recompute_all_party_relations(true);
         sim.seed_initial_bill();
         Ok(sim)
+    }
+
+    /// Recalcula la matriz simétrica de relaciones entre todos los partidos según sus ideologías.
+    /// Si `reset_to_ideology` es false, mezcla ligeramente la relación previa con la afinidad ideológica actual.
+    pub fn recompute_all_party_relations(&mut self, reset_to_ideology: bool) {
+        let count = self.state.parties.len();
+        let snapshot: Vec<PoliticalParty> = self.state.parties.clone();
+        for i in 0..count {
+            for j in 0..count {
+                if i == j {
+                    continue;
+                }
+                let other_id = snapshot[j].id.clone();
+                let ideo_rel = compute_ideological_relation(&snapshot[i], &snapshot[j]);
+                let next_val = if reset_to_ideology {
+                    ideo_rel
+                } else {
+                    let prev = snapshot[i].relations.get(&other_id).copied().unwrap_or(ideo_rel);
+                    (prev * 0.45 + ideo_rel * 0.55).clamp(-1.0, 1.0)
+                };
+                self.state.parties[i].relations.insert(other_id, next_val);
+            }
+        }
+        self.sync_player_relations();
+    }
+
+    /// Sincroniza el campo `relation_with_player` con la tabla `relations` respecto al jugador actual.
+    fn sync_player_relations(&mut self) {
+        let player_id = self.state.player_party_id.clone();
+        let player_rels = self
+            .state
+            .parties
+            .iter()
+            .find(|p| p.id == player_id)
+            .map(|p| p.relations.clone())
+            .unwrap_or_default();
+        for p in &mut self.state.parties {
+            if p.id == player_id {
+                p.is_player = true;
+                p.relation_with_player = 1.0;
+                p.in_coalition = true;
+            } else {
+                p.is_player = false;
+                let rel = player_rels.get(&p.id).copied().unwrap_or(p.relation_with_player);
+                p.relation_with_player = rel.clamp(-1.0, 1.0);
+                p.relations.insert(player_id.clone(), p.relation_with_player);
+            }
+        }
+    }
+
+    /// Ajusta simétricamente la relación entre dos partidos [-1.0..1.0].
+    fn adjust_party_relation(&mut self, a_id: &str, b_id: &str, delta: f32) {
+        if a_id == b_id || delta.abs() < 0.0001 {
+            return;
+        }
+        if let Some(a) = self.state.parties.iter_mut().find(|p| p.id == a_id) {
+            let cur = a.relations.get(b_id).copied().unwrap_or(0.0);
+            a.relations.insert(b_id.to_string(), (cur + delta).clamp(-1.0, 1.0));
+        }
+        if let Some(b) = self.state.parties.iter_mut().find(|p| p.id == b_id) {
+            let cur = b.relations.get(a_id).copied().unwrap_or(0.0);
+            b.relations.insert(a_id.to_string(), (cur + delta).clamp(-1.0, 1.0));
+        }
+        self.sync_player_relations();
+    }
+
+    /// Mueve las relaciones entre `actor_id` y el resto de partidos según afinidad ideológica con un evento.
+    fn shift_relations_by_ideology_event(&mut self, actor_id: &str, event_ideo: &IdeologyVector, weight: f32) {
+        let targets: Vec<(String, f32)> = self
+            .state
+            .parties
+            .iter()
+            .filter(|p| p.id != actor_id)
+            .map(|p| {
+                let aff = self.lua.ideology_affinity(&p.ideology, event_ideo);
+                // aff > 0.55 mejora relación; aff < 0.45 la empeora.
+                let delta = (aff - 0.50) * 2.0 * weight;
+                (p.id.clone(), delta)
+            })
+            .collect();
+        for (tid, delta) in targets {
+            self.adjust_party_relation(actor_id, &tid, delta);
+        }
+    }
+
+    /// Devuelve la relación actual entre dos partidos [-1.0..1.0].
+    fn relation_between(&self, a_id: &str, b_id: &str) -> f32 {
+        if a_id == b_id {
+            return 1.0;
+        }
+        self.state
+            .parties
+            .iter()
+            .find(|p| p.id == a_id)
+            .and_then(|p| p.relations.get(b_id).copied())
+            .unwrap_or_else(|| {
+                let pa = self.state.parties.iter().find(|p| p.id == a_id);
+                let pb = self.state.parties.iter().find(|p| p.id == b_id);
+                match (pa, pb) {
+                    (Some(x), Some(y)) => compute_ideological_relation(x, y),
+                    _ => 0.0,
+                }
+            })
+    }
+
+    /// Devuelve el listado detallado de relaciones diplomáticas/ideológicas de un partido.
+    pub fn get_party_relations(&self, party_id: &str) -> Vec<PartyRelationInfo> {
+        let Some(me) = self.state.parties.iter().find(|p| p.id == party_id) else {
+            return Vec::new();
+        };
+        let mut out: Vec<PartyRelationInfo> = self
+            .state
+            .parties
+            .iter()
+            .filter(|p| p.id != party_id)
+            .map(|other| {
+                let rel = me
+                    .relations
+                    .get(&other.id)
+                    .copied()
+                    .unwrap_or_else(|| compute_ideological_relation(me, other));
+                let aff = self.lua.ideology_affinity(&me.ideology, &other.ideology);
+                PartyRelationInfo {
+                    party_id: other.id.clone(),
+                    name: other.name.clone(),
+                    acronym: other.acronym.clone(),
+                    color_hex: other.color_hex.clone(),
+                    primary_ideology: other.primary_ideology.clone(),
+                    secondary_ideology: other.secondary_ideology.clone(),
+                    relation: rel,
+                    affinity: aff,
+                    tier: relation_tier(rel).to_string(),
+                    in_coalition: other.in_coalition,
+                }
+            })
+            .collect();
+        out.sort_by(|a, b| b.relation.partial_cmp(&a.relation).unwrap_or(std::cmp::Ordering::Equal));
+        out
     }
 
     pub fn select_existing_party(&mut self, party_id: &str) -> Result<(), String> {
@@ -155,15 +294,116 @@ impl PoliticalSimulation {
             return Err(format!("No existe el partido {party_id}"));
         }
         self.state.player_party_id = party_id.to_string();
-        let player_ideo = self.player_ideology();
         for p in &mut self.state.parties {
-            p.is_player = p.id == party_id;
-            p.relation_with_player = if p.is_player {
-                1.0
-            } else {
-                0.6 - p.ideology.distance(&player_ideo) * 1.1
-            };
+            p.in_coalition = p.id == party_id;
         }
+        self.recompute_all_party_relations(true);
+        Ok(())
+    }
+
+    /// Devuelve la lista de miembros disponibles de un partido (líder + legisladores).
+    pub fn party_members(&self, party_id: &str) -> Vec<Politician> {
+        let mut out = Vec::new();
+        if let Some(p) = self.state.parties.iter().find(|x| x.id == party_id) {
+            out.push(p.leader.clone());
+            if let Some(sec) = &p.secretary {
+                if sec.id != p.leader.id {
+                    out.push(sec.clone());
+                }
+            }
+        }
+        for leg in &self.state.legislators {
+            if leg.party_id == party_id && !out.iter().any(|x| x.id == leg.id) {
+                out.push(leg.clone());
+            }
+        }
+        out
+    }
+
+    /// Selecciona un partido existente y promueve a un miembro de ese mismo partido como Secretario General.
+    pub fn select_party_with_existing_member(
+        &mut self,
+        party_id: &str,
+        member_id: u64,
+    ) -> Result<(), String> {
+        let member_opt = self
+            .party_members(party_id)
+            .into_iter()
+            .find(|m| m.id == member_id);
+        let mut chosen = member_opt.ok_or_else(|| "Persona no encontrada en ese partido.".to_string())?;
+        chosen.role = "Secretario General".to_string();
+        if let Some(p) = self.state.parties.iter_mut().find(|p| p.id == party_id) {
+            p.secretary = Some(chosen.clone());
+        }
+        self.select_existing_party(party_id)?;
+        self.push_news(
+            "Partidos",
+            format!("{} asume la Secretaría General", chosen.full_name),
+            format!("Profesión: {} · Salario mensual: ${:.0}.", chosen.occupation, chosen.monthly_salary),
+        );
+        Ok(())
+    }
+
+    /// Selecciona un partido existente, crea una persona personalizada y la designa como Secretario General.
+    pub fn select_party_with_custom_secretary(
+        &mut self,
+        party_id: &str,
+        spec: CustomPersonSpec,
+    ) -> Result<Politician, String> {
+        let party_color = self
+            .state
+            .parties
+            .iter()
+            .find(|p| p.id == party_id)
+            .map(|p| p.color_hex.clone())
+            .ok_or_else(|| format!("No existe el partido {party_id}"))?;
+        let home_state = self
+            .state
+            .states
+            .first()
+            .map(|s| s.id.clone())
+            .unwrap_or_else(|| "NAT".to_string());
+        let person = build_custom_politician(
+            alloc_id(&mut self.state.next_id),
+            party_id,
+            &home_state,
+            &party_color,
+            "Secretario General",
+            &spec,
+        )?;
+        if let Some(p) = self.state.parties.iter_mut().find(|p| p.id == party_id) {
+            p.secretary = Some(person.clone());
+        }
+        self.state.legislators.push(person.clone());
+        self.select_existing_party(party_id)?;
+        self.push_news(
+            "Partidos",
+            format!("{} es nombrado Secretario General", person.full_name),
+            format!("{} ({} años) · Sueldo ${:.0}/mes.", person.occupation, person.age, person.monthly_salary),
+        );
+        Ok(person)
+    }
+
+    /// Actualiza las 1 o 2 ideologías declaradas de un partido y recalcula su vector de 5 ejes.
+    pub fn update_party_ideologies(
+        &mut self,
+        party_id: &str,
+        primary: &str,
+        secondary: Option<&str>,
+    ) -> Result<(), String> {
+        let clean_primary = find_ideology_preset(primary).id;
+        let clean_secondary = normalize_secondary_ideology(&clean_primary, secondary);
+        let new_vec = combine_ideologies(&clean_primary, clean_secondary.as_deref());
+        let p = self
+            .state
+            .parties
+            .iter_mut()
+            .find(|x| x.id == party_id)
+            .ok_or_else(|| "Partido no encontrado.".to_string())?;
+        p.primary_ideology = clean_primary;
+        p.secondary_ideology = clean_secondary;
+        p.ideology = new_vec;
+        self.recompute_all_party_relations(false);
         Ok(())
     }
 
@@ -177,44 +417,71 @@ impl PoliticalSimulation {
         leader_seed: u64,
         leader_name_override: Option<&str>,
     ) -> Result<String, String> {
-        let clean_name = name.trim();
-        let clean_acronym = acronym.trim().to_uppercase();
-        if clean_name.len() < 3 {
-            return Err("El nombre del partido debe tener al menos 3 caracteres.".to_string());
-        }
-        if clean_acronym.len() < 2 || clean_acronym.len() > 6 {
-            return Err("Las siglas deben tener entre 2 y 6 caracteres.".to_string());
-        }
         ideology.clamp_all();
-        let pid = format!("CUSTOM_{}", alloc_id(&mut self.state.next_id));
         let (gen_name, gender) = generate_person_name(leader_seed, &self.state.country.id);
         let full_name = leader_name_override
             .map(str::trim)
             .filter(|s| s.len() >= 3)
             .unwrap_or(&gen_name)
             .to_string();
+        let g_str = match gender {
+            GenderPresentation::Feminine => "Feminine",
+            GenderPresentation::Masculine => "Masculine",
+            GenderPresentation::Neutral => "Neutral",
+        };
+        self.found_custom_party_v2(CustomPartySpec {
+            name: name.to_string(),
+            acronym: acronym.to_string(),
+            color_hex: color_hex.to_string(),
+            primary_ideology: "centrismo".to_string(),
+            secondary_ideology: None,
+            ideology_override: Some(ideology),
+            leader: CustomPersonSpec {
+                full_name,
+                age: 34 + (leader_seed % 26) as u8,
+                gender: g_str.to_string(),
+                occupation: "Dirigente Político".to_string(),
+                monthly_salary: 65_000.0,
+                ideology_primary: "centrismo".to_string(),
+                ideology_secondary: None,
+                seed: leader_seed,
+            },
+        })
+    }
 
+    /// Funda un partido personalizado completo con 1 o 2 ideologías y Secretario General editable.
+    pub fn found_custom_party_v2(&mut self, spec: CustomPartySpec) -> Result<String, String> {
+        let clean_name = spec.name.trim();
+        let clean_acronym = spec.acronym.trim().to_uppercase();
+        if clean_name.len() < 3 {
+            return Err("El nombre del partido debe tener al menos 3 caracteres.".to_string());
+        }
+        if clean_acronym.len() < 2 || clean_acronym.len() > 6 {
+            return Err("Las siglas deben tener entre 2 y 6 caracteres.".to_string());
+        }
+        let primary_id = find_ideology_preset(&spec.primary_ideology).id;
+        let secondary_id = normalize_secondary_ideology(&primary_id, spec.secondary_ideology.as_deref());
+        let mut ideology = spec
+            .ideology_override
+            .unwrap_or_else(|| combine_ideologies(&primary_id, secondary_id.as_deref()));
+        ideology.clamp_all();
+
+        let pid = format!("CUSTOM_{}", alloc_id(&mut self.state.next_id));
         let home_state = self
             .state
             .states
             .first()
             .map(|s| s.id.clone())
             .unwrap_or_else(|| "NAT".to_string());
-        let leader = Politician {
-            id: alloc_id(&mut self.state.next_id),
-            seed: leader_seed,
-            full_name,
-            gender,
-            age: 34 + (leader_seed % 26) as u8,
-            party_id: pid.clone(),
-            state_id: home_state,
-            role: "Dirigente Nacional".to_string(),
-            chamber: "Ejecutivo".to_string(),
-            ideology,
-            loyalty: 1.0,
-            charisma: 0.72,
-            svg_color: color_hex.to_string(),
-        };
+        let leader_seed = spec.leader.seed.max(1);
+        let leader = build_custom_politician(
+            alloc_id(&mut self.state.next_id),
+            &pid,
+            &home_state,
+            spec.color_hex.trim(),
+            "Secretario General",
+            &spec.leader,
+        )?;
 
         let mut state_support = HashMap::new();
         for st in &self.state.states {
@@ -224,14 +491,16 @@ impl PoliticalSimulation {
 
         for p in &mut self.state.parties {
             p.is_player = false;
-            p.relation_with_player = (0.55 - p.ideology.distance(&ideology) * 1.15).clamp(-1.0, 1.0);
+            p.in_coalition = false;
         }
 
         let party = PoliticalParty {
             id: pid.clone(),
             name: clean_name.to_string(),
             acronym: clean_acronym,
-            color_hex: color_hex.to_string(),
+            color_hex: spec.color_hex.trim().to_string(),
+            primary_ideology: primary_id,
+            secondary_ideology: secondary_id,
             ideology,
             is_player: true,
             is_custom: true,
@@ -241,15 +510,18 @@ impl PoliticalSimulation {
             national_support: 0.0,
             lower_seats: 0,
             upper_seats: 0,
-            leader,
+            leader: leader.clone(),
+            secretary: Some(leader),
             state_support,
             support_history: Vec::new(),
             relation_with_player: 1.0,
-            in_coalition: false,
+            relations: HashMap::new(),
+            in_coalition: true,
         };
 
         self.state.parties.push(party);
         self.state.player_party_id = pid.clone();
+        self.recompute_all_party_relations(true);
         normalize_state_support(&mut self.state.parties, &mut self.state.states);
         recompute_national_support(&mut self.state.parties, &self.state.states);
         recompute_parliament_seats(&mut self.state);
@@ -303,8 +575,9 @@ impl PoliticalSimulation {
             st.campaign_fatigue = (st.campaign_fatigue - 0.03).max(0.0);
         }
 
-        // 2. Ingresos mensuales de los partidos
+        // 2. Ingresos mensuales de los partidos y revisión de estabilidad de coaliciones
         if day % 30 == 0 {
+            let mut breakups: Vec<String> = Vec::new();
             for p in &mut self.state.parties {
                 let seat_bonus = (p.lower_seats + p.upper_seats) as f64 * 4_500.0;
                 p.funds += p.monthly_income + seat_bonus;
@@ -312,6 +585,17 @@ impl PoliticalSimulation {
                 if p.support_history.len() > 24 {
                     p.support_history.remove(0);
                 }
+                if !p.is_player && p.in_coalition && p.relation_with_player <= -0.15 {
+                    p.in_coalition = false;
+                    breakups.push(p.name.clone());
+                }
+            }
+            for pname in breakups {
+                self.push_news(
+                    "Coalición",
+                    format!("{pname} abandona la coalición"),
+                    "Las diferencias ideológicas y la mala relación rompieron el pacto parlamentario.".to_string(),
+                );
             }
         }
 
@@ -519,6 +803,7 @@ impl PoliticalSimulation {
         }
 
         let charisma = self.state.parties[party_idx].leader.charisma;
+        let speech_ideo = self.state.parties[party_idx].ideology;
         let boost = (0.75 + charisma * 1.1) * tone_mult;
         let summary = if let Some(sid) = target_state_id.filter(|s| !s.is_empty()) {
             self.apply_state_support_delta(&player_id, sid, boost * 1.8);
@@ -535,6 +820,15 @@ impl PoliticalSimulation {
             format!("Mensaje nacional sobre {topic} ({tone}): +{:.1}% de impulso en encuestas.", boost * 0.65)
         };
 
+        // El discurso acerca a partidos afines y aleja a quienes chocan ideológicamente.
+        let rel_weight = match tone {
+            "firme" => 0.08,
+            "emocional" => 0.07,
+            "moderado" => 0.04,
+            _ => 0.05,
+        };
+        self.shift_relations_by_ideology_event(&player_id, &speech_ideo, rel_weight);
+
         recompute_national_support(&mut self.state.parties, &self.state.states);
         recompute_parliament_seats(&mut self.state);
         self.push_news("Discurso", format!("Alocución pública: {topic}"), summary.clone());
@@ -542,30 +836,92 @@ impl PoliticalSimulation {
     }
 
     /// Negocia apoyo político con otro partido para coalición o votación legislativa.
+    /// Las relaciones ideológicas determinan si acepta, exige fondos diplomáticos o rechaza.
     pub fn negotiate_coalition(&mut self, target_party_id: &str) -> Result<String, String> {
-        let player_ideo = self.player_ideology();
-        let p = self
-            .state
-            .parties
-            .iter_mut()
-            .find(|p| p.id == target_party_id)
-            .ok_or_else(|| "Partido objetivo no encontrado".to_string())?;
-        if p.is_player {
+        let player_id = self.state.player_party_id.clone();
+        if target_party_id == player_id {
             return Err("No puedes formar coalición con tu propio partido.".to_string());
         }
-        let affinity = self.lua.ideology_affinity(&player_ideo, &p.ideology);
-        p.relation_with_player = (p.relation_with_player + 0.14).clamp(-1.0, 1.0);
-        if affinity >= 0.60 && p.relation_with_player >= 0.25 {
-            p.in_coalition = true;
-            let msg = format!("{} acepta integrarse al acuerdo parlamentario.", p.name);
-            self.push_news("Coalición", msg.clone(), "Mayor respaldo proyectado en votaciones.".to_string());
+        let player_ideo = self.player_ideology();
+        let (target_name, target_ideo, already_in, prev_rel) = {
+            let p = self
+                .state
+                .parties
+                .iter()
+                .find(|p| p.id == target_party_id)
+                .ok_or_else(|| "Partido objetivo no encontrado".to_string())?;
+            (p.name.clone(), p.ideology, p.in_coalition, self.relation_between(&player_id, target_party_id))
+        };
+        let affinity = self.lua.ideology_affinity(&player_ideo, &target_ideo);
+
+        // Si ya existe coalición, la negociación refuerza la confianza mutua.
+        if already_in {
+            self.adjust_party_relation(&player_id, target_party_id, 0.08);
+            let new_rel = self.relation_between(&player_id, target_party_id);
+            return Ok(format!(
+                "Alianza reforzada con {} ({} · {:.0}%).",
+                target_name,
+                relation_tier(new_rel),
+                new_rel * 100.0
+            ));
+        }
+
+        // Rivales ideológicos fuertes rechazan pactos o exigen fuerte inversión diplomática.
+        if prev_rel <= -0.45 && affinity < 0.40 {
+            let cost = 150_000.0;
+            let player_funds = self
+                .state
+                .parties
+                .iter()
+                .find(|p| p.id == player_id)
+                .map(|p| p.funds)
+                .unwrap_or(0.0);
+            if player_funds < cost {
+                return Ok(format!(
+                    "{} rechaza negociar: rivalidad ideológica ({} · {:.0}%). Se requieren $150k para abrir diálogo.",
+                    target_name,
+                    relation_tier(prev_rel),
+                    prev_rel * 100.0
+                ));
+            }
+            if let Some(pl) = self.state.parties.iter_mut().find(|p| p.id == player_id) {
+                pl.funds -= cost;
+            }
+            self.adjust_party_relation(&player_id, target_party_id, 0.07);
+            let new_rel = self.relation_between(&player_id, target_party_id);
+            return Ok(format!(
+                "{} acepta una tregua temporal (-$150k). Relación actual: {} ({:.0}%).",
+                target_name,
+                relation_tier(new_rel),
+                new_rel * 100.0
+            ));
+        }
+
+        // Ganancia proporcional a la afinidad ideológica entre ambos partidos.
+        let gain = 0.05 + affinity * 0.17;
+        self.adjust_party_relation(&player_id, target_party_id, gain);
+        let new_rel = self.relation_between(&player_id, target_party_id);
+        let tier = relation_tier(new_rel);
+
+        if (affinity >= 0.48 && new_rel >= 0.28) || new_rel >= 0.55 {
+            if let Some(p) = self.state.parties.iter_mut().find(|p| p.id == target_party_id) {
+                p.in_coalition = true;
+            }
+            let msg = format!(
+                "{} se une a tu coalición ({} · relación {:.0}%).",
+                target_name,
+                tier,
+                new_rel * 100.0
+            );
+            self.push_news("Coalición", msg.clone(), "Mayor respaldo proyectado en votaciones del Congreso.".to_string());
             Ok(msg)
         } else {
             Ok(format!(
-                "Diálogo abierto con {} (afinidad {:.0}%, relación {:.0}%).",
-                p.name,
+                "Diálogo con {}: {} (afinidad {:.0}%, relación {:.0}%).",
+                target_name,
+                tier,
                 affinity * 100.0,
-                p.relation_with_player * 100.0
+                new_rel * 100.0
             ))
         }
     }
@@ -612,7 +968,11 @@ impl PoliticalSimulation {
             last_resolution_note: "Ingresado en mesa de comisiones parlamentarias.".to_string(),
         };
         bill.projected_yes_pct = self.estimate_bill_support(&bill);
+        let proposer = bill.proposer_party_id.clone();
+        let bill_ideo = bill.ideology;
         self.state.active_bills.push(bill.clone());
+        // Presentar un proyecto alinea o tensa las relaciones según afinidad ideológica.
+        self.shift_relations_by_ideology_event(&proposer, &bill_ideo, 0.06);
         self.push_news(
             "Parlamento",
             format!("Nuevo proyecto ingresado: {}", bill.title),
@@ -659,8 +1019,11 @@ impl PoliticalSimulation {
             bill.stage = BillStage::Vetoed;
             bill.last_resolution_note = "Vetada por el Poder Ejecutivo.".to_string();
             self.state.president.vetoes_issued += 1;
+            let pres_party = self.state.president.leader.party_id.clone();
+            let prop_party = bill.proposer_party_id.clone();
+            self.adjust_party_relation(&pres_party, &prop_party, -0.22);
             self.state.past_bills.push(bill.clone());
-            self.push_news("Presidencia", format!("Veto presidencial: {}", bill.title), "El Ejecutivo devolvió la norma.".to_string());
+            self.push_news("Presidencia", format!("Veto presidencial: {}", bill.title), "El Ejecutivo devolvió la norma y deterioró la relación con el proponente.".to_string());
             Ok(format!("Ley vetada: {}", bill.title))
         }
     }
@@ -767,7 +1130,11 @@ impl PoliticalSimulation {
         let pres_party_id = self.state.president.leader.party_id.clone();
         let pres_ideo = self.state.president.leader.ideology;
         let aff = self.lua.ideology_affinity(&pres_ideo, &bill.ideology);
-        let should_sign = bill.proposer_party_id == pres_party_id || aff >= 0.42 || bill.approval_impact > 1.0;
+        let rel = self.relation_between(&pres_party_id, &bill.proposer_party_id);
+        let should_sign = bill.proposer_party_id == pres_party_id
+            || (aff >= 0.42 && rel > -0.35)
+            || rel >= 0.45
+            || bill.approval_impact > 1.6;
         if should_sign {
             bill.stage = BillStage::Enacted;
             bill.last_resolution_note = "Promulgada por la Presidencia.".to_string();
@@ -775,8 +1142,9 @@ impl PoliticalSimulation {
             self.state.president.laws_signed += 1;
         } else {
             bill.stage = BillStage::Vetoed;
-            bill.last_resolution_note = "Vetada por objeción presidencial.".to_string();
+            bill.last_resolution_note = "Vetada por objeción presidencial y choque político.".to_string();
             self.state.president.vetoes_issued += 1;
+            self.adjust_party_relation(&pres_party_id, &bill.proposer_party_id, -0.18);
             self.push_news(
                 "Presidencia",
                 format!("El Ejecutivo veta '{}'", bill.title),
@@ -792,6 +1160,8 @@ impl PoliticalSimulation {
         self.state.indicators.environment_index = (self.state.indicators.environment_index + bill.env_impact).clamp(15.0, 95.0);
         self.state.president.approval_rating = (self.state.president.approval_rating + bill.approval_impact * 0.45).clamp(12.0, 90.0);
         self.apply_national_support_delta(&bill.proposer_party_id, bill.approval_impact * 0.32);
+        // Promulgar una ley refuerza alianzas afines y tensiona seriamente a la oposición ideológica.
+        self.shift_relations_by_ideology_event(&bill.proposer_party_id, &bill.ideology, 0.14);
 
         if let Some(base_id) = &bill.base_law_id {
             if let Some(existing) = self.state.laws.iter_mut().find(|l| l.id == *base_id) {
@@ -838,11 +1208,12 @@ impl PoliticalSimulation {
         for p in &self.state.parties {
             let aff = self.lua.ideology_affinity(&p.ideology, &bill.ideology);
             let same = p.id == bill.proposer_party_id;
+            let rel = self.relation_between(&p.id, &bill.proposer_party_id);
             let coal = p.in_coalition && bill.proposer_party_id == self.state.player_party_id;
             let (choice, _) = self.lua.decide_vote(
                 aff,
                 0.85,
-                p.relation_with_player,
+                rel,
                 same,
                 coal,
                 bill.approval_impact,
@@ -866,10 +1237,11 @@ impl PoliticalSimulation {
         let mut sample_votes = Vec::new();
         let days_left = self.state.president.next_election_day as i64 - self.state.day as i64;
 
-        // Voto ponderado exacto según escaños reales de cada partido
+        // Voto ponderado exacto según escaños reales, afinidad ideológica y relación con el proponente.
         for p in &self.state.parties {
             let party_aff = self.lua.ideology_affinity(&p.ideology, &bill.ideology);
             let same = p.id == bill.proposer_party_id;
+            let rel = self.relation_between(&p.id, &bill.proposer_party_id);
             let coal = p.in_coalition && bill.proposer_party_id == self.state.player_party_id;
             for seat_idx in 0..p.lower_seats {
                 let noise = rng.range_f32(-0.08, 0.08);
@@ -877,7 +1249,7 @@ impl PoliticalSimulation {
                 let (choice, reason) = self.lua.decide_vote(
                     party_aff,
                     loyalty,
-                    p.relation_with_player,
+                    rel,
                     same,
                     coal,
                     bill.approval_impact,
@@ -890,9 +1262,15 @@ impl PoliticalSimulation {
                     _ => abs_total += 1,
                 }
                 if seat_idx < 3 {
-                    if let Some(leg) = self.state.legislators.iter().find(|l| l.party_id == p.id) {
+                    let party_legs: Vec<&Politician> = self
+                        .state
+                        .legislators
+                        .iter()
+                        .filter(|l| l.party_id == p.id)
+                        .collect();
+                    if let Some(leg) = party_legs.get(seat_idx as usize % party_legs.len().max(1)) {
                         sample_votes.push(LegislatorVote {
-                            politician_id: leg.id + seat_idx as u64,
+                            politician_id: leg.id,
                             politician_name: leg.full_name.clone(),
                             party_id: p.id.clone(),
                             state_id: leg.state_id.clone(),
@@ -925,7 +1303,11 @@ impl PoliticalSimulation {
                 let mut v1 = 0.0_f32;
                 let mut v2 = 0.0_f32;
                 for p in &self.state.parties {
-                    if self.lua.ideology_affinity(&p.ideology, &w1_ideo) >= self.lua.ideology_affinity(&p.ideology, &w2_ideo) {
+                    let s1 = self.lua.ideology_affinity(&p.ideology, &w1_ideo) * 0.65
+                        + (self.relation_between(&p.id, winner_id) + 1.0) * 0.175;
+                    let s2 = self.lua.ideology_affinity(&p.ideology, &w2_ideo) * 0.65
+                        + (self.relation_between(&p.id, second_id) + 1.0) * 0.175;
+                    if s1 >= s2 {
                         v1 += p.national_support;
                     } else {
                         v2 += p.national_support;
@@ -1046,6 +1428,13 @@ impl PoliticalSimulation {
             player_party_id: p.id.clone(),
             player_party_name: p.name.clone(),
             player_party_color: p.color_hex.clone(),
+            player_primary_ideology: p.primary_ideology.clone(),
+            player_secondary_ideology: p.secondary_ideology.clone(),
+            player_secretary_name: p
+                .secretary
+                .as_ref()
+                .map(|s| s.full_name.clone())
+                .unwrap_or_else(|| p.leader.full_name.clone()),
             player_support: p.national_support,
             player_lower_seats: p.lower_seats,
             player_upper_seats: p.upper_seats,
@@ -1068,7 +1457,14 @@ impl PoliticalSimulation {
         let state: GameState = serde_json::from_str(json)
             .map_err(|e| format!("Error al cargar partida guardada: {e}"))?;
         let lua = LuaRulesEngine::new()?;
-        Ok(Self { state, lua, day_accumulator: 0.0 })
+        let missing_rels = state.parties.iter().any(|p| p.relations.is_empty());
+        let mut sim = Self { state, lua, day_accumulator: 0.0 };
+        if missing_rels {
+            sim.recompute_all_party_relations(true);
+        } else {
+            sim.sync_player_relations();
+        }
+        Ok(sim)
     }
 
     pub fn reload_lua_dir(&self, dir: &str) -> Result<usize, String> {
@@ -1125,6 +1521,83 @@ fn initial_indicators(country_id: &str) -> CountryIndicators {
     }
 }
 
+const DEFAULT_OCCUPATIONS: &[&str] = &[
+    "Abogado constitucionalista",
+    "Economista",
+    "Médico cirujano",
+    "Docente universitario",
+    "Ingeniero civil",
+    "Empresario regional",
+    "Periodista político",
+    "Representante sindical",
+    "Productor agrícola",
+    "Administrador público",
+];
+
+fn normalize_secondary_ideology(primary_id: &str, secondary: Option<&str>) -> Option<String> {
+    secondary
+        .map(str::trim)
+        .filter(|s| {
+            !s.is_empty()
+                && !s.eq_ignore_ascii_case("none")
+                && !s.eq_ignore_ascii_case("ninguna")
+                && !s.eq_ignore_ascii_case(primary_id)
+        })
+        .map(|s| find_ideology_preset(s).id)
+        .filter(|sec_id| sec_id != primary_id)
+}
+
+fn build_custom_politician(
+    id: u64,
+    party_id: &str,
+    home_state: &str,
+    color_hex: &str,
+    role: &str,
+    spec: &CustomPersonSpec,
+) -> Result<Politician, String> {
+    let clean_name = spec.full_name.trim();
+    if clean_name.len() < 3 {
+        return Err("El nombre de la persona debe tener al menos 3 caracteres.".to_string());
+    }
+    let clean_occ = spec.occupation.trim();
+    if clean_occ.len() < 2 {
+        return Err("Indica la ocupación o trabajo de la persona.".to_string());
+    }
+    if !(22..=85).contains(&spec.age) {
+        return Err("La edad debe estar entre 22 y 85 años.".to_string());
+    }
+    if spec.monthly_salary < 0.0 || !spec.monthly_salary.is_finite() {
+        return Err("El sueldo mensual debe ser un monto válido mayor o igual a 0.".to_string());
+    }
+    let gender = match spec.gender.as_str() {
+        "Feminine" | "f" | "Femenino" => GenderPresentation::Feminine,
+        "Neutral" | "n" | "neutral" => GenderPresentation::Neutral,
+        _ => GenderPresentation::Masculine,
+    };
+    let prim_id = find_ideology_preset(&spec.ideology_primary).id;
+    let sec_id = normalize_secondary_ideology(&prim_id, spec.ideology_secondary.as_deref());
+    let ideo = combine_ideologies(&prim_id, sec_id.as_deref());
+    Ok(Politician {
+        id,
+        seed: spec.seed.max(1),
+        full_name: clean_name.to_string(),
+        gender,
+        age: spec.age,
+        party_id: party_id.to_string(),
+        state_id: home_state.to_string(),
+        role: role.to_string(),
+        chamber: "Ejecutivo".to_string(),
+        occupation: clean_occ.to_string(),
+        monthly_salary: spec.monthly_salary.clamp(0.0, 2_000_000.0),
+        ideology_primary: prim_id,
+        ideology_secondary: sec_id,
+        ideology: ideo,
+        loyalty: 1.0,
+        charisma: 0.74,
+        svg_color: color_hex.to_string(),
+    })
+}
+
 fn build_default_parties(
     country_id: &str,
     states: &[StateRegion],
@@ -1132,42 +1605,45 @@ fn build_default_parties(
     rng: &mut DetRng,
     next_id: &mut u64,
 ) -> Vec<PoliticalParty> {
-    // Arquetipos políticos realistas sin nombres comerciales ni marcas registradas
-    let templates: Vec<(&str, &str, &str, IdeologyVector, f32)> = match country_id {
+    // Arquetipos políticos realistas sin nombres comerciales ni marcas registradas (con 1 o 2 ideologías).
+    let templates: Vec<(&str, &str, &str, &str, Option<&str>, f32)> = match country_id {
         "MEX" => vec![
-            ("Transformación Popular", "TP", "#7A2326", IdeologyVector { economic: -0.58, social: 0.25, institutional: 0.45, environmental: 0.05, trade: -0.25 }, 38.0),
-            ("Alianza Cívica Nacional", "ACN", "#234C8A", IdeologyVector { economic: 0.55, social: -0.45, institutional: -0.42, environmental: -0.10, trade: 0.60 }, 24.0),
-            ("Frente Federal Democrático", "FFD", "#2F6F4E", IdeologyVector { economic: 0.08, social: -0.10, institutional: -0.20, environmental: 0.10, trade: 0.35 }, 16.0),
-            ("Movimiento Ciudadano Libre", "MCL", "#C26D27", IdeologyVector { economic: 0.12, social: 0.65, institutional: -0.35, environmental: 0.52, trade: 0.48 }, 13.0),
-            ("Bloque Verde Social", "BVS", "#3E7A3F", IdeologyVector { economic: -0.32, social: 0.38, institutional: 0.10, environmental: 0.80, trade: -0.05 }, 9.0),
+            ("Transformación Popular", "TP", "#7A2326", "populismo", Some("progresismo"), 38.0),
+            ("Alianza Cívica Nacional", "ACN", "#234C8A", "conservadurismo", Some("liberalismo"), 24.0),
+            ("Frente Federal Democrático", "FFD", "#2F6F4E", "centrismo", Some("federalismo"), 16.0),
+            ("Movimiento Ciudadano Libre", "MCL", "#C26D27", "socialdemocracia", Some("progresismo"), 13.0),
+            ("Bloque Verde Social", "BVS", "#3E7A3F", "ecologismo", None, 9.0),
         ],
         "ARG" => vec![
-            ("Unión Justicialista Federal", "UJF", "#2D6A9F", IdeologyVector { economic: -0.62, social: 0.22, institutional: 0.18, environmental: 0.10, trade: -0.48 }, 32.0),
-            ("Coalición Liberal Austral", "CLA", "#5B3E7A", IdeologyVector { economic: 0.86, social: -0.38, institutional: -0.22, environmental: -0.45, trade: 0.78 }, 28.0),
-            ("Pacto Republicano del Sur", "PRS", "#B88A1E", IdeologyVector { economic: 0.48, social: -0.12, institutional: -0.35, environmental: 0.05, trade: 0.58 }, 22.0),
-            ("Frente Cívico Radical", "FCR", "#A63434", IdeologyVector { economic: -0.12, social: 0.32, institutional: -0.58, environmental: 0.28, trade: 0.18 }, 11.0),
-            ("Izquierda Obrera Unida", "IOU", "#7D202A", IdeologyVector { economic: -0.88, social: 0.72, institutional: -0.10, environmental: 0.58, trade: -0.78 }, 7.0),
+            ("Unión Justicialista Federal", "UJF", "#2D6A9F", "populismo", Some("nacionalismo"), 32.0),
+            ("Coalición Liberal Austral", "CLA", "#5B3E7A", "libertarismo", Some("liberalismo"), 28.0),
+            ("Pacto Republicano del Sur", "PRS", "#B88A1E", "liberalismo", Some("conservadurismo"), 22.0),
+            ("Frente Cívico Radical", "FCR", "#A63434", "socialdemocracia", Some("federalismo"), 11.0),
+            ("Izquierda Obrera Unida", "IOU", "#7D202A", "socialismo", None, 7.0),
         ],
         _ => vec![
-            ("Pacto Social Andino", "PSA", "#6E2C4C", IdeologyVector { economic: -0.58, social: 0.56, institutional: 0.15, environmental: 0.72, trade: -0.32 }, 29.0),
-            ("Centro Republicano", "CR", "#254E7C", IdeologyVector { economic: 0.58, social: -0.48, institutional: 0.32, environmental: -0.22, trade: 0.60 }, 24.0),
-            ("Partido Liberal Reformista", "PLR", "#A83333", IdeologyVector { economic: 0.05, social: 0.35, institutional: -0.15, environmental: 0.22, trade: 0.35 }, 18.0),
-            ("Coalición Verde Esperanza", "CVE", "#2F7047", IdeologyVector { economic: -0.22, social: 0.58, institutional: -0.40, environmental: 0.78, trade: 0.28 }, 15.0),
-            ("Unidad Conservadora", "UC", "#395276", IdeologyVector { economic: 0.32, social: -0.68, institutional: -0.10, environmental: -0.18, trade: 0.22 }, 14.0),
+            ("Pacto Social Andino", "PSA", "#6E2C4C", "progresismo", Some("ecologismo"), 29.0),
+            ("Centro Republicano", "CR", "#254E7C", "conservadurismo", Some("nacionalismo"), 24.0),
+            ("Partido Liberal Reformista", "PLR", "#A83333", "liberalismo", Some("centrismo"), 18.0),
+            ("Coalición Verde Esperanza", "CVE", "#2F7047", "ecologismo", Some("socialdemocracia"), 15.0),
+            ("Unidad Conservadora", "UC", "#395276", "democracia_cristiana", Some("conservadurismo"), 14.0),
         ],
     };
 
     templates
         .into_iter()
         .enumerate()
-        .map(|(idx, (name, acronym, color, ideo, base_pct))| {
+        .map(|(idx, (name, acronym, color, prim_id, sec_id, base_pct))| {
             let pid = format!("{country_id}_{acronym}");
+            let ideo = combine_ideologies(prim_id, sec_id);
             let seed = rng.next_u64();
             let (full_name, gender) = generate_person_name(seed, country_id);
             let home_state = states
                 .get(idx % states.len().max(1))
                 .map(|s| s.id.clone())
                 .unwrap_or_else(|| "NAT".to_string());
+            let occupation = rng.pick(DEFAULT_OCCUPATIONS).to_string();
+            let salary = (48_000.0 + (rng.next_u64() % 45) as f64 * 1_500.0).round();
             let leader = Politician {
                 id: alloc_id(next_id),
                 seed,
@@ -1178,6 +1654,10 @@ fn build_default_parties(
                 state_id: home_state,
                 role: if idx == 0 { "Presidencia / Dirigente".to_string() } else { "Dirigente Nacional".to_string() },
                 chamber: "Ejecutivo".to_string(),
+                occupation,
+                monthly_salary: salary,
+                ideology_primary: prim_id.to_string(),
+                ideology_secondary: sec_id.map(str::to_string),
                 ideology: ideo,
                 loyalty: 1.0,
                 charisma: rng.range_f32(0.55, 0.92),
@@ -1196,6 +1676,8 @@ fn build_default_parties(
                 name: name.to_string(),
                 acronym: acronym.to_string(),
                 color_hex: color.to_string(),
+                primary_ideology: prim_id.to_string(),
+                secondary_ideology: sec_id.map(str::to_string),
                 ideology: ideo,
                 is_player: idx == 0,
                 is_custom: false,
@@ -1206,9 +1688,11 @@ fn build_default_parties(
                 lower_seats: 0,
                 upper_seats: 0,
                 leader,
+                secretary: None,
                 state_support,
                 support_history: Vec::new(),
-                relation_with_player: if idx == 0 { 1.0 } else { rng.range_f32(-0.35, 0.35) },
+                relation_with_player: if idx == 0 { 1.0 } else { 0.0 },
+                relations: HashMap::new(),
                 in_coalition: idx == 0,
             }
         })
@@ -1216,13 +1700,27 @@ fn build_default_parties(
 }
 
 fn rebuild_legislators_sample(state: &mut GameState, rng: &mut DetRng) {
-    state.legislators.clear();
-    let party_meta: Vec<(String, String, IdeologyVector)> = state
+    // Conserva secretarios personalizados creados por el jugador.
+    let preserved: Vec<Politician> = state
         .parties
         .iter()
-        .map(|p| (p.id.clone(), p.color_hex.clone(), p.ideology))
+        .filter_map(|p| p.secretary.clone())
         .collect();
-    for (pid, color, ideo) in party_meta {
+    state.legislators.clear();
+    let party_meta: Vec<(String, String, String, Option<String>, IdeologyVector)> = state
+        .parties
+        .iter()
+        .map(|p| {
+            (
+                p.id.clone(),
+                p.color_hex.clone(),
+                p.primary_ideology.clone(),
+                p.secondary_ideology.clone(),
+                p.ideology,
+            )
+        })
+        .collect();
+    for (pid, color, prim, sec, ideo) in party_meta {
         for i in 0..6 {
             let seed = rng.next_u64();
             let (full_name, gender) = generate_person_name(seed, &state.country.id);
@@ -1231,6 +1729,8 @@ fn rebuild_legislators_sample(state: &mut GameState, rng: &mut DetRng) {
                 .get(rng.next_usize(state.states.len().max(1)))
                 .map(|s| s.id.clone())
                 .unwrap_or_else(|| "NAT".to_string());
+            let occupation = rng.pick(DEFAULT_OCCUPATIONS).to_string();
+            let salary = (32_000.0 + (rng.next_u64() % 42) as f64 * 1_250.0).round();
             state.legislators.push(Politician {
                 id: alloc_id(&mut state.next_id),
                 seed,
@@ -1245,11 +1745,20 @@ fn rebuild_legislators_sample(state: &mut GameState, rng: &mut DetRng) {
                 } else {
                     state.country.lower_house_name.clone()
                 },
+                occupation,
+                monthly_salary: salary,
+                ideology_primary: prim.clone(),
+                ideology_secondary: sec.clone(),
                 ideology: ideo,
                 loyalty: rng.range_f32(0.62, 0.96),
                 charisma: rng.range_f32(0.40, 0.86),
                 svg_color: color.clone(),
             });
+        }
+    }
+    for sec in preserved {
+        if !state.legislators.iter().any(|l| l.id == sec.id) {
+            state.legislators.push(sec);
         }
     }
 }
