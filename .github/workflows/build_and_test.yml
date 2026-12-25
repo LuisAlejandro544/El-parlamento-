@@ -160,7 +160,7 @@ jobs:
             echo "${KEYSTORE_B64}" | base64 --decode > "${KS_PATH}"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=${KEY_ALIAS}" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASS=${KEY_PASS}" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=${KEY_PASS}" >> "${GITHUB_ENV}"
             echo "Usando keystore de release configurado en GitHub Secrets."
           else
             keytool -genkeypair -v -keystore "${KS_PATH}" -alias pulsocivico \
@@ -169,7 +169,7 @@ jobs:
               -dname "CN=Pulso Civico, OU=CI, O=Pulso Civico, L=CDMX, S=CDMX, C=MX"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=pulsocivico" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASS=pulsocivico123" >> "${GITHUB_ENV}"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=pulsocivico123" >> "${GITHUB_ENV}"
             echo "Aviso: no hay Secrets de firma; se generó un keystore temporal para pruebas."
           fi
 

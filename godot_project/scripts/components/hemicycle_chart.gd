@@ -35,7 +35,7 @@ func _draw() -> void:
 		return
 
 	var placed := 0
-	var seat_limit := min(seat_colors.size(), total_seats)
+	var seat_limit: int = mini(seat_colors.size(), total_seats)
 	var radius_sum := 0.0
 	for r_idx in range(rows):
 		radius_sum += lerpf(min_r, max_r, float(r_idx) / float(rows - 1))

@@ -225,7 +225,7 @@ func get_portrait_texture(seed_val: int, gender_key: String, age: int, accent_he
 	_portrait_cache[key] = tex
 	_portrait_order.append(key)
 	if _portrait_order.size() > MAX_PORTRAIT_CACHE:
-		var oldest := _portrait_order.pop_front()
+		var oldest: String = str(_portrait_order.pop_front())
 		_portrait_cache.erase(oldest)
 	return tex
 
