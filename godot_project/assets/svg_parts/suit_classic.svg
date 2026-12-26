@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-  <!-- Pieza de traje formal con camisa y corbata -->
-  <path d="M12,100 C14,82 28,74 50,74 C72,74 86,82 88,100 Z" fill="#213142"/>
-  <polygon points="36,76 64,76 58,100 42,100" fill="#F4F3EE"/>
-  <polygon points="46.5,79 53.5,79 52.5,100 47.5,100" fill="#235382"/>
-  <polygon points="45,76 55,76 53,82 47,82" fill="#235382"/>
-</svg>

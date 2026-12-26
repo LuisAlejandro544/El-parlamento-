@@ -1,0 +1,262 @@
+#ifndef APP_CONTROLLER_H
+#define APP_CONTROLLER_H
+
+/*
+ * Controlador principal nativo (C++ / RmlUi 6.2 + Rust FFI) para Pulso Cívico.
+ *
+ * Propósito y lógica:
+ * - Soporta ambos motores gráficos reales seleccionables desde Ajustes:
+ *     1) OpenGL ES 3.0 (`RmlRenderGLES3` + Rust `glow`)
+ *     2) Vulkan 1.1 (`VulkanContext` + `RmlRenderVK11` + Rust `ash 0.38` + Khronos Validation)
+ * - Coordina las 10 pantallas `.rml` (las 9 del juego + `console_screen.rml` de logs),
+ *   guardado/carga JSON, mods Lua/UI en caliente y reporte seguro de errores fatales.
+ */
+
+#include "pulso_ffi.h"
+#include "rml_file_android.h"
+#include "rml_render_gles3.h"
+#include "rml_render_vk11.h"
+#include "rml_system_android.h"
+#include "vulkan_context.h"
+
+#include <RmlUi/Core/Context.h>
+#include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/EventListener.h>
+#include <android/asset_manager.h>
+#include <android/native_window.h>
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+class ActionListener final : public Rml::EventListener {
+public:
+    explicit ActionListener(std::function<void(Rml::Event&)> fn) : m_fn(std::move(fn)) {}
+    void ProcessEvent(Rml::Event& event) override {
+        if (m_fn) m_fn(event);
+    }
+private:
+    std::function<void(Rml::Event&)> m_fn;
+};
+
+class AppController {
+public:
+    using KeyboardCallback = std::function<void(bool visible)>;
+    using FpsLimitCallback = std::function<void(int fps)>;
+    using CopyTextCallback = std::function<void(const std::string& text)>;
+    using RestartCallback = std::function<void()>;
+    using FatalErrorCallback = std::function<void(const std::string& title, const std::string& details)>;
+
+    AppController();
+    ~AppController();
+
+    void SetKeyboardCallback(KeyboardCallback cb);
+    void SetFpsLimitCallback(FpsLimitCallback cb);
+    void SetCopyTextCallback(CopyTextCallback cb);
+    void SetRestartCallback(RestartCallback cb);
+    void SetFatalErrorCallback(FatalErrorCallback cb);
+
+    // Ciclo de vida motor y backends gráficos
+    void InitEngine(AAssetManager* asset_mgr, const std::string& files_dir);
+    bool InitGL(int width, int height);
+    bool InitVulkan(ANativeWindow* window, int width, int height);
+    void Resize(int width, int height);
+    void ResizeVulkan(int width, int height);
+    void DestroyGL();
+    void DestroyVulkan();
+    void Shutdown();
+
+    void RenderFrame(float delta_sec);
+    void RenderFrameVulkan(float delta_sec);
+
+    // Entrada táctil y teclado
+    void OnTouchDown(int pointer_id, float x, float y);
+    void OnTouchMove(int pointer_id, float x, float y);
+    void OnTouchUp(int pointer_id, float x, float y);
+    void OnPinchZoom(float scale_factor, float focus_x, float focus_y);
+    void OnTextInput(const std::string& utf8_text);
+    void OnKeyDown(int rml_key_id, int key_modifiers);
+    bool OnBackPressed();
+
+    // Consultas para Kotlin
+    int GetFpsLimit() const { return m_fps_limit; }
+    std::string GetPreferredRenderer() const { return m_preferred_renderer; }
+    bool IsVulkanValidationEnabled() const { return m_vulkan_validation; }
+
+private:
+    struct ClauseState {
+        std::string key;
+        std::string label;
+        double value = 0.0;
+        double min_value = 0.0;
+        double max_value = 100.0;
+        double step = 1.0;
+        std::string unit;
+    };
+
+    struct MapRect {
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        bool valid = false;
+    };
+
+    bool SetupRmlContext(Rml::RenderInterface* iface, int width, int height);
+    bool LoadAssetsAndFonts();
+    bool LoadMapAssetsIntoRust(bool for_vulkan);
+    bool LoadShellDocument();
+    void NavigateTo(const std::string& screen_id, bool push_history = true);
+    void ReloadUiFromDisk();
+    void UpdateChromeBars();
+    void UpdateTopBarStats();
+    void BindShellEvents();
+    void BindScreenEvents(const std::string& screen_id);
+    void ClearScreenListeners();
+    void OnClick(const std::string& id, std::function<void(Rml::Event&)> fn);
+    void OnChange(const std::string& id, std::function<void(Rml::Event&)> fn);
+    void OnElementClick(Rml::Element* el, std::function<void(Rml::Event&)> fn);
+    void OnElementChange(Rml::Element* el, std::function<void(Rml::Event&)> fn);
+    void ReportFatalError(const std::string& title, const std::string& details);
+
+    // Pantallas
+    void RefreshActiveScreen();
+    void RefreshTitleScreen();
+    void RefreshNewGameScreen();
+    void RefreshWorldMapScreen();
+    void RefreshPartySetupScreen();
+    void RefreshPartyScreen();
+    void RefreshParliamentScreen();
+    void RefreshLawsScreen();
+    void RefreshPresidencyScreen();
+    void RefreshSettingsScreen();
+    void RefreshConsoleScreen();
+
+    // Helpers de dominio
+    void PopulateIdeologySelects();
+    void RebuildPartySetupPartiesList();
+    void RebuildPartySetupMembersList();
+    void UpdatePartySetupPreviews();
+    void RandomizeCustomMember();
+    void RandomizeNewPartyFounder();
+    void SelectPartySwatch(int idx);
+    void ConfirmCustomMember();
+    void FoundCustomParty();
+    void StartCountryAndOpenSetup(const std::string& country_id);
+    void LoadNewBillCategory(const std::string& category);
+    void OpenReformLaw(const nlohmann::json& law_obj);
+    void RebuildLawClausesUI();
+    void UpdateLawPreview();
+    void SubmitCurrentBill();
+    void UpdateWorldMapInspector(const nlohmann::json& pick_obj);
+    void UpdateHemicycleSvg();
+
+    // Mapa 3D
+    MapRect GetMapViewportRect() const;
+    bool IsPointInMapSlot(float x, float y) const;
+    void RenderMapLayerGL();
+    void RenderMapLayerVulkan(VkCommandBuffer cmd);
+
+    // Persistencia y utilidades
+    void LoadGraphicsPrefs();
+    void SaveGraphicsPrefs();
+    bool SaveGameToDisk();
+    bool LoadGameFromDisk();
+    bool HasSaveFile() const;
+    std::string ReadAssetText(const std::string& rel_path) const;
+    std::vector<uint8_t> ReadAssetBytes(const std::string& rel_path) const;
+    void RefreshSummaryCache();
+    void AdvanceSimulationTick(float delta_sec);
+
+    Rml::Element* El(const std::string& id) const;
+    void SetText(const std::string& id, const std::string& text);
+    void SetInnerRml(const std::string& id, const std::string& rml);
+    void SetVisible(const std::string& id, bool visible);
+    void SetImageSrc(const std::string& id, const std::string& uri);
+    std::string GetInputValue(const std::string& id) const;
+    void SetInputValue(const std::string& id, const std::string& val);
+    std::string GetSelectValue(const std::string& id) const;
+    bool IsCheckboxChecked(const std::string& id) const;
+    void SetCheckboxChecked(const std::string& id, bool checked);
+    void SetButtonClass(const std::string& id, const std::string& active_cls, const std::string& inactive_cls, bool active);
+    static std::string TakeRustString(char* ptr);
+    static std::string EscapeXml(const std::string& s);
+    static std::string UrlEncodeHash(const std::string& hex);
+    static std::string FormatMoney(double amount);
+
+    AAssetManager* m_asset_mgr = nullptr;
+    std::string m_files_dir;
+    int m_width = 1280;
+    int m_height = 720;
+    float m_dp_ratio = 1.0f;
+    bool m_using_vulkan = false;
+    bool m_render_ready = false;
+    bool m_rml_initialized = false;
+    bool m_map_assets_gl_loaded = false;
+    bool m_map_assets_vk_loaded = false;
+    bool m_map_gl_initialized = false;
+    bool m_map_vk_initialized = false;
+    bool m_in_game = false;
+    bool m_paused = true;
+    float m_speed = 1.0f;
+    int m_fps_limit = 60;
+    int m_selected_fps = 60;
+    std::string m_preferred_renderer = "gles3";
+    std::string m_selected_renderer = "gles3";
+    bool m_vulkan_validation = true;
+    bool m_selected_vk_validation = true;
+    float m_tick_accum = 0.0f;
+    int m_console_filter = -1;
+    uint64_t m_last_log_version = 0;
+
+    PulsoEngine* m_engine = nullptr;
+    std::unique_ptr<RmlSystemAndroid> m_system_iface;
+    std::unique_ptr<RmlFileAndroid> m_file_iface;
+    std::unique_ptr<RmlRenderGLES3> m_render_gl;
+    std::unique_ptr<VulkanContext> m_vk_ctx;
+    std::unique_ptr<RmlRenderVK11> m_render_vk;
+    Rml::Context* m_context = nullptr;
+    Rml::ElementDocument* m_shell_doc = nullptr;
+
+    std::vector<std::unique_ptr<ActionListener>> m_shell_listeners;
+    std::vector<std::unique_ptr<ActionListener>> m_screen_listeners;
+
+    KeyboardCallback m_keyboard_cb;
+    FpsLimitCallback m_fps_cb;
+    CopyTextCallback m_copy_cb;
+    RestartCallback m_restart_cb;
+    FatalErrorCallback m_fatal_cb;
+
+    std::string m_current_screen = "title";
+    std::vector<std::string> m_history;
+    std::string m_active_country_id = "MEX";
+    std::string m_preview_country_id;
+    std::string m_overlay_mode = "leader";
+    std::string m_selected_state_id;
+    nlohmann::json m_summary = nlohmann::json::object();
+    nlohmann::json m_ideologies = nlohmann::json::array();
+    nlohmann::json m_playable_jsons = nlohmann::json::object();
+
+    std::string m_setup_selected_party_id;
+    int m_setup_custom_seed = 40271;
+    int m_setup_founder_seed = 80519;
+    std::string m_setup_new_color_hex = "#2B6E5B";
+    bool m_setup_mode_create = false;
+    bool m_setup_sub_custom = false;
+
+    std::string m_editing_base_law_id;
+    std::string m_editing_category = "economia";
+    std::vector<ClauseState> m_editing_clauses;
+
+    int m_map_pointer_id = -1;
+    float m_map_down_x = 0.0f;
+    float m_map_down_y = 0.0f;
+    float m_map_last_x = 0.0f;
+    float m_map_last_y = 0.0f;
+    bool m_map_dragging = false;
+};
+
+#endif // APP_CONTROLLER_H

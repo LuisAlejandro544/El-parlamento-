@@ -3,7 +3,7 @@
 //! Propósito y lógica:
 //! - Inicializa un entorno Lua 5.5.1 aislado (sin acceso a `io`, `os.execute` ni `package.loadlib`).
 //! - Carga los 4 módulos de reglas políticas (`ideologies.lua`, `law_effects.lua`,
-//!   `ai_strategy.lua`, `events.lua`) embebidos por defecto desde `godot_project/lua_scripts/`
+//!   `ai_strategy.lua`, `events.lua`) embebidos por defecto desde `assets/lua_scripts/`
 //!   y permite recargarlos en caliente si existen archivos modificados en disco.
 //! - Expone funciones tipadas de Rust para evaluar afinidad ideológica, impacto de leyes,
 //!   decisiones de voto de la IA, puntuación de campañas y eventos en tiempo real.
@@ -12,10 +12,10 @@ use crate::models::{IdeologyVector, LawClause};
 use mlua::{Lua, StdLib, Table, Value};
 use std::path::Path;
 
-const DEFAULT_IDEOLOGIES_LUA: &str = include_str!("../../godot_project/lua_scripts/ideologies.lua");
-const DEFAULT_LAW_EFFECTS_LUA: &str = include_str!("../../godot_project/lua_scripts/law_effects.lua");
-const DEFAULT_AI_STRATEGY_LUA: &str = include_str!("../../godot_project/lua_scripts/ai_strategy.lua");
-const DEFAULT_EVENTS_LUA: &str = include_str!("../../godot_project/lua_scripts/events.lua");
+const DEFAULT_IDEOLOGIES_LUA: &str = include_str!("../../assets/lua_scripts/ideologies.lua");
+const DEFAULT_LAW_EFFECTS_LUA: &str = include_str!("../../assets/lua_scripts/law_effects.lua");
+const DEFAULT_AI_STRATEGY_LUA: &str = include_str!("../../assets/lua_scripts/ai_strategy.lua");
+const DEFAULT_EVENTS_LUA: &str = include_str!("../../assets/lua_scripts/events.lua");
 
 #[derive(Debug, Clone)]
 pub struct LawEvaluationResult {

@@ -261,3 +261,32 @@ fn ideology_driven_party_relations_affect_gameplay() {
     let reloaded = PoliticalSimulation::load_from_json(&raw.to_string()).expect("Cargar guardado antiguo");
     assert!(!reloaded.state.parties[0].relations.is_empty());
 }
+
+#[test]
+fn map_renderer_camera_and_polygon_picking_work() {
+    use crate::map_renderer::{point_in_polygon, MapLogicState};
+
+    let square = vec![[-105.0, 18.0], [-95.0, 18.0], [-95.0, 28.0], [-105.0, 28.0]];
+    assert!(point_in_polygon(-100.0, 23.0, &square));
+    assert!(!point_in_polygon(-80.0, 23.0, &square));
+
+    let mut map = MapLogicState::new();
+    map.camera.focus_country("MEX");
+    let center_lon_lat = map
+        .camera
+        .pick_lon_lat(640.0, 360.0, 1280.0, 720.0)
+        .expect("Debe intersectar el plano horizontal");
+    assert!((center_lon_lat.x - (-102.0)).abs() < 3.5);
+    assert!((center_lon_lat.y - 23.2).abs() < 3.5);
+
+    let sample_countries = r#"{
+        "countries": [
+            { "id": "MEX", "name": "México", "bbox": [-118, 14, -86, 33], "rings": [[-118, 14, -86, 14, -86, 33, -118, 33]] }
+        ]
+    }"#;
+    map.load_world_countries_json(sample_countries);
+    map.preview_mode = true;
+    let hit = map.pick_at(640.0, 360.0, 1280.0, 720.0);
+    assert_eq!(hit.kind, "country");
+    assert_eq!(hit.id, "MEX");
+}

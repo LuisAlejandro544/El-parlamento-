@@ -16,8 +16,8 @@ Propósito y lógica del archivo:
 - Opcionalmente incluye las divisiones administrativas mundiales ligeras como relieve
   suave o líneas integradas (por defecto incluye mallas de estados de los 3 países
   jugables + 177 países base para mantener buen FPS en Android 32/64 bits).
-- Exporta `godot_project/data/map/world_political_map.glb` compatible con Vulkan 1.1
-  y OpenGL ES 3.0 en Godot 4.8.
+- Exporta `assets/data/map/world_political_map.glb` compatible con el renderizador
+  3D en Rust (`gltf` + `glam` + `glow`) sobre OpenGL ES 3.0.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.validation import make_valid
 
 ROOT = Path(__file__).resolve().parent.parent
-MAP_DIR = ROOT / "godot_project" / "data" / "map"
+MAP_DIR = ROOT / "assets" / "data" / "map"
 COUNTRIES_JSON = MAP_DIR / "world_countries.json"
 STATES_LITE_JSON = MAP_DIR / "world_states_lite.json"
 PLAYABLE_DIR = MAP_DIR / "playable"

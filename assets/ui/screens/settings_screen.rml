@@ -1,0 +1,46 @@
+<div id="screen-settings" class="screen-pad" style="padding: 14dp 18dp; gap: 12dp;">
+    <div class="row" style="flex-shrink: 0;">
+        <button id="st-btn-back" class="btn-navy-alt">&lt; Volver</button>
+        <div class="h2 fill" style="margin-left: 10dp;">Gráficos y Sistema (Horizontal)</div>
+    </div>
+
+    <div class="row-stretch">
+        <!-- Columna izquierda: Gráficos, Vulkan 1.1, Khronos y FPS -->
+        <div class="card fill" style="padding: 16dp; gap: 9dp;">
+            <div class="h3">Motor de Renderizado</div>
+            <div id="st-active-lbl" class="text-muted" style="font-size: 15dp;">Activo ahora: OpenGL ES 3.0 (Rust glow + RmlUi 6.2)</div>
+            <button id="st-btn-vulkan" class="btn-alt" style="min-height: 48dp; font-size: 15dp;">Vulkan 1.1 (Rust ash + RmlUi 6.2)&#10;Alto rendimiento en Android moderno</button>
+            <button id="st-btn-gles3" class="btn-blue" style="min-height: 48dp; font-size: 15dp;">OpenGL ES 3.0 (Rust glow + RmlUi 6.2)&#10;Máxima compatibilidad 32 y 64 bits</button>
+
+            <div class="row" style="gap: 8dp; margin-top: 2dp;">
+                <input id="st-vk-val-chk" type="checkbox"/>
+                <div class="text-body" style="font-size: 14dp;">Validación Khronos Vulkan (API 26+)</div>
+            </div>
+
+            <div class="row" style="margin-top: 2dp;">
+                <div class="text-body fill" style="font-size: 16dp;">Límite FPS:</div>
+                <select id="st-fps-opt">
+                    <option value="30">30 FPS (Ahorro batería)</option>
+                    <option value="60">60 FPS (Equilibrado)</option>
+                    <option value="120">120 FPS (Fluidez máxima)</option>
+                </select>
+            </div>
+
+            <button id="st-btn-apply" class="btn-green" style="font-size: 16dp;">Guardar y Aplicar Preferencia</button>
+        </div>
+
+        <!-- Columna derecha: Partida, Consola de Logs y mods Lua / RmlUi -->
+        <div class="card fill" style="padding: 16dp; gap: 9dp;">
+            <div class="h3">Partida, Logs y Mods</div>
+            <div class="row">
+                <button id="st-btn-save" class="btn-blue fill" style="font-size: 16dp;">Guardar</button>
+                <button id="st-btn-load" class="btn-navy-alt fill" style="font-size: 16dp;">Cargar</button>
+            </div>
+            <button id="st-btn-console" class="btn-navy" style="font-size: 16dp;">Consola de Logs y Errores</button>
+            <button id="st-btn-lua" class="btn-plum" style="font-size: 15dp;">Recargar mods Lua 5.5.1 (mods/lua_scripts)</button>
+            <button id="st-btn-ui-mod" class="btn-ochre" style="font-size: 15dp;">Recargar mods de UI RmlUi (mods/ui)</button>
+            <button id="st-btn-menu" class="btn-red" style="font-size: 16dp;">Volver al Menú Principal</button>
+            <div id="st-status" class="text-feedback" style="font-size: 14dp;"/>
+        </div>
+    </div>
+</div>

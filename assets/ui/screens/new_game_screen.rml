@@ -1,0 +1,56 @@
+<div id="screen-new-game" class="col fill" style="gap: 0;">
+    <!-- Barra superior compacta -->
+    <div class="top-bar">
+        <button id="ng-btn-back" class="btn-navy-alt">&lt; Menú</button>
+        <div class="top-title" style="font-size: 19dp;">Nueva Partida — Elige un país en el mapa o con acceso rápido</div>
+        <button id="ng-btn-americas" class="btn-navy-alt">América</button>
+        <button id="ng-btn-world" class="btn-navy-alt">Mundo</button>
+        <button id="ng-btn-tilt" class="btn-navy-alt">Vista 3D</button>
+        <button id="ng-btn-zin" class="btn-navy-alt btn-icon">+</button>
+        <button id="ng-btn-zout" class="btn-navy-alt btn-icon">−</button>
+    </div>
+
+    <!-- Cuerpo principal: acceso rápido (izq.) + ventana transparente hacia el mapa 3D Rust (der.) -->
+    <div class="row-stretch" style="gap: 0;">
+        <div class="side-panel-left">
+            <div class="h3" style="font-size: 18dp;">Acceso rápido — Países jugables</div>
+            <div class="scroll-y">
+                <div id="ng-card-MEX" class="card-paper" style="border-color: #2E6F4E;">
+                    <div class="row">
+                        <div class="fill" style="font-size: 19dp; font-weight: bold; color: #2E6F4E;">México (MEX)</div>
+                        <button id="ng-focus-MEX" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Ver</button>
+                    </div>
+                    <div class="text-sm">República Federal · 32 entidades&#10;500 Dip. / 128 Sen. · Mandato 6 años</div>
+                    <button id="ng-play-MEX" class="btn-green" style="font-size: 15dp;">Jugar en México</button>
+                </div>
+
+                <div id="ng-card-ARG" class="card-paper" style="border-color: #2D6A9F;">
+                    <div class="row">
+                        <div class="fill" style="font-size: 19dp; font-weight: bold; color: #2D6A9F;">Argentina (ARG)</div>
+                        <button id="ng-focus-ARG" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Ver</button>
+                    </div>
+                    <div class="text-sm">República Federal · 24 provincias/CABA&#10;257 Dip. / 72 Sen. · Mandato 4 años + balotaje</div>
+                    <button id="ng-play-ARG" style="background-color: #2D6A9F; font-size: 15dp;">Jugar en Argentina</button>
+                </div>
+
+                <div id="ng-card-COL" class="card-paper" style="border-color: #B76E22;">
+                    <div class="row">
+                        <div class="fill" style="font-size: 19dp; font-weight: bold; color: #B76E22;">Colombia (COL)</div>
+                        <button id="ng-focus-COL" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Ver</button>
+                    </div>
+                    <div class="text-sm">República Unitaria · 33 deptos/Bogotá&#10;188 Rep. / 108 Sen. · Mandato 4 años + 2da vuelta</div>
+                    <button id="ng-play-COL" class="btn-ochre" style="font-size: 15dp;">Jugar en Colombia</button>
+                </div>
+            </div>
+
+            <div class="card-alt">
+                <div id="ng-detail" class="text-body" style="font-size: 14dp;">Navega por el mapa 3D o pulsa un país para enfocarlo.</div>
+                <button id="ng-btn-confirm" class="btn-green hidden" style="font-size: 15dp;">Comenzar en país seleccionado</button>
+            </div>
+            <div id="ng-status" class="text-sm">Arrastra para mover · Pellizca o usa +/- para zoom.</div>
+        </div>
+
+        <!-- Hueco transparente interactivo: Rust dibuja aquí el mapa .glb OpenGL ES 3.0 -->
+        <div id="map-viewport-slot" class="map-canvas-slot"/>
+    </div>
+</div>

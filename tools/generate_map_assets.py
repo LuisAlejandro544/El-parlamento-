@@ -8,7 +8,7 @@ Propósito y lógica del archivo:
 - Pasos automáticos:
   1) Descarga los GeoJSON de dominio público (Natural Earth) si no existen en `tools/raw_geo/`.
   2) Ejecuta `tools/build_world_map.py` para producir los `.json` compactos de países y estados.
-  3) Ejecuta `tools/build_world_glb.py` para construir `godot_project/data/map/world_political_map.glb`
+  3) Ejecuta `tools/build_world_glb.py` para construir `assets/data/map/world_political_map.glb`
      con una malla 3D independiente por cada país y estado/provincia.
   4) Limpia la carpeta temporal `tools/raw_geo/`.
 
@@ -30,10 +30,10 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "tools" / "raw_geo"
 RAW_COUNTRIES = RAW_DIR / "ne_110m_admin_0_countries.geojson"
 RAW_STATES = RAW_DIR / "ne_10m_admin_1_states_provinces.geojson"
-OUT_GLB = ROOT / "godot_project" / "data" / "map" / "world_political_map.glb"
-PLAYABLE_MEX = ROOT / "godot_project" / "data" / "map" / "playable" / "MEX.json"
-PLAYABLE_ARG = ROOT / "godot_project" / "data" / "map" / "playable" / "ARG.json"
-PLAYABLE_COL = ROOT / "godot_project" / "data" / "map" / "playable" / "COL.json"
+OUT_GLB = ROOT / "assets" / "data" / "map" / "world_political_map.glb"
+PLAYABLE_MEX = ROOT / "assets" / "data" / "map" / "playable" / "MEX.json"
+PLAYABLE_ARG = ROOT / "assets" / "data" / "map" / "playable" / "ARG.json"
+PLAYABLE_COL = ROOT / "assets" / "data" / "map" / "playable" / "COL.json"
 
 URL_COUNTRIES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
 URL_STATES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson"
@@ -87,7 +87,7 @@ def main() -> None:
         shutil.rmtree(RAW_DIR, ignore_errors=True)
         print("\nCarpeta temporal tools/raw_geo eliminada.")
 
-    print("\nGeneración completa. Los assets pesados están listos en godot_project/data/map/.")
+    print("\nGeneración completa. Los assets pesados están listos en assets/data/map/.")
 
 
 if __name__ == "__main__":

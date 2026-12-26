@@ -1,116 +1,111 @@
-# Pulso Cívico — Simulador Político y Legislativo en Tiempo Real
+# Pulso Cívico
 
-Videojuego móvil de simulación política en **formato horizontal (`1280×720`, `sensor_landscape`)** construido con **Rust 1.101.0**, **Lua 5.5.1** y **Godot 4.8** (GDScript para la interfaz móvil). Incluye menú principal clásico (**Nueva Partida**, **Cargar Partida próximamente** y **Opciones**), mapa político mundial 3D interactivo con acceso rápido a los 3 países jugables (**México**, **Argentina** y **Colombia**), partidos con **1 o 2 ideologías**, **relaciones diplomáticas dinámicas basadas en ideologías** que afectan votaciones, coaliciones, vetos y segunda vuelta, logotipos vectoriales de siluetas de **3 personas** por partido, elección de miembro existente o creación personalizada del **Secretario General**, creación/reforma realista de leyes por categoría con votación nominal parlamentaria, presidencia, IA de partidos rivales en Lua, retratos/bustos SVG procedurales con nombres aleatorios y selección entre **Vulkan 1.1** y **OpenGL ES 3.0**.
+Simulador político y legislativo horizontal para Android (32 y 64 bits) construido con **arquitectura nativa a medida sin Godot y sin WebView**: núcleo de simulación y renderizado 3D `.glb` en **Rust 1.101.0 + Lua 5.5.1** con doble backend **OpenGL ES 3.0 (`glow`)** y **Vulkan 1.1 (`ash 0.38`)**, interfaz **RmlUi 6.2 (C++ / `.rml` + `.rcss`)**, **Khronos Vulkan Validation Layers** (`Apache-2.0`, API 26+), **Consola de Logs** integrada, pantalla de **recuperación ante errores** y contenedor mínimo en **Kotlin + Android Gradle** (`minSdk = 24`, `targetSdk = 36`).
 
-## Stack y versiones
+## Por qué este stack
 
-| Componente | Versión | Rol |
-| --- | --- | --- |
-| **Godot Engine** | `4.8` (stable) | UI móvil horizontal en GDScript, mapa interactivo 3D, rasterización SVG y render Vulkan 1.1 / GLES 3.0 |
-| **Rust** | `1.101.0` (edition 2024) | Núcleo de simulación en tiempo real, D'Hondt, generador SVG/logos/nombres y GDExtension |
-| **Lua** | `5.5.1` (`mlua 0.12.3` vendored) | Reglas de ideologías, impacto económico/fiscal de leyes, IA CPU y eventos |
-| **godot-rust (gdext)** | `0.5.6` (`api-4-8`) | Enlace nativo GDExtension para Android `arm64-v8a` y `armeabi-v7a` (Godot 4.8) |
-| **Python** | `3.11+` | Script `tools/build_world_glb.py` / `tools/build_world_map.py` para optimizar los GeoJSON mundiales |
+- **Sin motor comercial pesado:** reemplaza ~70 MB del binario `libgodot_android.so` por un binario nativo ajustado a las necesidades del juego.
+- **Doble backend gráfico real:**
+  - **OpenGL ES 3.0** (`glow` + `RmlRenderGLES3`) como opción universal para equipos de 32 y 64 bits.
+  - **Vulkan 1.1** (`ash 0.38` + `VulkanContext` + `RmlRenderVK11` con shaders GLSL 450 compilados a SPIR-V en build-time por NDK `glslc`).
+- **Calidad y diagnóstico integrados:**
+  - **Khronos Vulkan Validation Layers** (`VK_LAYER_KHRONOS_validation`, `Apache-2.0`) descargadas automáticamente en CI y activables desde Ajustes en Android 8.0+ (API 26+).
+  - **Consola de Logs (`console_screen.rml`):** muestra en vivo errores, warnings, info, debug y mensajes de Vulkan/Khronos desde Rust (incluidos pánicos), Lua, RmlUi, C++ y Kotlin, con filtros y botón para copiar todo al portapapeles.
+  - **Pantalla de error (`CrashReportActivity`):** ante cualquier fallo fatal Java/Kotlin o señal nativa (`SIGSEGV`/`SIGABRT`/`SIGBUS`/`SIGFPE`), muestra el error exacto seleccionable en un proceso aislado (`:crash`) con botones para copiar, reiniciar o volver a OpenGL ES 3.0 en un toque.
+- **Sin WebView:** la interfaz `.rml`/`.rcss` se dibuja directamente en GPU con RmlUi 6.2 + LunaSVG + FreeType, evitando el consumo térmico y de batería de Chromium/WebView en móviles.
+- **Modding nativo sin recompilar el APK:**
+  - **Interfaz:** `<filesDir>/mods/ui/` sobrescribe cualquier `.rml`, `.rcss` o fuente base.
+  - **Reglas e IA:** `<filesDir>/mods/lua_scripts/` recarga scripts Lua 5.5.1 en caliente.
 
-## Decisión de UI: GDScript vs C#
+## Requisitos previos (CI / local)
 
-Se eligió **GDScript** para la interfaz y navegación porque en Android (APK para Uptodown/tiendas de terceros) evita el peso del runtime .NET, no produce pausas del recolector de basura junto al núcleo Rust, compila de forma directa en **32 bits (`armeabi-v7a`)** y **64 bits (`arm64-v8a`)**, y mantiene una separación limpia:
-- **Rust 1.101.0**: simulación numérica, concurrencia, SVG y cálculo electoral.
-- **Lua 5.5.1**: reglas políticas, IA de partidos y leyes modificables.
-- **GDScript**: pantallas móviles, mapa táctil y hemiciclo parlamentario.
+| Herramienta | Versión |
+| --- | --- |
+| Rust + `cargo-ndk` | `1.101.0` (`aarch64-linux-android`, `armv7-linux-androideabi`) |
+| Android NDK (con `glslc`) | `27.2.12479018` |
+| CMake | `3.22.1+` |
+| JDK | `17` (Temurin) |
+| Gradle | `8.11.1` (AGP `8.9.1`, Kotlin `2.1.20`) |
+| Python | `3.10+` (para generar `.glb`, JSONs y `generated_spv.h`) |
 
-## Estructura del proyecto
+## Compilación rápida (sin PC: GitHub Actions)
 
-```text
-/
-├── rust_core/                     # Núcleo nativo Rust 1.101.0 + Lua 5.5.1 (GDExtension)
-│   ├── Cargo.toml
-│   ├── rust-toolchain.toml
-│   └── src/
-│       ├── lib.rs                 # Clase PoliticalEngine expuesta a Godot 4.8
-│       ├── models.rs              # Estructuras de datos (país, partido, ley, voto, persona)
-│       ├── simulation.rs          # Reloj en tiempo real, campañas, discursos, leyes y elecciones
-│       ├── electoral.rs           # Normalización estatal y reparto D'Hondt
-│       ├── lua_bridge.rs          # VM Lua 5.5.1 sandboxed (mlua 0.12.3 vendored)
-│       ├── name_gen.rs            # Generador determinista de nombres latinoamericanos
-│       ├── svg_portrait.rs        # Generador SVG: retratos, bustos compactos y logos de 3 personas
-│       └── tests.rs               # Pruebas unitarias
-├── godot_project/                 # Proyecto Godot 4.8
-│   ├── project.godot              # Horizontal 1280x720 (sensor_landscape), Vulkan 1.1 / GLES 3.0
-│   ├── pulso_civico.gdextension   # Mapeo .so Android 32/64 bits, Linux y Windows
-│   ├── export_presets.cfg         # 2 presets APK horizontales separados (arm64-v8a y armeabi-v7a)
-│   ├── lua_scripts/               # Scripts Lua 5.5.1 (ideologías, leyes, IA, eventos)
-│   ├── data/map/                  # Generado bajo demanda (.glb 3D + JSONs de países)
-│   ├── assets/svg_parts/          # Piezas SVG modulares de referencia
-│   ├── scenes/                    # Escena shell + 9 pantallas separadas (incl. new_game_screen)
-│   └── scripts/                   # Autoloads, visor 3D .glb, hemiciclo y controladores horizontales
-├── tools/
-│   ├── requirements.txt           # Dependencias Python (numpy, shapely, trimesh, mapbox-earcut)
-│   ├── build_world_map.py         # Simplifica GeoJSON de Natural Earth a JSON compacto
-│   ├── build_world_glb.py         # Extruye 1 malla 3D nombrada por país/estado (.glb)
-│   ├── generate_map_assets.py     # Script maestro: descarga y genera todos los .json y el .glb
-│   └── clean_heavy_assets.py      # Script de limpieza para dejar el repo ligero en móvil
-├── .github/workflows/
-│   └── build_and_test.yml         # Pruebas Rust + generación .glb + 2 APKs (64 bits y 32 bits)
-└── src/                           # Entorno web mínimo ("Hello World")
+El flujo `.github/workflows/build_and_test.yml` compila y prueba todo automáticamente al hacer push o ejecutar `workflow_dispatch`:
+
+1. **`rust_unit_tests`:** `cargo check` -> `cargo test` -> validación Python (`tools/*.py`, incluido `compile_shaders_header.py`) y XML de todos los `.rml` -> `cargo clean`.
+2. **`build_android_apk`:** verifica `glslc` del NDK, compila `libpulso_civico_core.so` (GLES3 + Vulkan 1.1) para `arm64-v8a` y `armeabi-v7a`, descarga `libVkLayer_khronos_validation.so` oficial (`KhronosGroup/Vulkan-ValidationLayers`), genera `assets/data/map/world_political_map.glb` + JSONs si faltan, compila shaders GLSL 450 -> SPIR-V -> C++ (`libpulso_native_ui.so`) y empaqueta dos APKs separados para Uptodown/tiendas de terceros:
+   - `pulso_civico_arm64-v8a.apk` (64 bits)
+   - `pulso_civico_armeabi-v7a.apk` (32 bits)
+
+### Pasos manuales (si usas PC/Linux)
+
+```bash
+# 1. Validar Rust y limpiar target
+cd rust_core && cargo check --no-default-features --all-targets && cargo test --no-default-features && cargo clean && cd ..
+
+# 2. Compilar núcleo Rust (.so) para Android 64 y 32 bits (GLES3 + Vulkan 1.1)
+cd rust_core
+cargo ndk -t arm64-v8a -t armeabi-v7a --platform 24 build --release
+mkdir -p ../android/app/src/main/jniLibs/arm64-v8a ../android/app/src/main/jniLibs/armeabi-v7a
+cp target/aarch64-linux-android/release/libpulso_civico_core.so ../android/app/src/main/jniLibs/arm64-v8a/
+cp target/armv7-linux-androideabi/release/libpulso_civico_core.so ../android/app/src/main/jniLibs/armeabi-v7a/
+cargo clean && cd ..
+
+# 3. Generar mapa 3D .glb y JSONs de países jugables (MEX, ARG, COL)
+python3 -m pip install -r tools/requirements.txt
+python3 tools/generate_map_assets.py --skip-if-present --no-world-states
+
+# 4. (Opcional) Colocar libVkLayer_khronos_validation.so en android/app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/
+
+# 5. Compilar ambos APKs release
+cd android
+gradle --no-daemon :app:assembleArm64Release :app:assembleArm32Release
 ```
 
-## Mapa 3D `.glb` y repositorio ultraligero
+## Secretos opcionales de firma en GitHub
 
-Para que puedas descargar y editar el código desde el teléfono sin bajar archivos pesados, los `.glb` y `.json` generados de países/estados **no se guardan en el repositorio** (están en `.gitignore`).
+| Variable / Secret | Obligatoria | Descripción |
+| --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | No | Archivo `.keystore`/`.jks` codificado en Base64. |
+| `ANDROID_KEYALIAS_NAME` | No | Alias de la llave de firma. |
+| `ANDROID_KEYSTORE_PASSWORD` | No | Contraseña del keystore y de la llave. |
 
-- **Generar desde cero** (países JSON + `world_political_map.glb` con 1 malla por país/estado):
-  ```bash
-  python3 -m pip install -r tools/requirements.txt
-  python3 tools/generate_map_assets.py
-  ```
-- **Limpiar los archivos pesados** (`.glb`, `.json` de países/estados y cachés temporales):
-  ```bash
-  python3 tools/clean_heavy_assets.py
-  ```
-  *(Puedes añadir `--dry-run` para ver cuánto espacio liberaría sin borrar nada).*
+## Estructura principal
 
-En **GitHub Actions**, si `world_political_map.glb` o los `.json` de países no existen en el repo, el flujo instala `tools/requirements.txt` y los genera automáticamente desde cero antes de exportar el APK.
+```text
+assets/
+  data/map/          # Mapas .glb y JSON regenerables (excluidos de git)
+  lua_scripts/       # Scripts Lua 5.5.1 embebidos y moddeables
+  svg_parts/         # Referencia de generación vectorial SVG
+  ui/                # Shell, estilos RCSS y 10 pantallas RML (incluye Consola de Logs)
+rust_core/           # Simulación política, Lua 5.5.1, SVG, .glb (GLES3 + Vulkan 1.1) y C ABI
+native_ui/           # RmlUi 6.2 (GLES3 + Vulkan 1.1), shaders GLSL 450, LogManager, CrashGuard y JNI
+android/             # Contenedor Kotlin horizontal, PulsoApplication, CrashReportActivity y Gradle
+tools/               # Generadores Python de mapa 3D (.glb), cabecera SPIR-V y limpieza
+.github/workflows/   # CI/CD en la nube para pruebas, Khronos Validation Layers y 2 APKs
+```
 
-## Cómo compilar desde el teléfono (GitHub Actions)
+Ver detalle completo en `STRUCTURE.md`, `ROADMAP.md`, `AI_CONTEXT.md`, `AGENTS.md` y `README_AI.md`.
 
-1. Sube este repositorio a GitHub.
-2. Abre la pestaña **Actions** y ejecuta **Compilar y Testear Pulso Cívico**.
-3. El flujo ejecuta automáticamente:
-   - `cargo check --no-default-features --all-targets`
-   - `cargo test --no-default-features -- --nocapture`
-   - `cargo clean`
-   - Compilación cruzada Android **64 bits (`arm64-v8a`)** y **32 bits (`armeabi-v7a`)** con Lua 5.5.1 incluido estáticamente.
-   - Exportación de **2 APKs separados** listos para descargar e instalar o publicar en Uptodown:
-     - `pulso_civico_arm64-v8a.apk` (64 bits)
-     - `pulso_civico_armeabi-v7a.apk` (32 bits)
+## Dependencias y licencias
 
-## Renderizado: Vulkan 1.1 vs OpenGL ES 3.0
+| Dependencia | Capa | Licencia |
+| --- | --- | --- |
+| `RmlUi` 6.2 | C++ UI | MIT |
+| `LunaSVG` 2.4.1 | C++ SVG | MIT |
+| `nlohmann/json` 3.11.3 | C++ JSON | MIT |
+| `FreeType` 2.13.3 | C++ Fuentes | Dual **FTL** / GPLv2 (uso bajo **FTL**) |
+| `mlua` 0.12.3 (`lua55` vendored) | Rust / Lua | MIT |
+| `serde` / `serde_json` / `rand` | Rust | MIT / Apache-2.0 |
+| `glam` 0.29 / `gltf` 1.4 / `glow` 0.14 | Rust 3D (GLES3) | MIT / Apache-2.0 |
+| `ash` 0.38 | Rust 3D (Vulkan 1.1) | MIT / Apache-2.0 |
+| `Khronos Vulkan-ValidationLayers` | Diagnóstico Vulkan (API 26+) | Apache-2.0 |
+| `androidx.*` / `kotlinx-coroutines` | Android Kotlin | Apache-2.0 |
+| `shapely` / `trimesh` / `mapbox-earcut` / `numpy` | Python (CI) | BSD-3 / MIT / ISC |
 
-Desde **Ajustes / Gráficos** puedes elegir entre:
-- **Vulkan 1.1 (`mobile`)**: recomendado en teléfonos modernos (Android 10+).
-- **OpenGL ES 3.0 (`gl_compatibility`)**: máxima compatibilidad en dispositivos de gama baja o antiguos.
+> Los datos cartográficos provienen de Natural Earth (dominio público). La fuente tipográfica base usa `/system/fonts/Roboto-*.ttf` de Android salvo que un mod provea `mods/ui/fonts/PulsoSans.ttf`.
 
-La preferencia se guarda en `user://graphics_settings.cfg` y `user://override.cfg` para aplicarse en el siguiente arranque (y con reinicio automático en escritorio).
+## Pruebas
 
-## Novedades de diseño, jugabilidad y estabilidad
-
-- **Interfaz horizontal móvil (`1280×720`)**: todas las pantallas (`title`, `new_game`, `party_setup`, `world_map`, `party`, `parliament`, `laws`, `presidency` y `settings`) están organizadas en diseños horizontales de 2 columnas con barras superior e inferior compactas y panel inspector acoplado a la derecha en el mapa.
-- **Menú principal y selección de país en mapa 3D (`new_game_screen`)**: la pantalla de inicio ahora ofrece **Nueva Partida**, **Cargar Partida (Próximamente)** y **Opciones**. Al entrar en **Nueva Partida** se abre el mapa mundial 3D interactivo con un panel lateral de acceso rápido a México, Argentina y Colombia para enfocarlos o seleccionarlos directamente en el mapa.
-- **Relaciones diplomáticas por ideología**:
-  - Cada par de partidos mantiene una relación simétrica (`-100%` a `+100%`) clasificada en **Aliado**, **Amistoso**, **Neutral**, **Tenso** o **Rival**, calculada a partir de sus vectores ideológicos y etiquetas (1 o 2 ideologías).
-  - Las relaciones afectan directamente la jugabilidad: **votaciones nominales en el Congreso** (Lua pondera la relación con mayor peso y penaliza la hostilidad), **negociación de coaliciones** (rivales rechazan pactar o exigen `$150k` para abrir diálogo; socios con relación `< -15%` pueden **romper la coalición**), **discursos y promulgación/veto de leyes** (mueven las relaciones según afinidad) y **apoyo en segunda vuelta electoral**.
-  - Visibles con barras y etiquetas de color en `party_setup_screen`, `party_screen` (**Relaciones por Ideología**) y `parliament_screen` (**Alianzas y Bancadas**).
-  - Compatibilidad retroactiva: las partidas antiguas sin el campo `relations` recalculan automáticamente la matriz al cargar.
-- **Logotipos de partido de 3 personas y bustos compactos**: cada partido muestra una silueta grupal de 3 personas en su color hexadecimal (también en las barras de votación **A favor / Abstención / En contra** del Parlamento y coaliciones), y las personas se representan con iconos planos de busto SVG.
-- **1 o 2 ideologías por partido**: catálogo de 12 ideologías predefinidas. Al elegir dos, el motor mezcla sus ejes con ponderación `62% / 38%`.
-- **Selección de miembro o Secretario General personalizado**: al elegir un partido puedes jugar con un integrante existente o crear una persona personalizada indicando **nombre**, **edad**, **oficio/trabajo**, **sueldo mensual** y **1 o 2 ideologías**, quien asume automáticamente el cargo de **Secretario General**.
-- **Corrección de cierre inesperado al elegir partido**:
-  - Transición diferida de pantallas (`call_deferred`) con `remove_child()` antes de `queue_free()` en `main_shell.gd` y desconexión de señales `state_updated` en `_exit_tree()` en cada pantalla.
-  - Carga segura del mapa 3D con `FileAccess.get_file_as_bytes()` y `GLTFState` nuevo en `append_from_buffer()`, colisiones `BoxShape3D` ligeras para `COUNTRY_*`, trimesh solo en `STATE_*` con validación de superficies, `SubViewport.UPDATE_WHEN_VISIBLE`, guardas nulas en raycast y zoom con pellizco (`InputEventMagnifyGesture`).
-  - Métodos GDExtension basados en JSON (`select_party_with_member_json`, `found_custom_party_json`, `get_party_relations_json`) para mayor seguridad de ABI en Android de 32 bits (`armeabi-v7a`).
-- **Leyes y votación**: selector explícito de categoría al redactar una nueva ley en `laws_screen.gd` y muestreo nominal de legisladores distintos por partido en `run_parliament_roll_call()`.
-
-## Entorno Web
-
-Por solicitud expresa, la aplicación web en `src/App.tsx` muestra únicamente `Hello World` para compilar limpiamente en el entorno de vista previa web.
+- En CI: `cargo check --no-default-features --all-targets`, `cargo test --no-default-features -- --nocapture`, `python3 -m py_compile tools/*.py` y validación XML de todos los `.rml`.
+- Para limpiar archivos pesados regenerables localmente: `python3 tools/clean_heavy_assets.py`.

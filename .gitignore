@@ -9,9 +9,17 @@ coverage/
 
 # Archivos pesados del mapa (se regeneran en GitHub Actions con tools/generate_map_assets.py)
 tools/raw_geo/
-godot_project/data/map/*.glb
-godot_project/data/map/*.gltf
-godot_project/data/map/*.bin
-godot_project/data/map/world_*.json
-godot_project/data/map/playable/*.json
+assets/data/map/*.glb
+assets/data/map/*.gltf
+assets/data/map/*.bin
+assets/data/map/world_*.json
+assets/data/map/playable/*.json
 
+# Artefactos compilados nativos y Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/app/src/main/jniLibs/
+native_ui/build/
+rust_core/target/

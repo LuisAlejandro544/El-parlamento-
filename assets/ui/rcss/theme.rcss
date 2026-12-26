@@ -1,0 +1,536 @@
+/* Hoja de estilos principal de Pulso Cívico para RmlUi 6.2.
+ * Replica fielmente la paleta institucional de ThemePalette:
+ *   BG_PAPER #F4F2EC | SURFACE_CARD #FFFFFF | SURFACE_ALT #EBE7DE
+ *   HEADER_NAVY #1F3448 | HEADER_NAVY_ALT #2C4660 | BORDER_CRISP #CFC9BC
+ *   TEXT_PRIMARY #1E2730 | TEXT_MUTED #596673 | TEXT_LIGHT #F7F5F0
+ *   ACCENT_BLUE #235382 | ACCENT_GREEN #2E6F4E | ACCENT_RED #9B2C2C
+ *   ACCENT_OCHRE #B76E22 | ACCENT_PLUM #633B6B
+ *
+ * Modding de UI: coloca una copia modificada en `<filesDir>/mods/ui/rcss/theme.rcss`
+ * para personalizar colores, bordes, tipografía y espaciado sin recompilar el APK.
+ */
+
+body {
+    font-family: "PulsoSans";
+    font-size: 16dp;
+    color: #1E2730;
+    background-color: transparent;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.paper-bg {
+    background-color: #F4F2EC;
+}
+
+.transparent-bg {
+    background-color: transparent;
+}
+
+.shell-root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.content-host {
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Barra superior compacta en una fila */
+.top-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    background-color: #1F3448;
+    padding: 8dp 12dp;
+    gap: 10dp;
+    flex-shrink: 0;
+}
+
+.top-logo {
+    width: 36dp;
+    height: 36dp;
+    flex-shrink: 0;
+}
+
+.top-title {
+    font-size: 19dp;
+    font-weight: bold;
+    color: #F7F5F0;
+    min-width: 210dp;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.top-stats {
+    font-size: 16dp;
+    color: #D5DEE7;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.top-date {
+    font-size: 17dp;
+    color: #E7D8B6;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+/* Barra inferior horizontal con busto del Secretario y pestañas */
+.bottom-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    background-color: #1F3448;
+    padding: 6dp 10dp;
+    gap: 6dp;
+    flex-shrink: 0;
+}
+
+.bottom-sec-avatar {
+    width: 44dp;
+    height: 44dp;
+    flex-shrink: 0;
+}
+
+/* Tarjetas y contenedores */
+.card {
+    background-color: #FFFFFF;
+    border: 1dp #CFC9BC;
+    border-radius: 12dp;
+    padding: 14dp;
+    display: flex;
+    flex-direction: column;
+    gap: 8dp;
+}
+
+.card-paper {
+    background-color: #F4F2EC;
+    border: 1dp #CFC9BC;
+    border-radius: 10dp;
+    padding: 10dp;
+    display: flex;
+    flex-direction: column;
+    gap: 6dp;
+}
+
+.card-alt {
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    border-radius: 10dp;
+    padding: 10dp;
+    display: flex;
+    flex-direction: column;
+    gap: 6dp;
+}
+
+.card-navy {
+    background-color: #1F3448;
+    border: 1dp #B76E22;
+    border-radius: 18dp;
+    padding: 28dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16dp;
+}
+
+.card-menu {
+    background-color: #FFFFFF;
+    border: 1dp #CFC9BC;
+    border-radius: 18dp;
+    padding: 28dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16dp;
+}
+
+.card-blue-border {
+    border-color: #235382;
+}
+
+.card-navy-border {
+    border-color: #1F3448;
+    border-radius: 0;
+}
+
+.screen-pad {
+    padding: 12dp 16dp;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10dp;
+    overflow: hidden;
+    background-color: #F4F2EC;
+}
+
+.screen-pad-lg {
+    padding: 28dp 42dp;
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 28dp;
+    background-color: #F4F2EC;
+}
+
+.row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8dp;
+}
+
+.row-stretch {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 14dp;
+    flex: 1;
+    overflow: hidden;
+}
+
+.col {
+    display: flex;
+    flex-direction: column;
+    gap: 8dp;
+}
+
+.col-fill {
+    display: flex;
+    flex-direction: column;
+    gap: 10dp;
+    flex: 1;
+    overflow: hidden;
+}
+
+.scroll-y {
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8dp;
+    padding-right: 4dp;
+}
+
+.fill {
+    flex: 1;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Tipografía */
+.h1 {
+    font-size: 44dp;
+    font-weight: bold;
+    color: #F7F5F0;
+}
+
+.h2 {
+    font-size: 24dp;
+    font-weight: bold;
+    color: #1F3448;
+}
+
+.h3 {
+    font-size: 20dp;
+    font-weight: bold;
+    color: #1F3448;
+}
+
+.subtitle-gold {
+    font-size: 17dp;
+    color: #E7D8B6;
+}
+
+.text-hero {
+    font-size: 18dp;
+    color: #D7E0E8;
+}
+
+.text-tech {
+    font-size: 14dp;
+    color: #AEBECD;
+}
+
+.text-muted {
+    font-size: 14dp;
+    color: #596673;
+}
+
+.text-sm {
+    font-size: 13dp;
+    color: #596673;
+}
+
+.text-body {
+    font-size: 16dp;
+    color: #1E2730;
+}
+
+.text-feedback {
+    font-size: 16dp;
+    color: #235382;
+}
+
+.text-error {
+    font-size: 16dp;
+    color: #9B2C2C;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.text-right {
+    text-align: right;
+}
+
+/* Botones institucionales */
+button, .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8dp 14dp;
+    border-radius: 8dp;
+    border: 1dp #00000020;
+    color: #F7F5F0;
+    font-size: 16dp;
+    font-weight: bold;
+    background-color: #2C4660;
+    text-align: center;
+}
+
+button:active, .btn:active {
+    background-color: #22384D;
+}
+
+.btn-blue { background-color: #235382; }
+.btn-green { background-color: #2E6F4E; }
+.btn-red { background-color: #9B2C2C; }
+.btn-ochre { background-color: #B76E22; }
+.btn-plum { background-color: #633B6B; }
+.btn-navy { background-color: #1F3448; }
+.btn-navy-alt { background-color: #2C4660; }
+.btn-alt {
+    background-color: #EBE7DE;
+    color: #1E2730;
+    border: 1dp #CFC9BC;
+}
+.btn-disabled {
+    background-color: #EBE7DE;
+    color: #596673;
+    border: 1dp #CFC9BC;
+}
+
+.btn-speed {
+    min-width: 44dp;
+    height: 34dp;
+    padding: 4dp 8dp;
+    font-size: 14dp;
+}
+
+.btn-tab {
+    flex: 1;
+    height: 44dp;
+    font-size: 17dp;
+}
+
+.btn-tab-active {
+    background-color: #B76E22;
+}
+
+.btn-menu-lg {
+    height: 62dp;
+    font-size: 22dp;
+}
+
+.btn-menu-md {
+    height: 56dp;
+    font-size: 19dp;
+}
+
+.btn-icon {
+    min-width: 38dp;
+    height: 34dp;
+    padding: 4dp 6dp;
+    font-size: 17dp;
+}
+
+/* Inputs, selects y sliders */
+input.text {
+    background-color: #FFFFFF;
+    border: 1dp #CFC9BC;
+    border-radius: 6dp;
+    padding: 8dp 10dp;
+    font-size: 16dp;
+    color: #1E2730;
+    min-height: 36dp;
+}
+
+input.text:focus {
+    border-color: #235382;
+}
+
+select {
+    background-color: #FFFFFF;
+    border: 1dp #CFC9BC;
+    border-radius: 6dp;
+    padding: 6dp 10dp;
+    font-size: 15dp;
+    color: #1E2730;
+    min-height: 36dp;
+}
+
+select selectbox {
+    background-color: #FFFFFF;
+    border: 1dp #1F3448;
+}
+
+select selectbox option {
+    padding: 8dp 10dp;
+    color: #1E2730;
+}
+
+select selectbox option:hover,
+select selectbox option:checked {
+    background-color: #235382;
+    color: #F7F5F0;
+}
+
+input.range {
+    width: 100%;
+    height: 24dp;
+}
+
+/* Barras de relación y votación parlamentaria */
+.rel-bar-track {
+    width: 100%;
+    height: 8dp;
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    border-radius: 4dp;
+    overflow: hidden;
+}
+
+.rel-bar-fill {
+    height: 100%;
+    background-color: #2E6F4E;
+}
+
+.vote-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 6dp 10dp;
+    border-radius: 8dp;
+    gap: 6dp;
+    color: #F7F5F0;
+    font-size: 15dp;
+    font-weight: bold;
+}
+
+.vote-yes { background-color: #4F8F6E; border: 1dp #2E6F4E; }
+.vote-abstain { background-color: #77838F; border: 1dp #596673; }
+.vote-no { background-color: #B45252; border: 1dp #9B2C2C; }
+
+.vote-icon {
+    width: 26dp;
+    height: 26dp;
+    flex-shrink: 0;
+}
+
+/* Área transparente donde el renderizador Rust OpenGL ES 3.0 dibuja el mapa .glb */
+.map-canvas-slot {
+    flex: 1;
+    height: 100%;
+    background-color: transparent;
+}
+
+.side-panel-left {
+    width: 345dp;
+    flex-shrink: 0;
+    background-color: #FFFFFF;
+    border-right: 1dp #CFC9BC;
+    padding: 12dp;
+    display: flex;
+    flex-direction: column;
+    gap: 10dp;
+    overflow: hidden;
+}
+
+.side-panel-right {
+    width: 360dp;
+    flex-shrink: 0;
+    background-color: #FFFFFF;
+    border-left: 1dp #1F3448;
+    padding: 14dp;
+    display: flex;
+    flex-direction: column;
+    gap: 10dp;
+    overflow: hidden;
+}
+
+/* Rejilla de 2 columnas para formularios */
+.form-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10dp;
+}
+
+.form-label {
+    width: 165dp;
+    font-size: 15dp;
+    color: #596673;
+    flex-shrink: 0;
+}
+
+.form-field {
+    flex: 1;
+}
+
+.swatch {
+    width: 44dp;
+    height: 34dp;
+    padding: 0;
+    border-radius: 6dp;
+    border: 2dp #FFFFFF;
+}
+
+.swatch-active {
+    border: 2dp #1F3448;
+}
+
+.avatar-lg { width: 88dp; height: 88dp; flex-shrink: 0; }
+.avatar-md { width: 72dp; height: 72dp; flex-shrink: 0; }
+.avatar-sm { width: 56dp; height: 56dp; flex-shrink: 0; }
+.avatar-xs { width: 38dp; height: 38dp; flex-shrink: 0; }
+
+.hemicycle-box {
+    width: 100%;
+    height: 175dp;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hemicycle-img {
+    width: 100%;
+    height: 175dp;
+}

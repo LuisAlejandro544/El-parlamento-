@@ -1,0 +1,38 @@
+<div id="screen-laws" class="screen-pad">
+    <div class="row-stretch">
+        <!-- Columna izquierda: leyes vigentes -->
+        <div class="col-fill">
+            <div class="row" style="flex-shrink: 0;">
+                <div class="h2 fill" style="font-size: 22dp;">Leyes Vigentes</div>
+                <button id="lw-btn-new" class="btn-green">+ Nueva Ley</button>
+            </div>
+            <div id="lw-laws-list" class="scroll-y"/>
+        </div>
+
+        <!-- Columna derecha: editor legislativo con vista previa Lua 5.5.1 -->
+        <div class="card card-blue-border fill">
+            <div class="scroll-y">
+                <div id="lw-cat-lbl" class="text-feedback" style="font-size: 17dp; font-weight: bold;">Nuevo proyecto de ley · Categoría: Economía</div>
+                <select id="lw-cat-opt">
+                    <option value="economia">Economía</option>
+                    <option value="impuestos">Impuestos</option>
+                    <option value="salud">Salud</option>
+                    <option value="educacion">Educación</option>
+                    <option value="trabajo">Trabajo</option>
+                    <option value="ambiente">Ambiente</option>
+                    <option value="seguridad">Seguridad</option>
+                </select>
+                <input id="lw-title" type="text" class="text" value="Ley de Fomento Productivo Regional"/>
+                <input id="lw-summary" type="text" class="text" value="Impulsa inversión estratégica e incentivos para estados con menor crecimiento."/>
+                <div id="lw-clauses-box" class="col" style="gap: 6dp;"/>
+                <div class="row" style="gap: 8dp;">
+                    <input id="lw-supermaj" type="checkbox"/>
+                    <div class="text-body" style="font-size: 15dp;">Requiere mayoría calificada (2/3)</div>
+                </div>
+                <div id="lw-impact" class="text-body" style="font-size: 15dp;">Vista previa Lua 5.5.1</div>
+                <button id="lw-btn-submit" class="btn-green" style="height: 44dp; font-size: 18dp;">Enviar al Parlamento</button>
+                <div id="lw-feedback" class="text-feedback" style="font-size: 15dp;"/>
+            </div>
+        </div>
+    </div>
+</div>

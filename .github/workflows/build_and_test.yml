@@ -1,16 +1,18 @@
-# Flujo automático de GitHub Actions para Pulso Cívico.
+# Flujo automático de GitHub Actions para Pulso Cívico (Sin Godot · Sin WebView).
 #
 # Propósito y lógica:
-# - Permite compilar, probar y generar 2 APKs Android separados (uno de 64 bits
-#   `arm64-v8a` y otro de 32 bits `armeabi-v7a`) sin necesidad de PC, ideal para
-#   trabajar desde el teléfono.
-# - Ejecuta `cargo check`, pruebas unitarias `cargo test` y `cargo clean`
-#   cumpliendo la regla de mantener limpio el directorio target en pruebas.
-# - Compila Rust 1.101.0 con Lua 5.5.1 vendored para arm64-v8a y armeabi-v7a,
-#   copia las librerías .so dentro de godot_project/bin/android/ y exporta ambos APKs
-#   con Godot 4.8 listos para subir a Uptodown u otras tiendas de APK.
+# - Permite compilar, probar y generar 2 APKs Android separados (64 bits `arm64-v8a`
+#   y 32 bits `armeabi-v7a`) desde la nube sin necesidad de PC.
+# - Job 1 (`rust_unit_tests`): ejecuta `cargo check`, `cargo test` y `cargo clean` en
+#   `rust_core/`, valida sintaxis de scripts Python y verifica que los archivos `.rml`
+#   sean XML bien formado.
+# - Job 2 (`build_android_apk`): compila Rust (`libpulso_civico_core.so`, GLES3 + Vulkan 1.1)
+#   para ambas arquitecturas con `cargo-ndk`, descarga las **Khronos Vulkan Validation Layers**
+#   oficiales (`Apache-2.0`), genera el mapa 3D `.glb` + JSONs en `assets/data/map/`, compila
+#   shaders GLSL 450 -> SPIR-V con `glslc` + C++ (`RmlUi 6.2`) mediante CMake y empaqueta ambos
+#   APKs release con Gradle 8.11.1 para Uptodown / tiendas de APK.
 
-name: Compilar y Testear Pulso Cívico (Rust 1.101 + Lua 5.5 + Godot 4.8)
+name: Compilar y Testear Pulso Cívico (Rust 1.101 + Lua 5.5 + RmlUi 6.2 + Vulkan 1.1)
 
 on:
   push:
@@ -21,13 +23,13 @@ on:
 
 env:
   RUST_VERSION: "1.101.0"
-  GODOT_VERSION: "4.8"
-  GODOT_STATUS: "stable"
   ANDROID_NDK_VERSION: "27.2.12479018"
+  CMAKE_VERSION: "3.22.1"
+  GRADLE_VERSION: "8.11.1"
 
 jobs:
   rust_unit_tests:
-    name: Pruebas Rust + Lua 5.5.1 (check, test, clean)
+    name: Pruebas Rust + Lua 5.5.1 + RML/Python
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -43,12 +45,20 @@ jobs:
         working-directory: rust_core
         run: cargo check --no-default-features --all-targets
 
-      - name: Ejecutar pruebas unitarias (sin objetivo APK / target persistente)
+      - name: Ejecutar pruebas unitarias (sin target APK persistente)
         working-directory: rust_core
         run: cargo test --no-default-features -- --nocapture
 
-      - name: Validar sintaxis de scripts Python (mapa JSON, GLB y limpieza)
-        run: python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/clean_heavy_assets.py
+      - name: Validar scripts Python y archivos RML (XML)
+        run: |
+          python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/clean_heavy_assets.py tools/compile_shaders_header.py
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          files = [pathlib.Path("assets/ui/shell.rml")] + sorted(pathlib.Path("assets/ui/screens").glob("*.rml"))
+          for f in files:
+              ET.fromstring(f.read_text(encoding="utf-8"))
+              print(f"OK XML: {f}")
+          PY
 
       - name: Limpiar caché de compilación (cargo clean)
         working-directory: rust_core
@@ -74,7 +84,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configurar Android SDK y NDK (sin paquete obsoleto 'tools')
+      - name: Configurar Gradle ${{ env.GRADLE_VERSION }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Configurar Android SDK, NDK y CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER=""
@@ -87,9 +102,13 @@ jobs:
             echo "No se encontró sdkmanager en ${SDK_ROOT}"
             exit 1
           fi
-          echo "Usando sdkmanager: ${SDKMANAGER}"
           yes | "${SDKMANAGER}" --licenses > /dev/null || true
-          "${SDKMANAGER}" --install "ndk;${ANDROID_NDK_VERSION}" "build-tools;36.1.0" "platforms;android-36" "platform-tools"
+          "${SDKMANAGER}" --install \
+            "ndk;${ANDROID_NDK_VERSION}" \
+            "cmake;${CMAKE_VERSION}" \
+            "build-tools;36.1.0" \
+            "platforms;android-36" \
+            "platform-tools"
           echo "ANDROID_HOME=${SDK_ROOT}" >> "${GITHUB_ENV}"
           echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "${GITHUB_ENV}"
           echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
@@ -99,48 +118,71 @@ jobs:
       - name: Instalar cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      - name: Compilar Rust 1.101 + Lua 5.5.1 para arm64-v8a (64 bits) y armeabi-v7a (32 bits)
+      - name: Verificar disponibilidad de glslc en Android NDK
+        run: |
+          GLSLC="${ANDROID_NDK_HOME}/shader-tools/linux-x86_64/glslc"
+          if [ ! -x "${GLSLC}" ]; then
+            echo "Error: no se encontró glslc en ${GLSLC}"
+            exit 1
+          fi
+          "${GLSLC}" --version
+
+      - name: Compilar Rust 1.101 + Lua 5.5.1 + renderizadores GLES3 y Vulkan 1.1 (64 y 32 bits)
         working-directory: rust_core
         run: |
-          mkdir -p ../godot_project/bin/android/arm64-v8a
-          mkdir -p ../godot_project/bin/android/armeabi-v7a
+          mkdir -p ../android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p ../android/app/src/main/jniLibs/armeabi-v7a
           cargo ndk -t arm64-v8a -t armeabi-v7a --platform 24 build --release
-          cp target/aarch64-linux-android/release/libpulso_civico_core.so ../godot_project/bin/android/arm64-v8a/
-          cp target/armv7-linux-androideabi/release/libpulso_civico_core.so ../godot_project/bin/android/armeabi-v7a/
+          cp target/aarch64-linux-android/release/libpulso_civico_core.so ../android/app/src/main/jniLibs/arm64-v8a/
+          cp target/armv7-linux-androideabi/release/libpulso_civico_core.so ../android/app/src/main/jniLibs/armeabi-v7a/
+
+      - name: Descargar Khronos Vulkan Validation Layers (Apache-2.0, API 26+)
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/jniLibs/armeabi-v7a
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, zipfile, io, shutil
+
+          api_url = "https://api.github.com/repos/KhronosGroup/Vulkan-ValidationLayers/releases/latest"
+          req = urllib.request.Request(api_url, headers={"User-Agent": "PulsoCivico-CI"})
+          try:
+              with urllib.request.urlopen(req, timeout=25) as resp:
+                  release = json.loads(resp.read().decode("utf-8"))
+              asset = next(
+                  (a for a in release.get("assets", []) if "android-binaries" in a.get("name", "") and a.get("name", "").endswith(".zip")),
+                  None,
+              )
+              if not asset:
+                  print("AVISO: No se encontró zip android-binaries en la release de Khronos; se compila sin capa externa.")
+              else:
+                  print(f"Descargando {asset['name']} ({release.get('tag_name')})...")
+                  dl_req = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "PulsoCivico-CI"})
+                  with urllib.request.urlopen(dl_req, timeout=60) as r:
+                      data = r.read()
+                  with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                      copied = 0
+                      for abi in ("arm64-v8a", "armeabi-v7a"):
+                          match = next(
+                              (n for n in zf.namelist() if n.endswith(f"/{abi}/libVkLayer_khronos_validation.so") or n == f"{abi}/libVkLayer_khronos_validation.so"),
+                              None,
+                          )
+                          if match:
+                              dest = pathlib.Path(f"android/app/src/main/jniLibs/{abi}/libVkLayer_khronos_validation.so")
+                              dest.write_bytes(zf.read(match))
+                              copied += 1
+                              print(f"OK: {dest} ({dest.stat().st_size} bytes)")
+                      if copied == 0:
+                          print("AVISO: El zip no contenía libVkLayer_khronos_validation.so para arm64-v8a/armeabi-v7a.")
+          except Exception as exc:
+              print(f"AVISO: No se pudieron descargar las Khronos Validation Layers ({exc}). El APK seguirá funcionando sin ellas.")
+          PY
 
       - name: Limpiar target de Rust tras copiar binarios (.so)
         working-directory: rust_core
         run: cargo clean
 
-      - name: Descargar Godot ${{ env.GODOT_VERSION }} y plantillas de exportación Android
+      - name: Generar mapa 3D (.glb) y JSONs de países si faltan en el repo
         run: |
-          mkdir -p /tmp/godot dist "$HOME/.config/godot"
-          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip" -O /tmp/godot/godot.zip
-          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz" -O /tmp/godot/templates.tpz
-          unzip -q /tmp/godot/godot.zip -d /tmp/godot/
-          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
-          mkdir -p "$TPL_DIR"
-          unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl/
-          mv /tmp/godot/tpl/templates/* "$TPL_DIR/"
-          chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64"
-          # Instalar plantilla Gradle de Android (requerida por use_gradle_build=true)
-          mkdir -p godot_project/android/build
-          unzip -qo "$TPL_DIR/android_source.zip" -d godot_project/android/build/
-          chmod +x godot_project/android/build/gradlew || true
-          echo "${GODOT_VERSION}.${GODOT_STATUS}" > godot_project/android/.build_version
-          # Configurar rutas SDK/JDK en Godot headless
-          cat <<EOF > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres"
-          [gd_resource type="EditorSettings" format=3]
-
-          [resource]
-          export/android/android_sdk_path = "${ANDROID_HOME}"
-          export/android/java_sdk_path = "${JAVA_HOME}"
-          EOF
-          cp "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" "$HOME/.config/godot/editor_settings-4.tres"
-
-      - name: Generar mapa 3D (.glb) ligero y JSONs de países si faltan en el repo
-        run: |
-          if [ ! -f godot_project/data/map/world_political_map.glb ] || [ ! -f godot_project/data/map/playable/MEX.json ]; then
+          if [ ! -f assets/data/map/world_political_map.glb ] || [ ! -f assets/data/map/playable/MEX.json ]; then
             python3 -m venv /tmp/geo_venv
             /tmp/geo_venv/bin/pip install --upgrade pip
             /tmp/geo_venv/bin/pip install -r tools/requirements.txt
@@ -150,7 +192,7 @@ jobs:
             echo "Los archivos .glb y .json de países ya existen en el repositorio."
           fi
 
-      - name: Preparar firma keystore para exportar APK release
+      - name: Preparar firma keystore para APKs release
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEYALIAS_NAME }}
@@ -159,41 +201,33 @@ jobs:
           KS_PATH="/tmp/pulso_civico_release.keystore"
           if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASS}" ]; then
             echo "${KEYSTORE_B64}" | base64 --decode > "${KS_PATH}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=${KEY_ALIAS}" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=${KEY_PASS}" >> "${GITHUB_ENV}"
+            echo "PULSO_KEYSTORE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
+            echo "PULSO_KEY_ALIAS=${KEY_ALIAS}" >> "${GITHUB_ENV}"
+            echo "PULSO_KEYSTORE_PASSWORD=${KEY_PASS}" >> "${GITHUB_ENV}"
+            echo "PULSO_KEY_PASSWORD=${KEY_PASS}" >> "${GITHUB_ENV}"
             echo "Usando keystore de release configurado en GitHub Secrets."
           else
             keytool -genkeypair -v -keystore "${KS_PATH}" -alias pulsocivico \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass pulsocivico123 -keypass pulsocivico123 \
               -dname "CN=Pulso Civico, OU=CI, O=Pulso Civico, L=CDMX, S=CDMX, C=MX"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=pulsocivico" >> "${GITHUB_ENV}"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=pulsocivico123" >> "${GITHUB_ENV}"
+            echo "PULSO_KEYSTORE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
+            echo "PULSO_KEY_ALIAS=pulsocivico" >> "${GITHUB_ENV}"
+            echo "PULSO_KEYSTORE_PASSWORD=pulsocivico123" >> "${GITHUB_ENV}"
+            echo "PULSO_KEY_PASSWORD=pulsocivico123" >> "${GITHUB_ENV}"
             echo "Aviso: no hay Secrets de firma; se generó un keystore temporal para pruebas."
           fi
 
-      - name: Exportar APKs separados 64 bits (arm64-v8a) y 32 bits (armeabi-v7a)
+      - name: Compilar APKs release separados (arm64-v8a y armeabi-v7a) con CMake + RmlUi 6.2
+        working-directory: android
         run: |
-          mkdir -p dist
-          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
-            --headless \
-            --path godot_project \
-            --import
-          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
-            --headless \
-            --path godot_project \
-            --export-release "Android APK (64 bits - arm64-v8a)" \
-            ../dist/pulso_civico_arm64-v8a.apk
-          "/tmp/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" \
-            --headless \
-            --path godot_project \
-            --export-release "Android APK (32 bits - armeabi-v7a)" \
-            ../dist/pulso_civico_armeabi-v7a.apk
-          ls -lh dist/
+          gradle --no-daemon :app:assembleArm64Release :app:assembleArm32Release
+          mkdir -p ../dist
+          cp app/build/outputs/apk/arm64/release/*.apk ../dist/pulso_civico_arm64-v8a.apk
+          cp app/build/outputs/apk/arm32/release/*.apk ../dist/pulso_civico_armeabi-v7a.apk
+          ls -lh ../dist/
           echo "=== Contenido más pesado dentro del APK arm64-v8a ==="
-          unzip -l dist/pulso_civico_arm64-v8a.apk | sort -k1 -n | tail -n 15 || true
+          unzip -l ../dist/pulso_civico_arm64-v8a.apk | sort -k1 -n | tail -n 15 || true
 
       - name: Subir APK 64 bits (arm64-v8a) como artefacto
         uses: actions/upload-artifact@v4

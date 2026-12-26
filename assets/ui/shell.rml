@@ -1,0 +1,35 @@
+<rml>
+    <head>
+        <title>Pulso Cívico — Shell</title>
+        <link type="text/rcss" href="rcss/theme.rcss"/>
+    </head>
+    <body>
+        <div id="shell-root" class="shell-root">
+            <!-- Barra superior compacta (solo visible en pantallas dentro de partida) -->
+            <div id="top-bar" class="top-bar hidden">
+                <img id="logo-top" class="top-logo" src="svg://logo/%23235382/56"/>
+                <div id="lbl-title-top" class="top-title">Pulso Cívico</div>
+                <div id="lbl-stats" class="top-stats">Apoyo --% · Dip. -- · $--</div>
+                <div id="lbl-date" class="top-date">01 Ene 2027</div>
+                <button id="btn-pause" class="btn-speed btn-red">||</button>
+                <button id="btn-1x" class="btn-speed btn-navy-alt">1x</button>
+                <button id="btn-2x" class="btn-speed btn-navy-alt">2x</button>
+                <button id="btn-5x" class="btn-speed btn-navy-alt">5x</button>
+            </div>
+
+            <!-- Contenedor donde se monta dinámicamente la pantalla activa -->
+            <div id="content-host" class="content-host"/>
+
+            <!-- Barra inferior horizontal (solo visible dentro de partida) -->
+            <div id="bottom-bar" class="bottom-bar hidden">
+                <img id="sec-mini-bottom" class="bottom-sec-avatar" src="svg://mini/1/Masculine/40/%23235382/56"/>
+                <button id="nav-world_map" class="btn-tab btn-navy-alt">Mapa</button>
+                <button id="nav-party" class="btn-tab btn-navy-alt">Partido</button>
+                <button id="nav-parliament" class="btn-tab btn-navy-alt">Congreso</button>
+                <button id="nav-laws" class="btn-tab btn-navy-alt">Leyes</button>
+                <button id="nav-presidency" class="btn-tab btn-navy-alt">Ejecutivo</button>
+                <button id="nav-settings" class="btn-tab btn-navy-alt">Ajustes</button>
+            </div>
+        </div>
+    </body>
+</rml>

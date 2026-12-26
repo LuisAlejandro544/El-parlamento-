@@ -6,12 +6,12 @@ Propósito y lógica del archivo:
   descargados en tools/raw_geo/.
 - Aplica simplificación de polilíneas Douglas-Peucker para reducir drásticamente
   los vértices manteniendo contornos reconocibles y buen rendimiento tanto en
-  OpenGL ES 3.0 (gl_compatibility) como en Vulkan 1.1 (mobile).
+  OpenGL ES 3.0 (Rust glow + RmlUi 6.2) y futuro backend Vulkan 1.1.
 - Genera:
-    1) godot_project/data/map/world_countries.json: todos los países del mundo.
-    2) godot_project/data/map/world_states_lite.json: divisiones administrativas
+    1) assets/data/map/world_countries.json: todos los países del mundo.
+    2) assets/data/map/world_states_lite.json: divisiones administrativas
        (estados/provincias) simplificadas de todo el planeta.
-    3) godot_project/data/map/playable/{MEX,ARG,COL}.json: datos detallados de
+    3) assets/data/map/playable/{MEX,ARG,COL}.json: datos detallados de
        los 3 países jugables de Latinoamérica (población, electorado, escaños
        de cámara baja y senado, sesgo económico/social/ambiental inicial).
 - No utiliza librerías con licencias copyleft; únicamente biblioteca estándar
@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 RAW_COUNTRIES = ROOT / "tools" / "raw_geo" / "ne_110m_admin_0_countries.geojson"
 RAW_STATES = ROOT / "tools" / "raw_geo" / "ne_10m_admin_1_states_provinces.geojson"
-OUT_DIR = ROOT / "godot_project" / "data" / "map"
+OUT_DIR = ROOT / "assets" / "data" / "map"
 PLAYABLE_DIR = OUT_DIR / "playable"
 
 

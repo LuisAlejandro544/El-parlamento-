@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import List
 
 ROOT = Path(__file__).resolve().parent.parent
-MAP_DIR = ROOT / "godot_project" / "data" / "map"
+MAP_DIR = ROOT / "assets" / "data" / "map"
 PLAYABLE_DIR = MAP_DIR / "playable"
 RAW_DIR = ROOT / "tools" / "raw_geo"
 

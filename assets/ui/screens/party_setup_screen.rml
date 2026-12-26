@@ -1,0 +1,147 @@
+<div id="screen-party-setup" class="screen-pad">
+    <!-- Encabezado superior con pestañas -->
+    <div class="row" style="gap: 10dp; flex-shrink: 0;">
+        <button id="ps-btn-back" class="btn-navy-alt">&lt; Países</button>
+        <div id="ps-title" class="h2 fill" style="font-size: 23dp;">Partidos y Secretario (MEX)</div>
+        <button id="ps-tab-exist" class="btn-blue">Partidos Existentes</button>
+        <button id="ps-tab-new" class="btn-green">+ Fundar Partido Nuevo</button>
+    </div>
+
+    <!-- MODO 1: PARTIDOS EXISTENTES (2 columnas) -->
+    <div id="ps-mode-existing" class="row-stretch">
+        <div class="card" style="width: 470dp; flex-shrink: 0; padding: 10dp;">
+            <div id="ps-parties-list" class="scroll-y"/>
+        </div>
+
+        <div class="card fill" style="padding: 12dp;">
+            <div class="row" style="gap: 12dp; flex-shrink: 0;">
+                <img id="ps-sel-logo" class="avatar-sm" src="svg://logo/%23235382/80"/>
+                <div class="col fill" style="gap: 2dp;">
+                    <div id="ps-sel-title" class="h3" style="font-size: 21dp;">Selecciona un partido</div>
+                    <div id="ps-sel-ideo" class="text-muted" style="font-size: 14dp;">Podrás elegir un integrante o crear un Secretario General.</div>
+                </div>
+            </div>
+
+            <div class="row" style="flex-shrink: 0;">
+                <button id="ps-sub-members" class="btn-blue fill">Persona del partido</button>
+                <button id="ps-sub-custom" class="btn-ochre fill">Crear persona (Secretario)</button>
+            </div>
+
+            <div id="ps-members-panel" class="scroll-y">
+                <div id="ps-members-list" class="col"/>
+            </div>
+
+            <div id="ps-custom-panel" class="scroll-y hidden">
+                <div class="col" style="gap: 8dp;">
+                    <div class="row" style="gap: 12dp;">
+                        <img id="ps-cs-preview" class="avatar-lg" src="svg://portrait/40271/Masculine/38/%23235382/128"/>
+                        <div class="col fill" style="gap: 6dp;">
+                            <input id="ps-cs-name" type="text" class="text" value="Secretario General"/>
+                            <div class="row">
+                                <button id="ps-cs-rand" class="btn-navy-alt" style="font-size: 15dp;">Otro rostro / nombre</button>
+                                <select id="ps-cs-gender" class="fill">
+                                    <option value="Masculine">Masculino</option>
+                                    <option value="Feminine">Femenino</option>
+                                    <option value="Neutral">Neutral</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-label">Edad (22-85):</div>
+                        <input id="ps-cs-age" type="text" class="text form-field" value="38"/>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-label">Trabajo / Ocupación:</div>
+                        <input id="ps-cs-occ" type="text" class="text form-field" value="Economista"/>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-label">Sueldo mensual ($):</div>
+                        <input id="ps-cs-salary" type="text" class="text form-field" value="65000"/>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-label">Ideología principal:</div>
+                        <select id="ps-cs-ideo1" class="form-field"/>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-label">Ideología secundaria:</div>
+                        <select id="ps-cs-ideo2" class="form-field"/>
+                    </div>
+                    <button id="ps-cs-confirm" class="btn-green" style="height: 44dp; font-size: 18dp;">Designar como Secretario General y Entrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODO 2: FUNDAR PARTIDO NUEVO (2 columnas) -->
+    <div id="ps-mode-create" class="row-stretch hidden">
+        <div class="card fill">
+            <div class="scroll-y">
+                <div class="row" style="gap: 12dp;">
+                    <img id="ps-np-logo" class="avatar-md" src="svg://logo/%232B6E5B/96"/>
+                    <div class="h3">Identidad del Partido&#10;(Logo de grupo de personas)</div>
+                </div>
+                <input id="ps-np-name" type="text" class="text" value="Alianza Cívica del Sur"/>
+                <input id="ps-np-acronym" type="text" class="text" maxlength="6" value="ACS"/>
+                <div class="text-muted">Color del partido y logo:</div>
+                <div class="row" style="gap: 6dp;">
+                    <button id="ps-sw-0" class="swatch swatch-active" style="background-color: #2B6E5B;" data-hex="#2B6E5B"> </button>
+                    <button id="ps-sw-1" class="swatch" style="background-color: #234C8A;" data-hex="#234C8A"> </button>
+                    <button id="ps-sw-2" class="swatch" style="background-color: #9B2C2C;" data-hex="#9B2C2C"> </button>
+                    <button id="ps-sw-3" class="swatch" style="background-color: #B76E22;" data-hex="#B76E22"> </button>
+                    <button id="ps-sw-4" class="swatch" style="background-color: #5B3E7A;" data-hex="#5B3E7A"> </button>
+                    <button id="ps-sw-5" class="swatch" style="background-color: #2D6A9F;" data-hex="#2D6A9F"> </button>
+                    <button id="ps-sw-6" class="swatch" style="background-color: #47593F;" data-hex="#47593F"> </button>
+                </div>
+                <div class="text-muted">Ideología principal (obligatoria):</div>
+                <select id="ps-np-ideo1"/>
+                <div class="text-muted">Segunda ideología (opcional — elige 1 o 2):</div>
+                <select id="ps-np-ideo2"/>
+            </div>
+        </div>
+
+        <div class="card fill">
+            <div class="scroll-y">
+                <div class="h3">Fundador / Secretario General</div>
+                <div class="row" style="gap: 10dp;">
+                    <img id="ps-np-sec-preview" class="avatar-md" src="svg://portrait/80519/Masculine/42/%232B6E5B/128"/>
+                    <div class="col fill" style="gap: 6dp;">
+                        <input id="ps-np-sec-name" type="text" class="text" value="Dirigente"/>
+                        <div class="row">
+                            <button id="ps-np-rand" class="btn-navy-alt" style="font-size: 15dp;">Aleatorizar</button>
+                            <select id="ps-np-sec-gender" class="fill">
+                                <option value="Masculine">Masculino</option>
+                                <option value="Feminine">Femenino</option>
+                                <option value="Neutral">Neutral</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">Edad:</div>
+                    <input id="ps-np-sec-age" type="text" class="text form-field" value="42"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">Trabajo:</div>
+                    <input id="ps-np-sec-occ" type="text" class="text form-field" value="Abogado constitucionalista"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">Sueldo ($/mes):</div>
+                    <input id="ps-np-sec-salary" type="text" class="text form-field" value="72000"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">Ideología persona 1:</div>
+                    <select id="ps-np-sec-ideo1" class="form-field"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">Ideología persona 2:</div>
+                    <select id="ps-np-sec-ideo2" class="form-field"/>
+                </div>
+                <button id="ps-np-found" class="btn-green" style="height: 44dp; font-size: 18dp;">Fundar Partido y Entrar al Mapa</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="ps-feedback" class="text-error" style="flex-shrink: 0;"/>
+</div>

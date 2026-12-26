@@ -1,0 +1,102 @@
+#ifndef PULSO_FFI_H
+#define PULSO_FFI_H
+
+/*
+ * Cabecera C ABI sincronizada con `rust_core/src/ffi.rs`.
+ * Todas las cadenas devueltas (`char*`) deben liberarse con `pulso_free_string()`.
+ */
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct PulsoEngine PulsoEngine;
+
+PulsoEngine* pulso_engine_create(void);
+void pulso_engine_destroy(PulsoEngine* engine);
+void pulso_free_string(char* str);
+char* pulso_get_engine_info(void);
+
+/* Simulación política y Lua 5.5.1 */
+bool pulso_start_country(PulsoEngine* engine, const char* country_id, const char* country_json, int64_t seed);
+bool pulso_tick(PulsoEngine* engine, float delta_sec);
+void pulso_set_time_control(PulsoEngine* engine, bool paused, float speed);
+char* pulso_get_summary_json(PulsoEngine* engine);
+char* pulso_get_full_state_json(PulsoEngine* engine);
+bool pulso_load_state_json(PulsoEngine* engine, const char* json);
+char* pulso_get_ideology_catalog_json(void);
+char* pulso_get_party_members_json(PulsoEngine* engine, const char* party_id);
+char* pulso_get_party_relations_json(PulsoEngine* engine, const char* party_id);
+char* pulso_select_party_with_member_json(PulsoEngine* engine, const char* payload_json);
+char* pulso_found_custom_party_json(PulsoEngine* engine, const char* payload_json);
+char* pulso_schedule_campaign(PulsoEngine* engine, const char* state_id, const char* kind, int64_t days_ahead);
+char* pulso_deliver_speech(PulsoEngine* engine, const char* topic, const char* tone, const char* target_state_id);
+char* pulso_negotiate_coalition(PulsoEngine* engine, const char* target_party_id);
+char* pulso_preview_law_json(PulsoEngine* engine, const char* category, const char* clauses_json);
+char* pulso_submit_bill(
+    PulsoEngine* engine,
+    const char* base_law_id,
+    const char* title,
+    const char* category,
+    const char* summary,
+    const char* clauses_json,
+    bool supermajority
+);
+char* pulso_force_advance_bill(PulsoEngine* engine, const char* bill_id);
+char* pulso_presidential_decision(PulsoEngine* engine, const char* bill_id, bool sign);
+int64_t pulso_reload_lua_scripts(PulsoEngine* engine, const char* dir_path);
+
+/* Generadores SVG y nombres */
+char* pulso_generate_portrait_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
+char* pulso_generate_mini_person_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
+char* pulso_generate_party_logo_svg(const char* color_hex, int64_t size);
+char* pulso_generate_random_name(int64_t seed, const char* country_id);
+
+/* Renderizador 3D .glb en Rust (OpenGL ES 3.0) */
+bool pulso_map_init_gl(PulsoEngine* engine);
+char* pulso_map_load_glb(PulsoEngine* engine, const uint8_t* bytes, size_t len);
+void pulso_map_load_world_countries_json(PulsoEngine* engine, const char* json);
+void pulso_map_append_playable_json(PulsoEngine* engine, const char* json);
+void pulso_map_set_preview_mode(PulsoEngine* engine, bool preview);
+void pulso_map_set_preview_highlight(PulsoEngine* engine, const char* country_id);
+void pulso_map_set_overlay_mode(PulsoEngine* engine, const char* mode);
+void pulso_map_focus_country(PulsoEngine* engine, const char* country_id);
+void pulso_map_focus_active_country(PulsoEngine* engine);
+void pulso_map_focus_americas(PulsoEngine* engine);
+void pulso_map_focus_world(PulsoEngine* engine);
+bool pulso_map_toggle_tilt(PulsoEngine* engine);
+void pulso_map_zoom_by(PulsoEngine* engine, float factor);
+void pulso_map_pan(PulsoEngine* engine, float dx, float dy);
+char* pulso_map_pick_json(PulsoEngine* engine, float px, float py, float vp_w, float vp_h);
+void pulso_map_render(PulsoEngine* engine, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
+
+/* Callback de logs y pánicos Rust -> Consola nativa */
+typedef void (*PulsoLogCallback)(int32_t level, const char* tag, const char* message);
+void pulso_set_log_callback(PulsoLogCallback cb);
+
+/* Renderizador 3D .glb en Rust (Vulkan 1.1 / ash 0.38) */
+char* pulso_map_init_vk(
+    PulsoEngine* engine,
+    const void* get_instance_proc_addr,
+    uint64_t instance_raw,
+    uint64_t phys_raw,
+    uint64_t device_raw,
+    uint64_t render_pass_raw,
+    const uint8_t* vert_spv,
+    size_t vert_len,
+    const uint8_t* frag_spv,
+    size_t frag_len
+);
+char* pulso_map_load_glb_vk(PulsoEngine* engine, const uint8_t* bytes, size_t len);
+void pulso_map_render_vk(PulsoEngine* engine, uint64_t cmd_raw, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
+void pulso_map_destroy_vk(PulsoEngine* engine);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PULSO_FFI_H */

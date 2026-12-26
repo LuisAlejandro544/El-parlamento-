@@ -1,0 +1,25 @@
+<div id="screen-console" class="screen-pad" style="padding: 12dp 16dp; gap: 10dp;">
+    <div class="row" style="flex-shrink: 0; gap: 10dp;">
+        <button id="cn-btn-back" class="btn-navy-alt">&lt; Volver</button>
+        <div class="h2 fill" style="font-size: 22dp;">Consola de Logs y Diagnóstico</div>
+        <div id="cn-backend-lbl" class="text-muted" style="font-size: 14dp;">Backend: OpenGL ES 3.0</div>
+    </div>
+
+    <div class="row" style="flex-shrink: 0; gap: 6dp;">
+        <button id="cn-flt-all" class="btn-blue" style="font-size: 14dp; padding: 6dp 10dp;">Todos</button>
+        <button id="cn-flt-err" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Errores</button>
+        <button id="cn-flt-warn" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Warnings</button>
+        <button id="cn-flt-info" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Info</button>
+        <button id="cn-flt-vk" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Vulkan / Khronos</button>
+        <div class="fill"/>
+        <button id="cn-btn-refresh" class="btn-navy-alt" style="font-size: 14dp; padding: 6dp 10dp;">Actualizar</button>
+        <button id="cn-btn-copy" class="btn-green" style="font-size: 14dp; padding: 6dp 10dp;">Copiar logs</button>
+        <button id="cn-btn-clear" class="btn-red" style="font-size: 14dp; padding: 6dp 10dp;">Limpiar</button>
+    </div>
+
+    <div class="card fill" style="padding: 10dp; background-color: #FFFFFF;">
+        <div id="cn-log-list" class="scroll-y" style="gap: 4dp;"/>
+    </div>
+
+    <div id="cn-status" class="text-feedback" style="flex-shrink: 0; font-size: 14dp;">Mostrando registros en vivo (Rust, Lua, RmlUi, Vulkan y Khronos Validation).</div>
+</div>
