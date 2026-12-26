@@ -76,30 +76,27 @@ message(STATUS "Usando glslc: ${GLSLC_EXECUTABLE}")
 set(SHADER_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${SHADER_OUT_DIR}")
 
-set(SHADER_SPECS
-    "kSpvMapGlbVert;${CMAKE_CURRENT_SOURCE_DIR}/shaders/map_glb.vert;${SHADER_OUT_DIR}/map_glb.vert.spv"
-    "kSpvMapGlbFrag;${CMAKE_CURRENT_SOURCE_DIR}/shaders/map_glb.frag;${SHADER_OUT_DIR}/map_glb.frag.spv"
-    "kSpvRmlUiVert;${CMAKE_CURRENT_SOURCE_DIR}/shaders/rml_ui.vert;${SHADER_OUT_DIR}/rml_ui.vert.spv"
-    "kSpvRmlUiTexFrag;${CMAKE_CURRENT_SOURCE_DIR}/shaders/rml_ui_tex.frag;${SHADER_OUT_DIR}/rml_ui_tex.frag.spv"
-    "kSpvRmlUiColFrag;${CMAKE_CURRENT_SOURCE_DIR}/shaders/rml_ui_col.frag;${SHADER_OUT_DIR}/rml_ui_col.frag.spv"
-)
-
 set(SPV_FILES)
 set(HEADER_ARGS)
-foreach(SPEC IN LISTS SHADER_SPECS)
-    list(GET SPEC 0 SYM_NAME)
-    list(GET SPEC 1 SRC_FILE)
-    list(GET SPEC 2 SPV_FILE)
+function(add_pulso_shader SYM_NAME SRC_REL SPV_NAME)
+    set(SRC_FILE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SRC_REL}")
+    set(SPV_FILE "${SHADER_OUT_DIR}/${SPV_NAME}")
     add_custom_command(
         OUTPUT "${SPV_FILE}"
         COMMAND "${GLSLC_EXECUTABLE}" --target-env=vulkan1.1 -O "${SRC_FILE}" -o "${SPV_FILE}"
         DEPENDS "${SRC_FILE}"
-        COMMENT "Compilando shader Vulkan 1.1 ${SRC_FILE} -> ${SPV_FILE}"
+        COMMENT "Compilando shader Vulkan 1.1 ${SRC_REL} -> ${SPV_NAME}"
         VERBATIM
     )
-    list(APPEND SPV_FILES "${SPV_FILE}")
-    list(APPEND HEADER_ARGS "${SYM_NAME}" "${SPV_FILE}")
-endforeach()
+    set(SPV_FILES ${SPV_FILES} "${SPV_FILE}" PARENT_SCOPE)
+    set(HEADER_ARGS ${HEADER_ARGS} "${SYM_NAME}" "${SPV_FILE}" PARENT_SCOPE)
+endfunction()
+
+add_pulso_shader(kSpvMapGlbVert   map_glb.vert    map_glb.vert.spv)
+add_pulso_shader(kSpvMapGlbFrag   map_glb.frag    map_glb.frag.spv)
+add_pulso_shader(kSpvRmlUiVert    rml_ui.vert     rml_ui.vert.spv)
+add_pulso_shader(kSpvRmlUiTexFrag rml_ui_tex.frag rml_ui_tex.frag.spv)
+add_pulso_shader(kSpvRmlUiColFrag rml_ui_col.frag rml_ui_col.frag.spv)
 
 set(GENERATED_SPV_HEADER "${SHADER_OUT_DIR}/generated_spv.h")
 set(SHADER_HEADER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../tools/compile_shaders_header.py")
@@ -138,6 +135,9 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(lunasvg)
+if(NOT TARGET lunasvg::lunasvg)
+    add_library(lunasvg::lunasvg ALIAS lunasvg)
+endif()
 
 # 3. nlohmann/json (header-only MIT para leer snapshots JSON de Rust de forma segura)
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
@@ -150,7 +150,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(nlohmann_json)
 
 # 4. RmlUi 6.2 (HTML/CSS nativo en GPU sin WebView, con toque nativo y scroll inercial)
-set(RMLUI_BACKEND "none" CACHE STRING "" FORCE)
+set(RMLUI_BACKEND "auto" CACHE STRING "" FORCE)
 set(RMLUI_FONT_ENGINE "freetype" CACHE STRING "" FORCE)
 set(RMLUI_SVG_PLUGIN ON CACHE BOOL "" FORCE)
 set(RMLUI_LUA_BINDINGS OFF CACHE BOOL "" FORCE)
