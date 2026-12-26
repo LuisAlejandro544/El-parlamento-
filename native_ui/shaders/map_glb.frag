@@ -14,8 +14,8 @@ void main() {
     vec3 l = normalize(v_light.xyz);
     float ndl = max(dot(n, l), 0.0);
     float ambient = v_light.w;
-    vec3 sun_tint = vec3(1.0, 0.984, 0.949); // #FFFBF2
-    vec3 amb_tint = vec3(0.961, 0.957, 0.941); // #F5F4F0
-    vec3 lit = v_color * (amb_tint * ambient + sun_tint * (0.58 * ndl));
+    vec3 sun_tint = vec3(1.0, 0.97, 0.92);
+    vec3 amb_tint = vec3(0.95, 0.94, 0.92);
+    vec3 lit = v_color * (amb_tint * ambient + sun_tint * (0.40 * ndl));
     out_color = vec4(clamp(lit, 0.0, 1.0), 1.0);
 }

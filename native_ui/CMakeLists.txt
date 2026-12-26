@@ -184,6 +184,9 @@ add_library(pulso_native_ui SHARED
     src/rml_system_android.cpp
     src/rml_file_android.cpp
     src/app_controller.cpp
+    src/app_fonts_storage.cpp
+    src/app_screens_lobby.cpp
+    src/app_screens_game.cpp
     src/jni_bridge.cpp
     "${GENERATED_SPV_HEADER}"
 )

@@ -28,14 +28,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "tools" / "raw_geo"
-RAW_COUNTRIES = RAW_DIR / "ne_110m_admin_0_countries.geojson"
+RAW_COUNTRIES = RAW_DIR / "ne_10m_admin_0_countries.geojson"
 RAW_STATES = RAW_DIR / "ne_10m_admin_1_states_provinces.geojson"
 OUT_GLB = ROOT / "assets" / "data" / "map" / "world_political_map.glb"
 PLAYABLE_MEX = ROOT / "assets" / "data" / "map" / "playable" / "MEX.json"
 PLAYABLE_ARG = ROOT / "assets" / "data" / "map" / "playable" / "ARG.json"
 PLAYABLE_COL = ROOT / "assets" / "data" / "map" / "playable" / "COL.json"
 
-URL_COUNTRIES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
+URL_COUNTRIES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
 URL_STATES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson"
 
 

@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_COUNTRIES = ROOT / "tools" / "raw_geo" / "ne_110m_admin_0_countries.geojson"
+RAW_COUNTRIES = ROOT / "tools" / "raw_geo" / "ne_10m_admin_0_countries.geojson"
 RAW_STATES = ROOT / "tools" / "raw_geo" / "ne_10m_admin_1_states_provinces.geojson"
 OUT_DIR = ROOT / "assets" / "data" / "map"
 PLAYABLE_DIR = OUT_DIR / "playable"
@@ -302,7 +302,7 @@ PLAYABLE_SPECS: Dict[str, Dict[str, Any]] = {
         "runoff_required": False,
         "supermajority_ratio": 0.6667,
         "meta": MEX_META,
-        "eps": 0.08,
+        "eps": 0.05,
     },
     "ARG": {
         "name": "Argentina",
@@ -318,7 +318,7 @@ PLAYABLE_SPECS: Dict[str, Dict[str, Any]] = {
         "runoff_required": True,
         "supermajority_ratio": 0.6667,
         "meta": ARG_META,
-        "eps": 0.09,
+        "eps": 0.06,
     },
     "COL": {
         "name": "Colombia",
@@ -334,13 +334,18 @@ PLAYABLE_SPECS: Dict[str, Dict[str, Any]] = {
         "runoff_required": True,
         "supermajority_ratio": 0.6667,
         "meta": COL_META,
-        "eps": 0.07,
+        "eps": 0.045,
     },
 }
 
 
 def build_world_countries() -> List[Dict[str, Any]]:
     data = json.load(open(RAW_COUNTRIES, "r", encoding="utf-8"))
+    americas_high_detail = {
+        "USA", "CAN", "GTM", "BLZ", "HND", "SLV", "NIC", "CRI", "PAN",
+        "CUB", "DOM", "HTI", "JAM", "TTO", "VEN", "GUY", "SUR", "BRA",
+        "PER", "ECU", "BOL", "PRY", "CHL", "URY",
+    }
     countries: List[Dict[str, Any]] = []
     for feat in data["features"]:
         props = feat.get("properties", {})
@@ -355,7 +360,11 @@ def build_world_countries() -> List[Dict[str, Any]]:
         geom = feat.get("geometry")
         if not geom:
             continue
-        rings, bbox, centroid = extract_rings(geom, eps=0.32, min_area=0.35, max_rings=6, precision=2)
+        # Mayor fidelidad en América para coincidir al milímetro con los estados 10m de MEX/ARG/COL.
+        if iso3 in americas_high_detail:
+            rings, bbox, centroid = extract_rings(geom, eps=0.055, min_area=0.05, max_rings=10, precision=3)
+        else:
+            rings, bbox, centroid = extract_rings(geom, eps=0.18, min_area=0.22, max_rings=7, precision=2)
         countries.append(
             {
                 "id": iso3,
@@ -394,7 +403,7 @@ def build_states() -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, List[Dict
                 continue
             disp_name, canon_id, pop_k, lower_seats, upper_seats, econ_bias, soc_bias, urban = meta
             rings, bbox, centroid = extract_rings(
-                geom, eps=spec["eps"], min_area=0.01, max_rings=4, precision=2
+                geom, eps=spec["eps"], min_area=0.005, max_rings=4, precision=3
             )
             playable_states[adm0].append(
                 {

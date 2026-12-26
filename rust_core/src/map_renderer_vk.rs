@@ -1,33 +1,24 @@
 //! Renderizador 3D del mapa político mundial `.glb` en Rust puro sobre **Vulkan 1.1** (`ash 0.38`).
 //!
 //! Propósito y lógica:
-//! - Comparte exactamente la cámara, el picking (`point_in_polygon`), la paleta y la clasificación
-//!   de mallas (`STATE_*` / `COUNTRY_*`) con `map_renderer.rs`.
+//! - Reutiliza la carga `.glb`, clasificación de mallas y cálculo de overlay desde `map_common.rs`.
 //! - Recibe los handles Vulkan 1.1 creados por C++ (`VkInstance`, `VkPhysicalDevice`, `VkDevice`,
 //!   `VkRenderPass`) junto con los shaders SPIR-V compilados en build-time por `glslc` (NDK).
-//! - Graba los comandos `vkCmdBindPipeline` / `vkCmdDrawIndexed` directamente dentro del mismo
-//!   `VkRenderPass` y `VkCommandBuffer` donde dibuja RmlUi 6.2, evitando doble swapchain.
-//! - Usa push constants de exactamente **96 bytes** (`mvp` 64 B + `color` 16 B + `light_dir` 16 B)
-//!   para cumplir siempre el mínimo garantizado por Vulkan 1.1 (128 B) en Android 32 y 64 bits
-//!   y pasar limpio las capas **Khronos Vulkan Validation Layers**.
+//! - Graba `vkCmdBindPipeline` / `vkCmdDrawIndexed` dentro del mismo `VkRenderPass` y
+//!   `VkCommandBuffer` donde dibuja RmlUi 6.2, evitando doble swapchain.
+//! - Usa push constants de **96 bytes** (<= 128 B mínimo garantizado por Vulkan 1.1).
 
 #[cfg(feature = "vulkan_renderer")]
 pub mod vk_backend {
-    use crate::map_renderer::{
-        country_from_state_id, country_prefix, lerp_rgb, lighten_rgb, parse_hex_rgb, MapCamera,
-        MapLogicState, CAMERA_FAR, CAMERA_FOV_DEG, CAMERA_NEAR,
+    use crate::map_common::{
+        compute_mesh_overlay, country_prefix, load_glb_meshes, MapCamera, MapLogicState, MeshKind,
+        CAMERA_FAR, CAMERA_FOV_DEG, CAMERA_NEAR,
     };
     use ash::vk::{self, Handle};
     use glam::{Mat4, Vec3};
     use std::collections::HashMap;
     use std::ffi::{c_void, CStr};
     use std::mem::size_of;
-
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum VkMeshKind {
-        Country,
-        State,
-    }
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -38,7 +29,7 @@ pub mod vk_backend {
     }
 
     struct VkMesh {
-        kind: VkMeshKind,
+        kind: MeshKind,
         id: String,
         vertex_buf: vk::Buffer,
         vertex_mem: vk::DeviceMemory,
@@ -67,8 +58,7 @@ pub mod vk_backend {
         /// Inicializa el pipeline Vulkan 1.1 reutilizando la instancia, dispositivo y render pass de C++.
         ///
         /// # Safety
-        /// Los handles raw (`instance_raw`, `phys_raw`, `device_raw`, `render_pass_raw`) y el puntero
-        /// `get_instance_proc_addr` deben ser válidos y pertenecer al mismo contexto Vulkan 1.1.
+        /// Los handles raw y el puntero `get_instance_proc_addr` deben ser válidos y del mismo contexto.
         pub unsafe fn new_borrowed(
             get_instance_proc_addr: *const c_void,
             instance_raw: u64,
@@ -279,129 +269,54 @@ pub mod vk_backend {
 
         pub fn load_glb_bytes(&mut self, bytes: &[u8]) -> Result<(usize, usize), String> {
             self.clear_meshes();
-            let gltf = gltf::Gltf::from_slice(bytes)
-                .map_err(|e| format!("Error leyendo .glb en Rust (Vulkan 1.1): {e}"))?;
-            let blob = gltf.blob.as_deref();
+            let (parsed, country_count, state_count) = load_glb_meshes(bytes)?;
 
-            for scene in gltf.document.scenes() {
-                for node in scene.nodes() {
-                    self.visit_node(&node, Mat4::IDENTITY, blob)?;
-                }
-            }
-            Ok((self.country_count, self.state_count))
-        }
-
-        fn visit_node(
-            &mut self,
-            node: &gltf::Node,
-            parent_mat: Mat4,
-            blob: Option<&[u8]>,
-        ) -> Result<(), String> {
-            let local = Mat4::from_cols_array_2d(&node.transform().matrix());
-            let world = parent_mat * local;
-
-            if let Some(mesh) = node.mesh() {
-                let raw_name = node.name().or_else(|| mesh.name()).unwrap_or("");
-                let classified = if let Some(id) = raw_name.strip_prefix("STATE_") {
-                    Some((VkMeshKind::State, id.to_string()))
-                } else if let Some(id) = raw_name.strip_prefix("COUNTRY_") {
-                    Some((VkMeshKind::Country, id.to_string()))
-                } else {
-                    None
+            for pm in parsed {
+                let v_bytes = unsafe {
+                    std::slice::from_raw_parts(
+                        pm.interleaved.as_ptr() as *const u8,
+                        pm.interleaved.len() * size_of::<f32>(),
+                    )
+                };
+                let i_bytes = unsafe {
+                    std::slice::from_raw_parts(
+                        pm.indices.as_ptr() as *const u8,
+                        pm.indices.len() * size_of::<u32>(),
+                    )
                 };
 
-                if let Some((kind, id)) = classified {
-                    for prim in mesh.primitives() {
-                        let reader = prim.reader(|buffer| match buffer.source() {
-                            gltf::buffer::Source::Bin => blob,
-                            gltf::buffer::Source::Uri(_) => None,
-                        });
-                        let Some(pos_it) = reader.read_positions() else { continue; };
-                        let positions: Vec<[f32; 3]> = pos_it.collect();
-                        if positions.is_empty() {
-                            continue;
+                let (vertex_buf, vertex_mem) =
+                    self.create_host_buffer(v_bytes, vk::BufferUsageFlags::VERTEX_BUFFER)?;
+                let (index_buf, index_mem) =
+                    match self.create_host_buffer(i_bytes, vk::BufferUsageFlags::INDEX_BUFFER) {
+                        Ok(pair) => pair,
+                        Err(e) => {
+                            unsafe {
+                                self.device.destroy_buffer(vertex_buf, None);
+                                self.device.free_memory(vertex_mem, None);
+                            }
+                            return Err(e);
                         }
-                        let normals: Vec<[f32; 3]> = reader
-                            .read_normals()
-                            .map(|it| it.collect())
-                            .unwrap_or_else(|| vec![[0.0, 1.0, 0.0]; positions.len()]);
-                        let indices: Vec<u32> = reader
-                            .read_indices()
-                            .map(|it| it.into_u32().collect())
-                            .unwrap_or_else(|| (0..positions.len() as u32).collect());
-                        if indices.is_empty() {
-                            continue;
-                        }
+                    };
 
-                        let mut interleaved: Vec<f32> = Vec::with_capacity(positions.len() * 6);
-                        for (i, pos) in positions.iter().enumerate() {
-                            let n = normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]);
-                            interleaved.extend_from_slice(&[pos[0], pos[1], pos[2], n[0], n[1], n[2]]);
-                        }
-
-                        let v_bytes = unsafe {
-                            std::slice::from_raw_parts(
-                                interleaved.as_ptr() as *const u8,
-                                interleaved.len() * size_of::<f32>(),
-                            )
-                        };
-                        let i_bytes = unsafe {
-                            std::slice::from_raw_parts(
-                                indices.as_ptr() as *const u8,
-                                indices.len() * size_of::<u32>(),
-                            )
-                        };
-
-                        let (vertex_buf, vertex_mem) =
-                            self.create_host_buffer(v_bytes, vk::BufferUsageFlags::VERTEX_BUFFER)?;
-                        let (index_buf, index_mem) =
-                            match self.create_host_buffer(i_bytes, vk::BufferUsageFlags::INDEX_BUFFER) {
-                                Ok(pair) => pair,
-                                Err(e) => {
-                                    unsafe {
-                                        self.device.destroy_buffer(vertex_buf, None);
-                                        self.device.free_memory(vertex_mem, None);
-                                    }
-                                    return Err(e);
-                                }
-                            };
-
-                        let mat_base = prim.material().pbr_metallic_roughness().base_color_factor();
-                        let default_rgb = match kind {
-                            VkMeshKind::State => [0.784, 0.831, 0.800],
-                            VkMeshKind::Country => [
-                                mat_base[0].max(0.58),
-                                mat_base[1].max(0.60),
-                                mat_base[2].max(0.62),
-                            ],
-                        };
-
-                        match kind {
-                            VkMeshKind::State => self.state_count += 1,
-                            VkMeshKind::Country => self.country_count += 1,
-                        }
-
-                        self.meshes.push(VkMesh {
-                            kind,
-                            id: id.clone(),
-                            vertex_buf,
-                            vertex_mem,
-                            index_buf,
-                            index_mem,
-                            index_count: indices.len() as u32,
-                            base_model: world,
-                            base_color: default_rgb,
-                            color: default_rgb,
-                            y_offset: 0.0,
-                        });
-                    }
-                }
+                self.meshes.push(VkMesh {
+                    kind: pm.kind,
+                    id: pm.id,
+                    vertex_buf,
+                    vertex_mem,
+                    index_buf,
+                    index_mem,
+                    index_count: pm.indices.len() as u32,
+                    base_model: pm.base_model,
+                    base_color: pm.default_rgb,
+                    color: pm.default_rgb,
+                    y_offset: 0.0,
+                });
             }
 
-            for child in node.children() {
-                self.visit_node(&child, world, blob)?;
-            }
-            Ok(())
+            self.country_count = country_count;
+            self.state_count = state_count;
+            Ok((self.country_count, self.state_count))
         }
 
         fn create_host_buffer(
@@ -470,75 +385,18 @@ pub mod vk_backend {
         ) {
             let prefix = country_prefix(&logic.playable_country_id);
             for m in &mut self.meshes {
-                match m.kind {
-                    VkMeshKind::Country => {
-                        let mut col = m.base_color;
-                        if logic.preview_mode {
-                            match m.id.as_str() {
-                                "MEX" => col = parse_hex_rgb("#2E6F4E", col),
-                                "ARG" => col = parse_hex_rgb("#2D6A9F", col),
-                                "COL" => col = parse_hex_rgb("#B76E22", col),
-                                _ => {}
-                            }
-                            if !logic.preview_highlight_country.is_empty()
-                                && m.id == logic.preview_highlight_country
-                            {
-                                col = lighten_rgb(col, 0.22);
-                            }
-                        }
-                        m.color = col;
-                        m.y_offset = 0.0;
-                    }
-                    VkMeshKind::State => {
-                        if logic.preview_mode {
-                            let cid = country_from_state_id(&m.id);
-                            let col = match cid {
-                                "MEX" => parse_hex_rgb("#2E6F4E", [0.78, 0.82, 0.84]),
-                                "ARG" => parse_hex_rgb("#2D6A9F", [0.78, 0.82, 0.84]),
-                                "COL" => parse_hex_rgb("#B76E22", [0.78, 0.82, 0.84]),
-                                _ => parse_hex_rgb("#C8D0D6", [0.78, 0.82, 0.84]),
-                            };
-                            let is_hl = !logic.preview_highlight_country.is_empty()
-                                && cid == logic.preview_highlight_country;
-                            m.color = if is_hl { lighten_rgb(col, 0.22) } else { col };
-                            m.y_offset = if is_hl { 0.65 } else { 0.12 };
-                        } else {
-                            let mut col = parse_hex_rgb("#D1CEC4", [0.82, 0.81, 0.77]);
-                            if !prefix.is_empty() && m.id.starts_with(prefix) {
-                                if logic.overlay_mode == "political" {
-                                    col = parse_hex_rgb("#C2D3C8", col);
-                                } else if logic.overlay_mode == "player_heatmap" {
-                                    let pct = player_support.get(&m.id).copied().unwrap_or(0.0);
-                                    col = lerp_rgb(
-                                        parse_hex_rgb("#EAE6DC", col),
-                                        parse_hex_rgb("#235382", col),
-                                        pct / 50.0,
-                                    );
-                                } else {
-                                    let lid = state_leaders
-                                        .get(&m.id)
-                                        .map(|s| s.as_str())
-                                        .unwrap_or("");
-                                    let base = party_colors
-                                        .get(lid)
-                                        .copied()
-                                        .unwrap_or_else(|| parse_hex_rgb("#7A8692", col));
-                                    col = lighten_rgb(base, 0.14);
-                                }
-                            } else if m.id.starts_with("MX-") {
-                                col = parse_hex_rgb("#C7D4CC", col);
-                            } else if m.id.starts_with("AR-") {
-                                col = parse_hex_rgb("#C7D2DE", col);
-                            } else if m.id.starts_with("CO-") {
-                                col = parse_hex_rgb("#DDD3BF", col);
-                            }
-                            let is_sel = !logic.selected_state_id.is_empty()
-                                && m.id == logic.selected_state_id;
-                            m.color = if is_sel { lighten_rgb(col, 0.16) } else { col };
-                            m.y_offset = if is_sel { 0.48 } else { 0.0 };
-                        }
-                    }
-                }
+                let (color, y_offset) = compute_mesh_overlay(
+                    m.kind,
+                    &m.id,
+                    m.base_color,
+                    logic,
+                    prefix,
+                    party_colors,
+                    state_leaders,
+                    player_support,
+                );
+                m.color = color;
+                m.y_offset = y_offset;
             }
         }
 
@@ -567,7 +425,7 @@ pub mod vk_backend {
             proj.y_axis.y *= -1.0;
             let vp_mat = proj * camera.view_matrix();
 
-            let light = Vec3::new(0.45, 0.85, 0.35).normalize();
+            let light = Vec3::new(0.38, 0.78, 0.49).normalize();
 
             let viewport = [vk::Viewport {
                 x: vp_x.max(0) as f32,
@@ -599,7 +457,7 @@ pub mod vk_backend {
                     let pc = VkPushConstants {
                         mvp: mvp.to_cols_array(),
                         color: [m.color[0], m.color[1], m.color[2], 1.0],
-                        light_dir: [light.x, light.y, light.z, 0.58],
+                        light_dir: [light.x, light.y, light.z, 0.56],
                     };
                     let pc_bytes = std::slice::from_raw_parts(
                         &pc as *const VkPushConstants as *const u8,

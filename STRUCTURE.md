@@ -57,7 +57,7 @@
 │   │   ├── rml_ui_tex.frag          # Fragmento texturizado (fuentes / SVG LunaSVG)
 │   │   └── rml_ui_col.frag          # Fragmento color sólido
 │   ├── include/
-│   │   ├── pulso_ffi.h              # Cabecera C ABI sincronizada con rust_core/src/ffi.rs
+│   │   ├── pulso_ffi.h              # Cabecera C ABI sincronizada con rust_core/src/ffi/
 │   │   ├── log_manager.h            # Buffer circular thread-safe de logs (600 entradas)
 │   │   ├── crash_guard.h            # Captura de señales POSIX fatales hacia last_crash.log
 │   │   ├── vulkan_context.h         # Instancia Vulkan 1.1, swapchain, depth y Khronos Validation
@@ -65,7 +65,8 @@
 │   │   ├── rml_render_vk11.h        # RenderInterface Vulkan 1.1 + rasterización svg://
 │   │   ├── rml_system_android.h     # SystemInterface (reloj, LogManager, callback IME)
 │   │   ├── rml_file_android.h       # FileInterface (prioriza mods/ui/ sobre AAssetManager)
-│   │   └── app_controller.h         # Controlador dual GLES3/Vulkan, 10 pantallas y estado UI
+│   │   ├── app_controller.h         # Controlador dual GLES3/Vulkan, 10 pantallas y estado UI
+│   │   └── app_internal.h           # Helpers inline compartidos (handles VK 32/64, E/S, JSON)
 │   └── src/
 │       ├── log_manager.cpp
 │       ├── crash_guard.cpp
@@ -74,18 +75,34 @@
 │       ├── rml_render_vk11.cpp
 │       ├── rml_system_android.cpp
 │       ├── rml_file_android.cpp
-│       ├── app_controller.cpp
+│       ├── app_controller.cpp       # Ciclo de vida, backends GLES3/VK11, shell y diferimiento
+│       ├── app_fonts_storage.cpp    # Fuentes PulsoSans/Roboto, carga .glb, guardado y helpers DOM
+│       ├── app_screens_lobby.cpp    # Título, nuevo juego, setup de partido, ajustes y consola
+│       ├── app_screens_game.cpp     # Mapa, partido, parlamento, leyes y presidencia
 │       └── jni_bridge.cpp           # Cola thread-safe UI <-> hilo gráfico y callbacks JVM
 ├── rust_core/                       # Motor de simulación y mapa 3D en Rust 1.101.0
 │   ├── Cargo.toml                   # Sin gdext; mlua(lua55), glam, gltf, glow, ash 0.38, serde, rand
+│   ├── build.rs                     # Fija DT_SONAME (`libpulso_civico_core.so`) en Android
 │   ├── rust-toolchain.toml          # Toolchain fijada en 1.101.0
 │   └── src/
 │       ├── lib.rs                   # Exportación de módulos públicos
-│       ├── ffi.rs                   # C ABI panic-safe (`pulso_*`) + callback de logs/pánicos
-│       ├── map_renderer.rs          # Loader .glb, cámara, raycast/picking y GLES3 (glow)
-│       ├── map_renderer_vk.rs       # Renderizador .glb sobre Vulkan 1.1 (ash 0.38, 96 B push const)
+│       ├── ffi/                     # C ABI panic-safe (`pulso_*`) dividido por dominio
+│       │   ├── mod.rs               # PulsoEngine, hook de pánicos/logs y helpers CString
+│       │   ├── engine.rs            # Ciclo de vida, simulación, partidos, leyes y Lua 5.5.1
+│       │   ├── svg.rs               # Retratos SVG, miniaturas, logos y nombres aleatorios
+│       │   ├── map_gl.rs            # Mapa compartido (cámara/picking) y backend GLES 3.0
+│       │   └── map_vk.rs            # Backend mapa 3D Vulkan 1.1 (ash 0.38)
+│       ├── map_common.rs            # Cámara, raycast/picking, parser .glb y cálculo de overlays
+│       ├── map_renderer.rs          # Backend GLES 3.0 (`glow`) apoyado en map_common
+│       ├── map_renderer_vk.rs       # Backend Vulkan 1.1 (`ash 0.38`, 96 B push const) sobre map_common
 │       ├── models.rs                # Entidades del simulador político
-│       ├── simulation.rs            # Motor de turnos/tiempo real, leyes, campañas, noticias
+│       ├── simulation/              # Motor de simulación modularizado por subsistema
+│       │   ├── mod.rs               # PoliticalSimulation, reloj en tiempo real, tick y resumen
+│       │   ├── setup.rs             # Indicadores, partidos, legisladores y leyes iniciales
+│       │   ├── parties.rs           # Relaciones ideológicas, selección y fundación de partidos
+│       │   ├── campaigns.rs         # IA CPU, campañas, discursos, coaliciones y elecciones
+│       │   ├── legislation.rs       # Trámite de leyes, votación nominal y veto presidencial
+│       │   └── persistence.rs       # Serialización y carga JSON de partidas
 │       ├── electoral.rs             # Sistemas electorales MEX/ARG/COL
 │       ├── lua_bridge.rs            # Puente mlua + carga desde assets/lua_scripts/ o mods
 │       ├── name_gen.rs              # Generador de nombres realistas por país

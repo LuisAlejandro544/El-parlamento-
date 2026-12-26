@@ -92,14 +92,7 @@ def extrude_rings_to_mesh(
 
         for cand in candidates:
             if cand.area >= min_area:
-                tol = 0.0 if min_area < 0.0005 else 0.012
-                clean = cand if tol == 0.0 else cand.simplify(tol, preserve_topology=True)
-                if isinstance(clean, Polygon) and clean.area >= min_area:
-                    polys.append(clean)
-                elif isinstance(clean, MultiPolygon):
-                    for g in clean.geoms:
-                        if g.area >= min_area:
-                            polys.append(g)
+                polys.append(cand)
 
     if not polys:
         return None
@@ -145,13 +138,62 @@ def extrude_rings_to_mesh(
     return combined
 
 
+def build_border_ribbon_mesh(
+    ring_groups: List[List[List[float]]],
+    y_height: float,
+    half_width: float,
+    color_hex: str,
+) -> Optional[trimesh.Trimesh]:
+    """Construye una malla plana única de franjas de frontera para GLES 3.0 y Vulkan 1.1."""
+    verts: List[List[float]] = []
+    faces: List[List[int]] = []
+    base_idx = 0
+    for rings in ring_groups:
+        for flat in rings:
+            n = len(flat) // 2
+            if n < 3:
+                continue
+            for i in range(n - 1):
+                x0 = float(flat[i * 2]) * MAP_SCALE
+                z0 = -float(flat[i * 2 + 1]) * MAP_SCALE
+                x1 = float(flat[(i + 1) * 2]) * MAP_SCALE
+                z1 = -float(flat[(i + 1) * 2 + 1]) * MAP_SCALE
+                dx = x1 - x0
+                dz = z1 - z0
+                seg_len = float(np.hypot(dx, dz))
+                if seg_len < 1e-4:
+                    continue
+                nx = -dz / seg_len
+                nz = dx / seg_len
+                ox = nx * half_width
+                oz = nz * half_width
+                verts.extend([
+                    [x0 + ox, y_height, z0 + oz],
+                    [x0 - ox, y_height, z0 - oz],
+                    [x1 + ox, y_height, z1 + oz],
+                    [x1 - ox, y_height, z1 - oz],
+                ])
+                faces.append([base_idx, base_idx + 1, base_idx + 2])
+                faces.append([base_idx + 1, base_idx + 3, base_idx + 2])
+                base_idx += 4
+    if not faces:
+        return None
+    v_arr = np.array(verts, dtype=np.float32)
+    f_arr = np.array(faces, dtype=np.int64)
+    normals = np.tile(np.array([[0.0, 1.0, 0.0]], dtype=np.float32), (len(v_arr), 1))
+    mesh = trimesh.Trimesh(vertices=v_arr, faces=f_arr, vertex_normals=normals, process=False)
+    rgba = hex_to_rgba(color_hex)
+    mesh.visual = trimesh.visual.ColorVisuals(mesh=mesh, vertex_colors=np.tile(rgba, (len(v_arr), 1)))
+    return mesh
+
+
 def build_ocean_base() -> trimesh.Trimesh:
     """Crea la placa oceánica institucional bajo todos los continentes."""
     width = 360.0 * MAP_SCALE
     depth = 175.0 * MAP_SCALE
     box = trimesh.creation.box(extents=[width, 0.40, depth])
     box.apply_translation([0.0, -0.22, -2.5 * MAP_SCALE])
-    rgba = hex_to_rgba("#C2D4E2")
+    rgba = hex_to_rgba("#9FB9CE")
     vertex_colors = np.tile(rgba, (len(box.vertices), 1))
     box.visual = trimesh.visual.ColorVisuals(mesh=box, vertex_colors=vertex_colors)
     return box
@@ -183,6 +225,7 @@ def build_glb(include_world_states: bool = True) -> Path:
     }
 
     countries_built = 0
+    country_border_rings: List[List[List[float]]] = []
     for c in countries_data.get("countries", []):
         cid = str(c.get("id", "UNK"))
         # Los países jugables se construyen en alta precisión usando sus estados individuales
@@ -198,12 +241,27 @@ def build_glb(include_world_states: bool = True) -> Path:
             y_offset=0.0,
             color_hex=color,
             min_area=MIN_POLY_AREA_DEG2 * (MAP_SCALE ** 2),
-            max_polys=5,
+            max_polys=8,
         )
         if mesh is not None:
             node_name = f"COUNTRY_{cid}"
             scene.add_geometry(mesh, node_name=node_name, geom_name=node_name)
+            country_border_rings.append(rings[:8])
             countries_built += 1
+
+    # Fronteras internacionales en una sola malla plana para 1 draw call (GLES3 y Vulkan 1.1).
+    border_countries_mesh = build_border_ribbon_mesh(
+        country_border_rings,
+        y_height=BASE_COUNTRY_HEIGHT + 0.016,
+        half_width=0.036,
+        color_hex="#7D766B",
+    )
+    if border_countries_mesh is not None:
+        scene.add_geometry(
+            border_countries_mesh,
+            node_name="BORDER_COUNTRIES",
+            geom_name="BORDER_COUNTRIES",
+        )
 
     # 3. Una malla por cada estado/provincia mundial (capa ligera en relieve)
     world_states_built = 0
@@ -242,12 +300,14 @@ def build_glb(include_world_states: bool = True) -> Path:
         "ARG": "#C5D2DF",
         "COL": "#DBD0BC",
     }
+    rot_z_to_y = trimesh.transformations.rotation_matrix(-np.pi / 2.0, [1.0, 0.0, 0.0])
     for code in playable_codes:
         p_path = PLAYABLE_DIR / f"{code}.json"
         if not p_path.is_file():
             continue
         p_data = json.load(open(p_path, "r", encoding="utf-8"))
         st_color = playable_base_colors.get(code, "#CBD5CD")
+        state_border_rings: List[List[List[float]]] = []
         for st in p_data.get("states", []):
             sid = str(st.get("id", "")).strip()
             rings = st.get("rings", [])
@@ -263,21 +323,35 @@ def build_glb(include_world_states: bool = True) -> Path:
             )
             if mesh is None:
                 # Isla minúscula colapsada en simplificación (ej. San Andrés CO-SAP):
-                # crea un prisma hexagonal limpio en sus coordenadas reales para mantenerla clicable.
+                # trimesh crea el cilindro a lo largo de +Z, así que se rota -90° en X para
+                # dejarlo vertical (+Y) y con radio compacto para no parecer un rectángulo gigante.
                 center = st.get("center", [0.0, 0.0])
                 cx = float(center[0]) * MAP_SCALE
                 cz = -float(center[1]) * MAP_SCALE
-                prism = trimesh.creation.cylinder(radius=0.22, height=PLAYABLE_STATE_HEIGHT, sections=6)
+                prism = trimesh.creation.cylinder(radius=0.11, height=PLAYABLE_STATE_HEIGHT, sections=6)
+                prism.apply_transform(rot_z_to_y)
                 prism.apply_translation([cx, PLAYABLE_STATE_HEIGHT * 0.5, cz])
                 rgba = hex_to_rgba(st_color)
                 prism.visual = trimesh.visual.ColorVisuals(
                     mesh=prism, vertex_colors=np.tile(rgba, (len(prism.vertices), 1))
                 )
                 mesh = prism
+            else:
+                state_border_rings.append(rings[:4])
             if mesh is not None:
                 node_name = f"STATE_{sid}"
                 scene.add_geometry(mesh, node_name=node_name, geom_name=node_name)
                 playable_states_built += 1
+
+        border_states_mesh = build_border_ribbon_mesh(
+            state_border_rings,
+            y_height=PLAYABLE_STATE_HEIGHT + 0.016,
+            half_width=0.022,
+            color_hex="#5A5348",
+        )
+        if border_states_mesh is not None:
+            bname = f"BORDER_STATES_{code}"
+            scene.add_geometry(border_states_mesh, node_name=bname, geom_name=bname)
 
     OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
     glb_bytes = scene.export(file_type="glb")
