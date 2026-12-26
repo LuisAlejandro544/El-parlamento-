@@ -1,19 +1,19 @@
 <div id="screen-settings" class="screen-pad">
     <div class="row">
         <button id="st-btn-back" class="btn-navy-alt btn-nowrap">&lt; Volver</button>
-        <div class="h2 fill">Gráficos y Sistema (Horizontal)</div>
+        <div class="h2 fill">Gráficos y Sistema</div>
     </div>
 
     <div class="row-stretch">
         <!-- Columna izquierda: Gráficos, Vulkan 1.1, Khronos y FPS -->
-        <div class="card col-half" style="padding: 12dp;">
+        <div class="card col-half" style="padding: 14dp;">
             <div class="scroll-y">
                 <div class="h3 mb-4">Motor de Renderizado</div>
                 <div id="st-active-lbl" class="text-muted mb-8">Activo ahora: OpenGL ES 3.0 (Rust glow + RmlUi 6.2)</div>
-                <button id="st-btn-vulkan" class="btn-alt btn-block mb-6" style="padding: 9dp 12dp;">Vulkan 1.1 (Rust ash + RmlUi 6.2)&#10;Alto rendimiento en Android moderno</button>
-                <button id="st-btn-gles3" class="btn-blue btn-block mb-8" style="padding: 9dp 12dp;">OpenGL ES 3.0 (Rust glow + RmlUi 6.2)&#10;Máxima compatibilidad 32 y 64 bits</button>
+                <button id="st-btn-vulkan" class="btn-alt btn-block mb-6" style="padding: 10dp 14dp;">Vulkan 1.1 (Rust ash + RmlUi 6.2)<br/>Alto rendimiento en Android moderno</button>
+                <button id="st-btn-gles3" class="btn-blue btn-block mb-8" style="padding: 10dp 14dp;">OpenGL ES 3.0 (Rust glow + RmlUi 6.2)<br/>Máxima compatibilidad 32 y 64 bits</button>
 
-                <div class="row mb-8" style="gap: 8dp;">
+                <div class="row mb-8" style="gap: 10dp;">
                     <input id="st-vk-val-chk" type="checkbox"/>
                     <div class="text-body fill">Validación Khronos Vulkan (API 26+)</div>
                 </div>
@@ -41,7 +41,7 @@
         </div>
 
         <!-- Columna derecha: Partida, Consola de Logs y mods Lua / RmlUi -->
-        <div class="card col-half" style="padding: 12dp;">
+        <div class="card col-half" style="padding: 14dp;">
             <div class="scroll-y">
                 <div class="h3 mb-6">Partida, Logs y Mods</div>
                 <div class="row mb-8">

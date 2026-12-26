@@ -1,11 +1,11 @@
 <div id="screen-world-map" class="col fill" style="gap: 0;">
     <!-- Barra compacta de capas, vista 3D y zoom -->
-    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp;">
+    <div class="toolbar-strip">
         <button id="wm-btn-country" class="btn-navy-alt btn-sm btn-nowrap">País</button>
         <button id="wm-btn-world" class="btn-navy-alt btn-sm btn-nowrap">Mundo</button>
-        <button id="wm-btn-tilt" class="btn-ochre btn-sm btn-nowrap" style="min-width: 48dp;">3D</button>
+        <button id="wm-btn-tilt" class="btn-ochre btn-sm btn-nowrap" style="min-width: 50dp;">3D</button>
         <button id="wm-btn-mode" class="btn-blue btn-sm btn-nowrap">Capa: Líder</button>
-        <div id="wm-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Toca una malla 3D de estado/provincia para ver encuestas</div>
+        <div id="wm-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Toca un estado para ver encuestas</div>
         <button id="wm-btn-zin" class="btn-navy btn-icon">+</button>
         <button id="wm-btn-zout" class="btn-navy btn-icon">−</button>
     </div>

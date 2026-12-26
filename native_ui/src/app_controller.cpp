@@ -229,6 +229,18 @@ bool AppController::InitGL(int width, int height) {
         return false;
     }
     m_render_gl->SetViewport(std::max(1, width), std::max(1, height));
+    m_render_gl->RegisterCustomSvg(
+        "chevron_down",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path d=\"M9 12.5L16 19.5L23 12.5\" fill=\"none\" stroke=\"#1F3448\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+        "</svg>"
+    );
+    m_render_gl->RegisterCustomSvg(
+        "check_white",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path d=\"M7 16.5L13 22.5L25 10\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+        "</svg>"
+    );
 
     if (!SetupRmlContext(m_render_gl.get(), width, height)) {
         ReportFatalError("Error inicializando RmlUi 6.2 (GLES3)", "Fallo al crear el contexto RmlUi sobre OpenGL ES 3.0.");
@@ -282,6 +294,18 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
         DestroyVulkan();
         return false;
     }
+    m_render_vk->RegisterCustomSvg(
+        "chevron_down",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path d=\"M9 12.5L16 19.5L23 12.5\" fill=\"none\" stroke=\"#1F3448\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+        "</svg>"
+    );
+    m_render_vk->RegisterCustomSvg(
+        "check_white",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path d=\"M7 16.5L13 22.5L25 10\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+        "</svg>"
+    );
     m_render_vk->SetViewport(
         static_cast<int>(m_vk_ctx->GetExtent().width),
         static_cast<int>(m_vk_ctx->GetExtent().height)
@@ -466,6 +490,7 @@ void AppController::Shutdown() {
     if (m_render_gl) {
         m_render_gl->DestroyGL();
     }
+    CloseAssetPacks();
     if (m_engine) {
         pulso_engine_destroy(m_engine);
         m_engine = nullptr;

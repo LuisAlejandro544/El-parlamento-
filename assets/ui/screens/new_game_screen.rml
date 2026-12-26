@@ -20,7 +20,7 @@
                         <div class="fill text-card-title" style="color: #2E6F4E;">México (MEX)</div>
                         <button id="ng-focus-MEX" class="btn-navy-alt btn-sm btn-nowrap" style="min-width: 54dp;">Ver</button>
                     </div>
-                    <div class="text-sm mb-6">República Federal · 32 entidades&#10;500 Dip. / 128 Sen. · Mandato 6 años</div>
+                    <div class="text-sm mb-6">República Federal · 32 entidades<br/>500 Dip. / 128 Sen. · Mandato 6 años</div>
                     <button id="ng-play-MEX" class="btn-green btn-block btn-sm">Jugar en México</button>
                 </div>
 
@@ -29,7 +29,7 @@
                         <div class="fill text-card-title" style="color: #2D6A9F;">Argentina (ARG)</div>
                         <button id="ng-focus-ARG" class="btn-navy-alt btn-sm btn-nowrap" style="min-width: 54dp;">Ver</button>
                     </div>
-                    <div class="text-sm mb-6">República Federal · 24 provincias/CABA&#10;257 Dip. / 72 Sen. · Mandato 4 años + balotaje</div>
+                    <div class="text-sm mb-6">República Federal · 24 provincias/CABA<br/>257 Dip. / 72 Sen. · Mandato 4 años + balotaje</div>
                     <button id="ng-play-ARG" class="btn-sky btn-block btn-sm">Jugar en Argentina</button>
                 </div>
 
@@ -38,7 +38,7 @@
                         <div class="fill text-card-title" style="color: #B76E22;">Colombia (COL)</div>
                         <button id="ng-focus-COL" class="btn-navy-alt btn-sm btn-nowrap" style="min-width: 54dp;">Ver</button>
                     </div>
-                    <div class="text-sm mb-6">República Unitaria · 33 deptos/Bogotá&#10;188 Rep. / 108 Sen. · Mandato 4 años + 2da vuelta</div>
+                    <div class="text-sm mb-6">República Unitaria · 33 deptos/Bogotá<br/>188 Rep. / 108 Sen. · Mandato 4 años + 2da vuelta</div>
                     <button id="ng-play-COL" class="btn-ochre btn-block btn-sm">Jugar en Colombia</button>
                 </div>
             </div>
@@ -47,7 +47,7 @@
                 <div id="ng-detail" class="text-body mb-6">Navega por el mapa 3D o pulsa un país para enfocarlo.</div>
                 <button id="ng-btn-confirm" class="btn-green btn-block btn-sm hidden">Comenzar en país seleccionado</button>
             </div>
-            <div id="ng-status" class="text-sm flex-shrink-0">Arrastra para mover · Pellizca o usa +/- para zoom.</div>
+            <div id="ng-status" class="text-sm flex-shrink-0">Arrastra para mover · Pellizca o +/- para zoom.</div>
         </div>
 
         <!-- Hueco transparente interactivo: Rust dibuja aquí el mapa .glb -->

@@ -30,6 +30,7 @@
 │   │   ├── map/                     # Regenerado en CI (.glb y JSONs ignorados por git)
 │   │   │   └── playable/            # MEX.json, ARG.json, COL.json
 │   │   └── parliament/              # Regenerado en CI (4 salas .glb, deputy_parts.glb y JSONs)
+│   ├── packs/                       # Generado en CI e ignorado por git (data.tar.zst, world_political_map.glb.zst, parliament_models.tar.zst)
 │   ├── lua_scripts/                 # Scripts Lua 5.5.1 embebidos y sobrescribibles por mods
 │   │   ├── ai_strategy.lua
 │   │   ├── events.lua
@@ -92,13 +93,15 @@
 │       ├── app_screens_game.cpp     # Mapa, partido, calendario, parlamento 3D, candidatos, fórmula pres., leyes y presidencia
 │       └── jni_bridge.cpp           # Cola thread-safe UI <-> hilo gráfico y callbacks JVM
 ├── rust_core/                       # Motor de simulación y mapa 3D en Rust 1.101.0
-│   ├── Cargo.toml                   # Sin gdext; mlua(lua55), glam, gltf, glow, ash 0.38, serde, rand
+│   ├── Cargo.toml                   # Sin gdext; mlua(lua55), glam, gltf, glow, ash 0.38, ruzstd, tar, serde, rand
 │   ├── build.rs                     # Fija DT_SONAME (`libpulso_civico_core.so`) en Android
 │   ├── rust-toolchain.toml          # Toolchain fijada en 1.101.0
 │   └── src/
 │       ├── lib.rs                   # Exportación de módulos públicos
+│       ├── asset_pack.rs            # Decodificador Zstandard (.zst) y TAR (.tar.zst) en memoria
 │       ├── ffi/                     # C ABI panic-safe (`pulso_*`) dividido por dominio
 │       │   ├── mod.rs               # PulsoEngine, hook de pánicos/logs y helpers CString
+│       │   ├── assets.rs            # Descompresión .glb.zst y lectura zero-copy de .tar.zst
 │       │   ├── engine.rs            # Ciclo de vida, simulación, partidos, leyes y Lua 5.5.1
 │       │   ├── svg.rs               # Retratos SVG, miniaturas, logos y nombres aleatorios
 │       │   ├── map_gl.rs            # Mapa compartido (cámara/picking) y backend GLES 3.0
@@ -139,8 +142,9 @@
 │   ├── generate_parliament_assets.py # Orquesta generación de las 4 salas y deputy_parts.glb
 │   ├── build_parliament_glb.py      # Construye mallas CHAMBER_* con numpy + trimesh
 │   ├── build_deputy_glb.py          # Construye piezas modulares DEPUTY_* low-poly con numpy + trimesh
-│   ├── clean_heavy_assets.py        # Borra artefactos pesados regenerables (mapa y parlamento)
-│   └── requirements.txt             # shapely, trimesh, mapbox-earcut, numpy
+│   ├── pack_assets.py               # Genera assets/packs/*.zst (.tar.zst con JSON minificado y .glb.zst)
+│   ├── clean_heavy_assets.py        # Borra artefactos pesados regenerables (mapa, parlamento y packs .zst)
+│   └── requirements.txt             # shapely, trimesh, mapbox-earcut, numpy, zstandard
 ├── src/                             # Vista previa web mínima del entorno (no es la app Android)
 ├── README.md                        # Guía general, compilación y licencias
 ├── ROADMAP.md                       # Plan de hitos futuros

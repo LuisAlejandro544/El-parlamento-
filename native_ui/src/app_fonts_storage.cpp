@@ -26,27 +26,85 @@
 using namespace app_internal;
 
 bool AppController::LoadAssetsAndFonts() {
-    auto load_buffer_from_candidates = [this](const std::vector<std::string>& disk_paths,
-                                              const std::vector<std::string>& asset_paths,
-                                              std::string& out_source) -> const std::vector<Rml::byte>* {
+    auto read_u16_be = [](const uint8_t* p) -> uint16_t {
+        return static_cast<uint16_t>((static_cast<uint16_t>(p[0]) << 8) | static_cast<uint16_t>(p[1]));
+    };
+    auto read_u32_be = [](const uint8_t* p) -> uint32_t {
+        return (static_cast<uint32_t>(p[0]) << 24) |
+               (static_cast<uint32_t>(p[1]) << 16) |
+               (static_cast<uint32_t>(p[2]) << 8) |
+               static_cast<uint32_t>(p[3]);
+    };
+
+    // Inspecciona las tablas TTF/OTF (`head`, `OS/2`, `post`, `fvar`) para evitar cargar por error
+    // una variante italic/oblique cuando alguna ROM de Android reemplaza fuentes del sistema.
+    auto inspect_ttf_slant = [&](const std::vector<Rml::byte>& data, bool& out_is_var) -> bool {
+        out_is_var = false;
+        if (data.size() < 12) return false;
+        const uint8_t* base = data.data();
+        const uint16_t num_tables = read_u16_be(base + 4);
+        if (12u + static_cast<size_t>(num_tables) * 16u > data.size()) return false;
+
+        bool is_italic = false;
+        for (uint16_t i = 0; i < num_tables; ++i) {
+            const uint8_t* rec = base + 12 + i * 16;
+            const uint32_t tag = read_u32_be(rec);
+            const uint32_t offset = read_u32_be(rec + 8);
+            const uint32_t length = read_u32_be(rec + 12);
+            if (static_cast<size_t>(offset) + static_cast<size_t>(length) > data.size()) continue;
+
+            if (tag == 0x66766172u) { // 'fvar' (fuente variable)
+                out_is_var = true;
+            } else if (tag == 0x68656164u && length >= 46u) { // 'head'
+                const uint16_t mac_style = read_u16_be(base + offset + 44);
+                if ((mac_style & 0x0002u) != 0u) is_italic = true;
+            } else if (tag == 0x4F532F32u && length >= 64u) { // 'OS/2'
+                const uint16_t fs_selection = read_u16_be(base + offset + 62);
+                // bit 0 = ITALIC, bit 9 = OBLIQUE
+                if ((fs_selection & 0x0201u) != 0u) is_italic = true;
+            } else if (tag == 0x706F7374u && length >= 8u) { // 'post'
+                const int32_t italic_angle = static_cast<int32_t>(read_u32_be(base + offset + 4));
+                if (italic_angle != 0) is_italic = true;
+            }
+        }
+        return is_italic;
+    };
+
+    auto load_buffer_from_candidates = [&](const std::vector<std::string>& disk_paths,
+                                           const std::vector<std::string>& asset_paths,
+                                           const char* role_label,
+                                           bool reject_italic,
+                                           std::string& out_source,
+                                           bool& out_is_var) -> const std::vector<Rml::byte>* {
+        auto try_accept = [&](std::vector<uint8_t>&& raw, const std::string& src) -> const std::vector<Rml::byte>* {
+            if (raw.empty()) return nullptr;
+            std::vector<Rml::byte> bytes(raw.begin(), raw.end());
+            bool is_var = false;
+            const bool is_italic = inspect_ttf_slant(bytes, is_var);
+            if (reject_italic && is_italic) {
+                LogManager::Instance().Log(
+                    LogLevel::Warn,
+                    "Fonts",
+                    std::string("Omitiendo ") + role_label + " cursiva/oblicua: " + src
+                );
+                return nullptr;
+            }
+            auto holder = std::make_unique<std::vector<Rml::byte>>(std::move(bytes));
+            const auto* ptr = holder.get();
+            m_font_buffers.push_back(std::move(holder));
+            out_source = src;
+            out_is_var = is_var;
+            return ptr;
+        };
+
         for (const auto& path : disk_paths) {
             if (path.empty()) continue;
-            auto data = ReadDiskBytes(path);
-            if (!data.empty()) {
-                auto holder = std::make_unique<std::vector<Rml::byte>>(std::move(data));
-                const auto* ptr = holder.get();
-                m_font_buffers.push_back(std::move(holder));
-                out_source = path;
+            if (const auto* ptr = try_accept(ReadDiskBytes(path), path)) {
                 return ptr;
             }
         }
         for (const auto& rel : asset_paths) {
-            auto raw = ReadAssetBytes(rel);
-            if (!raw.empty()) {
-                auto holder = std::make_unique<std::vector<Rml::byte>>(raw.begin(), raw.end());
-                const auto* ptr = holder.get();
-                m_font_buffers.push_back(std::move(holder));
-                out_source = "assets/" + rel;
+            if (const auto* ptr = try_accept(ReadAssetBytes(rel), "assets/" + rel)) {
                 return ptr;
             }
         }
@@ -66,18 +124,32 @@ bool AppController::LoadAssetsAndFonts() {
     std::string mod_bold = m_files_dir.empty() ? std::string() : (m_files_dir + "/mods/ui/fonts/PulsoSans-Bold.ttf");
 
     std::string reg_src;
+    bool reg_var = false;
     const auto* reg_buf = load_buffer_from_candidates(
         {
             mod_regular,
-            "/system/fonts/Roboto-Regular.ttf",
             "/system/fonts/RobotoStatic-Regular.ttf",
-            "/system/fonts/DroidSans.ttf",
             "/system/fonts/NotoSans-Regular.ttf",
             "/system/fonts/NotoSansLatin-Regular.ttf",
+            "/system/fonts/Roboto-Regular.ttf",
+            "/system/fonts/DroidSans.ttf",
         },
         { "ui/fonts/PulsoSans.ttf" },
-        reg_src
+        "Regular",
+        true,
+        reg_src,
+        reg_var
     );
+    if (!reg_buf) {
+        reg_buf = load_buffer_from_candidates(
+            { "/system/fonts/Roboto-Regular.ttf", "/system/fonts/DroidSans.ttf" },
+            { "ui/fonts/PulsoSans.ttf" },
+            "Regular[fallback]",
+            false,
+            reg_src,
+            reg_var
+        );
+    }
 
     bool loaded_regular = false;
     if (reg_buf) {
@@ -89,23 +161,28 @@ bool AppController::LoadAssetsAndFonts() {
         LogManager::Instance().Log(
             loaded_regular ? LogLevel::Info : LogLevel::Error,
             "Fonts",
-            "Regular: " + reg_src + " (" + std::to_string(reg_buf->size()) + " B) PulsoSans=" +
-                (ok_pulso ? "OK" : "FAIL")
+            "Regular: " + reg_src + " (" + std::to_string(reg_buf->size()) + " B" +
+                (reg_var ? ", variable" : ", estática") + ") PulsoSans=" + (ok_pulso ? "OK" : "FAIL")
         );
     } else {
         LogManager::Instance().Log(LogLevel::Error, "Fonts", "No se encontró ninguna fuente TTF regular.");
     }
 
     std::string bold_src;
+    bool bold_var = false;
     const auto* bold_buf = load_buffer_from_candidates(
         {
             mod_bold,
-            "/system/fonts/Roboto-Bold.ttf",
             "/system/fonts/RobotoStatic-Bold.ttf",
+            "/system/fonts/NotoSans-Bold.ttf",
             "/system/fonts/DroidSans-Bold.ttf",
+            "/system/fonts/Roboto-Bold.ttf",
         },
         { "ui/fonts/PulsoSans-Bold.ttf" },
-        bold_src
+        "Bold",
+        true,
+        bold_src,
+        bold_var
     );
     const auto* effective_bold = bold_buf ? bold_buf : reg_buf;
     if (effective_bold) {
@@ -114,21 +191,30 @@ bool AppController::LoadAssetsAndFonts() {
         LogManager::Instance().Log(
             ok_bold ? LogLevel::Info : LogLevel::Warn,
             "Fonts",
-            "Bold: " + (bold_buf ? bold_src : (reg_src + " [fallback]"))
+            "Bold: " + (bold_buf ? (bold_src + (bold_var ? " (variable)" : " (estática)")) : (reg_src + " [fallback vertical]"))
         );
     }
 
     std::string med_src;
+    bool med_var = false;
     const auto* med_buf = load_buffer_from_candidates(
         {
-            "/system/fonts/Roboto-Medium.ttf",
             "/system/fonts/RobotoStatic-Medium.ttf",
+            "/system/fonts/Roboto-Medium.ttf",
         },
         {},
-        med_src
+        "Medium",
+        true,
+        med_src,
+        med_var
     );
     if (med_buf) {
         register_family(med_buf, "PulsoSans", static_cast<Rml::Style::FontWeight>(500), false);
+        LogManager::Instance().Log(
+            LogLevel::Info,
+            "Fonts",
+            "Medium: " + med_src + (med_var ? " (variable)" : " (estática)")
+        );
     }
 
     return loaded_regular;
@@ -150,7 +236,11 @@ bool AppController::LoadMapGlbStage(bool for_vulkan) {
         else m_map_assets_gl_loaded = true;
         return true;
     }
-    LogManager::Instance().Log(LogLevel::Warn, "MapLoader", "No se encontró data/map/world_political_map.glb en assets.");
+    LogManager::Instance().Log(
+        LogLevel::Warn,
+        "MapLoader",
+        "No se encontró world_political_map.glb(.zst) en assets."
+    );
     return false;
 }
 
@@ -318,7 +408,7 @@ std::string AppController::ReadAssetText(const std::string& rel_path) const {
     return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 }
 
-std::vector<uint8_t> AppController::ReadAssetBytes(const std::string& rel_path) const {
+std::vector<uint8_t> AppController::ReadRawAssetBytes(const std::string& rel_path) const {
     if (!m_asset_mgr) return {};
     AAsset* asset = AAssetManager_open(m_asset_mgr, rel_path.c_str(), AASSET_MODE_BUFFER);
     if (!asset) return {};
@@ -332,6 +422,98 @@ std::vector<uint8_t> AppController::ReadAssetBytes(const std::string& rel_path) 
     }
     AAsset_close(asset);
     return out;
+}
+
+bool AppController::EnsurePackOpen(const std::string& pack_asset_path, PulsoPack*& slot, bool& attempted) const {
+    if (slot) return true;
+    if (attempted || !m_asset_mgr) return false;
+    attempted = true;
+    std::vector<uint8_t> packed = ReadRawAssetBytes(pack_asset_path);
+    if (packed.empty()) {
+        return false;
+    }
+    slot = pulso_tar_zst_open(packed.data(), packed.size());
+    if (slot) {
+        LogManager::Instance().Log(
+            LogLevel::Info,
+            "AssetPack",
+            "Cargado " + pack_asset_path + " (" + std::to_string(packed.size()) + " B comprimidos)."
+        );
+        return true;
+    }
+    LogManager::Instance().Log(
+        LogLevel::Warn,
+        "AssetPack",
+        "No se pudo descomprimir " + pack_asset_path + "; usando respaldo de archivos sueltos."
+    );
+    return false;
+}
+
+std::vector<uint8_t> AppController::ReadPackEntryBytes(PulsoPack* pack, const std::string& rel_path) const {
+    if (!pack) return {};
+    const uint8_t* ptr = nullptr;
+    size_t len = 0;
+    if (!pulso_tar_zst_read(pack, rel_path.c_str(), &ptr, &len) || !ptr || len == 0) {
+        return {};
+    }
+    return std::vector<uint8_t>(ptr, ptr + len);
+}
+
+std::vector<uint8_t> AppController::ReadZstdAssetBytes(const std::string& zst_rel_path) const {
+    std::vector<uint8_t> compressed = ReadRawAssetBytes(zst_rel_path);
+    if (compressed.empty()) return {};
+    uint8_t* raw_ptr = nullptr;
+    size_t raw_len = 0;
+    if (!pulso_zstd_decompress(compressed.data(), compressed.size(), &raw_ptr, &raw_len)) {
+        LogManager::Instance().Log(LogLevel::Warn, "AssetPack", "Fallo al descomprimir " + zst_rel_path + ".");
+        return {};
+    }
+    std::vector<uint8_t> out;
+    if (raw_ptr && raw_len > 0) {
+        out.assign(raw_ptr, raw_ptr + raw_len);
+        pulso_buffer_free(raw_ptr, raw_len);
+    }
+    LogManager::Instance().Log(
+        LogLevel::Info,
+        "AssetPack",
+        "Descomprimido " + zst_rel_path + ": " + std::to_string(compressed.size()) + " B -> " +
+            std::to_string(out.size()) + " B."
+    );
+    return out;
+}
+
+void AppController::CloseAssetPacks() {
+    if (m_data_pack) {
+        pulso_tar_zst_close(m_data_pack);
+        m_data_pack = nullptr;
+    }
+    m_data_pack_attempted = false;
+    if (m_parliament_pack) {
+        pulso_tar_zst_close(m_parliament_pack);
+        m_parliament_pack = nullptr;
+    }
+    m_parliament_pack_attempted = false;
+}
+
+std::vector<uint8_t> AppController::ReadAssetBytes(const std::string& rel_path) const {
+    if (!m_asset_mgr) return {};
+    if (rel_path == "data/map/world_political_map.glb") {
+        auto zst = ReadZstdAssetBytes("packs/world_political_map.glb.zst");
+        if (!zst.empty()) return zst;
+    } else if (rel_path.rfind("data/parliament/", 0) == 0 &&
+               rel_path.size() > 4 &&
+               rel_path.compare(rel_path.size() - 4, 4, ".glb") == 0) {
+        if (EnsurePackOpen("packs/parliament_models.tar.zst", m_parliament_pack, m_parliament_pack_attempted)) {
+            auto entry = ReadPackEntryBytes(m_parliament_pack, rel_path);
+            if (!entry.empty()) return entry;
+        }
+    } else if (rel_path.rfind("data/", 0) == 0) {
+        if (EnsurePackOpen("packs/data.tar.zst", m_data_pack, m_data_pack_attempted)) {
+            auto entry = ReadPackEntryBytes(m_data_pack, rel_path);
+            if (!entry.empty()) return entry;
+        }
+    }
+    return ReadRawAssetBytes(rel_path);
 }
 
 void AppController::RefreshSummaryCache() {

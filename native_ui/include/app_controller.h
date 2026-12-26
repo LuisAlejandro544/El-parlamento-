@@ -224,6 +224,11 @@ private:
     bool HasSaveFile() const;
     std::string ReadAssetText(const std::string& rel_path) const;
     std::vector<uint8_t> ReadAssetBytes(const std::string& rel_path) const;
+    std::vector<uint8_t> ReadRawAssetBytes(const std::string& rel_path) const;
+    bool EnsurePackOpen(const std::string& pack_asset_path, PulsoPack*& slot, bool& attempted) const;
+    std::vector<uint8_t> ReadPackEntryBytes(PulsoPack* pack, const std::string& rel_path) const;
+    std::vector<uint8_t> ReadZstdAssetBytes(const std::string& zst_rel_path) const;
+    void CloseAssetPacks();
     void RefreshSummaryCache();
     void LoadDialogueTxtOverrides();
     void AdvanceSimulationTick(float delta_sec);
@@ -245,6 +250,10 @@ private:
     static std::string FormatMoney(double amount);
 
     AAssetManager* m_asset_mgr = nullptr;
+    mutable PulsoPack* m_data_pack = nullptr;
+    mutable bool m_data_pack_attempted = false;
+    mutable PulsoPack* m_parliament_pack = nullptr;
+    mutable bool m_parliament_pack_attempted = false;
     std::string m_files_dir;
     std::string m_cache_dir;
     int m_width = 1280;

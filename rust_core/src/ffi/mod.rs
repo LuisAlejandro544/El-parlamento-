@@ -12,12 +12,14 @@
 //!   - `map_vk`: renderizador 3D `.glb` Vulkan 1.1 (`ash 0.38`).
 //!   - `chamber`: sala parlamentaria 3D (lógica, picking y backends GLES 3.0 / Vulkan 1.1).
 
+mod assets;
 mod chamber;
 mod engine;
 mod map_gl;
 mod map_vk;
 mod svg;
 
+pub use assets::*;
 pub use chamber::*;
 pub use engine::*;
 pub use map_gl::*;

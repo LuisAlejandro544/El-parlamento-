@@ -174,6 +174,14 @@ void pulso_chamber_render(PulsoEngine* engine, int32_t vp_x, int32_t vp_y, int32
 void pulso_chamber_render_vk(PulsoEngine* engine, uint64_t cmd_raw, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
 void pulso_chamber_destroy_vk(PulsoEngine* engine);
 
+/* Paquetes comprimidos Zstandard (.glb.zst y .tar.zst) en Rust puro */
+typedef struct PulsoPack PulsoPack;
+bool pulso_zstd_decompress(const uint8_t* src, size_t src_len, uint8_t** out_ptr, size_t* out_len);
+void pulso_buffer_free(uint8_t* ptr, size_t len);
+PulsoPack* pulso_tar_zst_open(const uint8_t* src, size_t src_len);
+bool pulso_tar_zst_read(const PulsoPack* pack, const char* entry_path, const uint8_t** out_ptr, size_t* out_len);
+void pulso_tar_zst_close(PulsoPack* pack);
+
 #ifdef __cplusplus
 }
 #endif

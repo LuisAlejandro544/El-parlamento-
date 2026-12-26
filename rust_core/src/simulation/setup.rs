@@ -45,6 +45,7 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             murder_rate: 24.8,
             immigration_net_k: 45.0,
             democracy_index: 59.0,
+            happiness_index: 61.0,
         },
         "ARG" => CountryIndicators {
             gdp_growth: 1.9,
@@ -65,6 +66,7 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             murder_rate: 4.6,
             immigration_net_k: 12.0,
             democracy_index: 66.0,
+            happiness_index: 54.0,
         },
         _ => CountryIndicators {
             gdp_growth: 2.6,
@@ -85,6 +87,7 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             murder_rate: 25.4,
             immigration_net_k: 85.0,
             democracy_index: 63.0,
+            happiness_index: 58.0,
         },
     };
     ind.recompute_derived();

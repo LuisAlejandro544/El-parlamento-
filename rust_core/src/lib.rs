@@ -7,6 +7,7 @@
 //!   `models.rs`, `name_gen.rs`, `svg_portrait.rs`) y el renderizador 3D `.glb` compartido
 //!   (`map_common.rs`, `map_cache.rs`, `map_renderer.rs` con `glow` GLES3 y `map_renderer_vk.rs` con `ash` VK1.1).
 
+pub mod asset_pack;
 pub mod chamber_common;
 pub mod chamber_renderer;
 pub mod chamber_renderer_vk;

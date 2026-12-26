@@ -21,7 +21,8 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
 - **Calendario y discursos en medios:** pantalla dedicada (`calendar_screen.rml`) con discursos programables en radio, TV y redes sociales según inclinación de audiencia (izquierda, centro, derecha), botón rápido en la fecha superior para pausar/reanudar el tiempo y marcado visual del día de **disolución/inicio de elecciones parlamentarias**, votación parlamentaria y votación presidencial.
 - **Elección parlamentaria de candidatos:** el juego inicia con el **Parlamento disuelto** (elección en 30 días); además, al llegar el día de inicio de elecciones parlamentarias en el calendario, el Parlamento se disuelve automáticamente y abre la pantalla dedicada (`candidates_screen.rml`) para elegir diputados manualmente o en modo automático.
 - **Elecciones presidenciales con Presidente y Vicepresidente:** pantalla dedicada (`presidential_ticket_screen.rml`) accesible desde Presidencia, Candidatos o Calendario para elegir manualmente o de forma automática la fórmula completa (cuando el país contempla Vicepresidencia vía `has_vice_president`).
-- **Leyes reales en 10 categorías con iconos propios e indicadores macro:** incorpora indicadores reales de la nación (PIB, PIB per cápita, ingresos anuales, gasto público, presupuesto, inflación, robo, homicidios, migración neta y representación democrática) y un catálogo de **30 leyes reales** (3 por cada categoría: Robo, Asesinato, PIB, Inmigración, Representación democrática, Inflación, Impuestos, **Justicia y Anticorrupción**, **Trabajo y Pensiones** y **Educación**), cada una con icono SVG procedural (`svg://cat/{id}/{size}`) y efectos fiscales/económicos reales.
+- **Leyes reales en 10 categorías con iconos propios e indicadores macro:** incorpora indicadores reales de la nación (PIB, PIB per cápita, ingresos anuales, gasto público, presupuesto, inflación, robo, homicidios, migración neta, representación democrática e **índice de felicidad ciudadana** informativo) y un catálogo de **30 leyes reales** (3 por cada categoría: Robo, Asesinato, PIB, Inmigración, Representación democrática, Inflación, Impuestos, **Justicia y Anticorrupción**, **Trabajo y Pensiones** y **Educación**), cada una con icono SVG procedural (`svg://cat/{id}/{size}`) y efectos fiscales/económicos reales.
+- **Paquetes comprimidos Zstandard (`.tar.zst` / `.glb.zst`):** los `.txt` y `.json` permanecen legibles en `assets/data/` para editarlos desde el teléfono, y al compilar el APK se empaquetan en `assets/packs/` (`data.tar.zst` con JSON minificado, `world_political_map.glb.zst` y `parliament_models.tar.zst`), descomprimidos en memoria con Rust puro (`ruzstd` + `tar`) y compatibles con exploradores como ZArchiver, MT Manager o 7-Zip.
 - **Leyes personalizadas con sacrificio obligatorio:** pantalla dedicada (`custom_law_screen.rml`) donde el jugador elige categoría, título, beneficios y **sacrificios obligatorios** compatibles; el motor impide leyes "todo positivo" (`sacrificios >= beneficios`) y las envía a la redacción y debate parlamentario reales.
 - **Partidos CPU vivos en el país:** la IA local ejecuta cada 5 días campañas variadas (puerta a puerta, mitin, foro, TV y giras), discursos en medios alineados a su inclinación editorial, diplomacia orgánica entre bancadas e iniciativas legislativas propias que recorren el trámite parlamentario; además, el balance presupuestario se actualiza mensualmente.
 - **Cambio instantáneo entre apartados:** durante la partida, cambiar entre pestañas inferiores (Mapa, Partido, Calendario, Parlamento, Leyes, Presidencia, Ajustes) ya no muestra la pantalla de carga.
@@ -48,7 +49,7 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
 El flujo `.github/workflows/build_and_test.yml` compila y prueba todo automáticamente al hacer push o ejecutar `workflow_dispatch`:
 
 1. **`rust_unit_tests`:** `cargo check` -> `cargo test` -> validación Python (`tools/*.py`, incluido `compile_shaders_header.py`) y XML de todos los `.rml` -> `cargo clean`.
-2. **`build_android_apk`:** verifica `glslc` del NDK, compila `libpulso_civico_core.so` (GLES3 + Vulkan 1.1) para `arm64-v8a` y `armeabi-v7a`, descarga `libVkLayer_khronos_validation.so` oficial (`KhronosGroup/Vulkan-ValidationLayers`), genera `assets/data/map/world_political_map.glb`, las 4 salas `assets/data/parliament/parliament_*.glb` y las piezas modulares `deputy_parts.glb` si faltan, compila shaders GLSL 450 -> SPIR-V -> C++ (`libpulso_native_ui.so`) y empaqueta dos APKs separados para Uptodown/tiendas de terceros:
+2. **`build_android_apk`:** verifica `glslc` del NDK, compila `libpulso_civico_core.so` (GLES3 + Vulkan 1.1) para `arm64-v8a` y `armeabi-v7a`, descarga `libVkLayer_khronos_validation.so` oficial (`KhronosGroup/Vulkan-ValidationLayers`), genera `assets/data/map/world_political_map.glb`, las 4 salas `assets/data/parliament/parliament_*.glb` y las piezas modulares `deputy_parts.glb` si faltan, empaqueta `assets/packs/*.zst` con `tools/pack_assets.py` (evitando duplicar archivos sueltos en el APK), compila shaders GLSL 450 -> SPIR-V -> C++ (`libpulso_native_ui.so`) y empaqueta dos APKs separados para Uptodown/tiendas de terceros:
    - `pulso_civico_arm64-v8a.apk` (64 bits)
    - `pulso_civico_armeabi-v7a.apk` (32 bits)
 
@@ -70,6 +71,7 @@ cargo clean && cd ..
 python3 -m pip install -r tools/requirements.txt
 python3 tools/generate_map_assets.py --skip-if-present --no-world-states
 python3 tools/generate_parliament_assets.py --skip-if-present
+python3 tools/pack_assets.py --level 12 --verify
 
 # 4. (Opcional) Colocar libVkLayer_khronos_validation.so en android/app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/
 
@@ -93,14 +95,15 @@ assets/
   data/dialogues/    # 11 archivos .txt editables para diálogos parlamentarios por categoría
   data/map/          # Mapas .glb y JSON regenerables (excluidos de git)
   data/parliament/   # Salas parlamentarias 3D + deputy_parts.glb regenerables (excluidos de git)
+  packs/             # Paquetes .tar.zst y .glb.zst generados en CI (excluidos de git; sin duplicados en APK)
   lua_scripts/       # Scripts Lua 5.5.1 embebidos y moddeables
   svg_parts/         # Referencia de retratos SVG enriquecidos sincronizados 1:1 con diputados 3D
   ui/                # Shell, estilos RCSS y 17 pantallas RML (incluye Leyes reales, Crear Ley personalizada, Redacción, Debate, Calendario, Candidatos, Fórmula Pres., carga y Consola)
-rust_core/           # Simulación política (12 módulos incluyendo 30 leyes reales, leyes personalizadas con sacrificio, IA CPU viva, redacción, comisiones y .txt), Lua 5.5.1, SVG, mapa y parlamento 3D
+rust_core/           # Simulación política (12 módulos), Lua 5.5.1, SVG, lector .tar.zst/.zst, mapa y parlamento 3D
 native_ui/           # RmlUi 6.2 (GLES3 + Vulkan 1.1), shaders GLSL 450, LogManager, CrashGuard y JNI
 android/             # Contenedor Kotlin horizontal, PulsoApplication, FreezeWatchdog, CrashReportActivity y Gradle
-tools/               # Generadores Python de mapa 3D, salas y diputados low-poly (.glb), SPIR-V y limpieza
-.github/workflows/   # CI/CD en la nube para pruebas, Khronos Validation Layers y 2 APKs
+tools/               # Generadores Python de mapa 3D, salas/diputados (.glb), pack_assets.py (.zst), SPIR-V y limpieza
+.github/workflows/   # CI/CD en la nube para pruebas, Khronos Validation Layers, packs .zst y 2 APKs
 ```
 
 Ver detalle completo en `STRUCTURE.md`, `ROADMAP.md`, `AI_CONTEXT.md`, `AGENTS.md` y `README_AI.md`.
@@ -117,9 +120,10 @@ Ver detalle completo en `STRUCTURE.md`, `ROADMAP.md`, `AI_CONTEXT.md`, `AGENTS.m
 | `serde` / `serde_json` / `rand` | Rust | MIT / Apache-2.0 |
 | `glam` 0.29 / `gltf` 1.4 / `glow` 0.14 | Rust 3D (GLES3) | MIT / Apache-2.0 |
 | `ash` 0.38 | Rust 3D (Vulkan 1.1) | MIT / Apache-2.0 |
+| `ruzstd` 0.8 / `tar` 0.4 | Rust (`.tar.zst` / `.glb.zst`) | MIT / Apache-2.0 |
 | `Khronos Vulkan-ValidationLayers` | Diagnóstico Vulkan (API 26+) | Apache-2.0 |
 | `androidx.*` / `kotlinx-coroutines` | Android Kotlin | Apache-2.0 |
-| `shapely` / `trimesh` / `mapbox-earcut` / `numpy` | Python (CI) | BSD-3 / MIT / ISC |
+| `shapely` / `trimesh` / `mapbox-earcut` / `numpy` / `zstandard` | Python (CI) | BSD-3 / MIT / ISC |
 
 > Los datos cartográficos provienen de Natural Earth (dominio público). La fuente tipográfica base usa `/system/fonts/Roboto-*.ttf` de Android salvo que un mod provea `mods/ui/fonts/PulsoSans.ttf`.
 

@@ -83,9 +83,13 @@ android {
         }
     }
 
+    androidResources {
+        noCompress += listOf("zst")
+    }
+
     sourceSets {
         getByName("main") {
-            assets.srcDirs("../../assets")
+            assets.srcDirs(layout.buildDirectory.dir("apk_assets"))
             jniLibs.srcDirs("src/main/jniLibs")
         }
     }
@@ -115,3 +119,29 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
+
+val rootAssetsDir = file("../../assets")
+val stagedAssetsDir = layout.buildDirectory.dir("apk_assets")
+val hasDataPack = file("../../assets/packs/data.tar.zst").exists()
+val hasMapPack = file("../../assets/packs/world_political_map.glb.zst").exists()
+val hasParliamentPack = file("../../assets/packs/parliament_models.tar.zst").exists()
+
+val prepareApkAssets = tasks.register<Sync>("prepareApkAssets") {
+    includeEmptyDirs = false
+    from(rootAssetsDir)
+    into(stagedAssetsDir)
+    if (hasDataPack) {
+        exclude("data/**/*.txt", "data/**/*.json")
+    }
+    if (hasMapPack) {
+        exclude("data/map/world_political_map.glb")
+    }
+    if (hasParliamentPack) {
+        exclude("data/parliament/*.glb")
+    }
+}
+
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Assets")) }
+    .configureEach {
+        dependsOn(prepareApkAssets)
+    }

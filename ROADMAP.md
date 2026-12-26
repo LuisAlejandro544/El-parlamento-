@@ -21,12 +21,14 @@ Plan evolutivo posterior a la migración completa desde Godot hacia **Rust 1.101
 - [x] Añadir **leyes personalizadas con sacrificio obligatorio** (`simulation/custom_laws.rs` + `custom_law_screen.rml`), impidiendo leyes "todo positivo" e integrándolas en redacción, comisiones y debate.
 - [x] Activar **IA viva de partidos CPU dentro del país** (`simulation/campaigns.rs`): campañas variadas, discursos en medios, diplomacia ideológica, proyectos legislativos propios y balance fiscal mensual.
 - [x] Eliminar la pantalla de carga al cambiar entre pestañas durante la partida y corregir los errores/warnings reportados en GitHub Actions (`E0433`, `E0609`, `E0624`, IDs y estados `snake_case`).
+- [x] Añadir el **índice de felicidad ciudadana** (`happiness_index` / `happiness_delta`) como indicador informativo modificado por leyes reales y personalizadas.
+- [x] Empaquetar `.txt`, `.json` (minificados) y `.glb` en paquetes **Zstandard** estándar (`data.tar.zst`, `world_political_map.glb.zst`, `parliament_models.tar.zst`) con decodificador en Rust puro (`ruzstd` + `tar`), `noCompress` para `.zst` y staging en Gradle sin duplicados.
 - [x] Implementar **redacción progresiva no instantánea, puestos en 6 comisiones y debate parlamentario el mismo día con archivos `.txt` editables** (`simulation/drafting.rs`, `simulation/dialogues.rs`, `assets/data/dialogues/*.txt`, `law_drafts_screen.rml` y `law_discussion_screen.rml`).
 - [x] Corregir inversión del gesto de **pellizco para zoom** y permitir pausar/reanudar el tiempo tocando la fecha superior.
 - [x] Portar las 17 pantallas horizontales (`loading_screen.rml` + 15 del juego + Consola) y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
 - [x] Integrar CMake (`RmlUi`, `FreeType`, `LunaSVG`, `nlohmann/json`, `glslc` SPIR-V) y `cargo-ndk` en Gradle para APKs separados `arm64-v8a` y `armeabi-v7a`.
-- [ ] Validar en la primera corrida real de GitHub Actions (incluyendo `parliament_*.glb` y `deputy_parts.glb` con `numpy`/`trimesh`) y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`.
-- [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, persistencia de cachés en `<cacheDir>`, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.
+- [ ] Validar en la primera corrida real de GitHub Actions (incluyendo `parliament_*.glb`, `deputy_parts.glb` y paquetes `assets/packs/*.zst`) y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`/`ruzstd`.
+- [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, carga desde `.tar.zst`/`.glb.zst`, persistencia de cachés en `<cacheDir>`, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.
 
 ## Fase 2 — Experiencia de usuario y persistencia avanzada
 - [ ] Múltiples ranuras de guardado con miniatura de fecha, país y partido (`saves/slot_1.json` ... `slot_5.json`).

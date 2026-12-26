@@ -1,12 +1,12 @@
 <div id="screen-parliament" class="col fill" style="gap: 0;">
     <!-- Barra superior compacta del salón legislativo 3D -->
-    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp;">
+    <div class="toolbar-strip">
         <button id="pa-btn-house" class="btn-navy-alt btn-sm btn-nowrap">Cámara: Baja</button>
         <button id="pa-btn-layout" class="btn-blue btn-sm btn-nowrap">Sala: Hemiciclo</button>
         <button id="pa-btn-tilt" class="btn-ochre btn-sm btn-nowrap" style="min-width: 56dp;">3D</button>
         <button id="pa-btn-reset" class="btn-alt btn-sm btn-nowrap">Centrar</button>
         <button id="pa-btn-candidates" class="btn-navy-alt btn-sm btn-nowrap">Candidatos</button>
-        <div id="pa-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Arrastra para rotar el salón 3D · Toca una curul para ver diputado y voto</div>
+        <div id="pa-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Arrastra para rotar · Toca una curul</div>
         <button id="pa-btn-zin" class="btn-navy btn-icon">+</button>
         <button id="pa-btn-zout" class="btn-navy btn-icon">−</button>
     </div>

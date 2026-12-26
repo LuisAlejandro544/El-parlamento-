@@ -900,6 +900,7 @@ fn default_theft_rate() -> f32 { 640.0 }
 fn default_murder_rate() -> f32 { 18.0 }
 fn default_immigration_k() -> f32 { 35.0 }
 fn default_democracy_idx() -> f32 { 62.0 }
+fn default_happiness_idx() -> f32 { 55.0 }
 
 /// Indicadores macroeconómicos, fiscales y sociales del país.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -942,6 +943,9 @@ pub struct CountryIndicators {
     /// Índice de representación democrática (0..100).
     #[serde(default = "default_democracy_idx")]
     pub democracy_index: f32,
+    /// Índice de felicidad ciudadana (0..100). Indicador informativo (sin efecto en mecánicas por ahora).
+    #[serde(default = "default_happiness_idx")]
+    pub happiness_index: f32,
 }
 
 impl CountryIndicators {
@@ -959,6 +963,7 @@ impl CountryIndicators {
         self.murder_rate = self.murder_rate.clamp(0.5, 120.0);
         self.immigration_net_k = self.immigration_net_k.clamp(-800.0, 1_500.0);
         self.democracy_index = self.democracy_index.clamp(10.0, 98.0);
+        self.happiness_index = self.happiness_index.clamp(5.0, 98.0);
         self.inflation = self.inflation.clamp(0.1, 120.0);
         self.unemployment = self.unemployment.clamp(1.0, 45.0);
         self.security_index = (100.0 - (self.theft_rate * 0.032 + self.murder_rate * 1.15)).clamp(8.0, 96.0);
@@ -1013,6 +1018,9 @@ pub struct LawImpacts {
     pub democracy_delta: f32,
     /// Variación de aprobación presidencial/ciudadana.
     pub approval_delta: f32,
+    /// Variación del índice de felicidad ciudadana (solo indicador visual por ahora).
+    #[serde(default)]
+    pub happiness_delta: f32,
 }
 
 /// Plantilla de una ley real del catálogo (30 leyes reales en 10 categorías).

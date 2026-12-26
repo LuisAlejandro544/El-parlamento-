@@ -851,7 +851,7 @@ impl PoliticalSimulation {
     }
 
     /// Aplica los impactos reales sobre PIB, PIB per cápita, presupuesto/ingresos, crimen, migración e inflación.
-    pub(super) fn apply_real_law_impacts(&mut self, imp: &LawImpacts) {
+    pub(crate) fn apply_real_law_impacts(&mut self, imp: &LawImpacts) {
         let ind = &mut self.state.indicators;
         ind.gdp_billion_usd *= 1.0 + (imp.gdp_pct_delta as f64 / 100.0);
         ind.gdp_growth = (ind.gdp_growth + imp.gdp_pct_delta * 0.45).clamp(-10.0, 14.0);
@@ -865,6 +865,7 @@ impl PoliticalSimulation {
         ind.murder_rate += imp.murder_delta;
         ind.immigration_net_k += imp.immigration_delta;
         ind.democracy_index += imp.democracy_delta;
+        ind.happiness_index += imp.happiness_delta;
         ind.institutional_trust = (ind.institutional_trust + imp.democracy_delta * 0.5).clamp(10.0, 96.0);
         ind.recompute_derived();
 

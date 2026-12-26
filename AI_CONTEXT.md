@@ -22,6 +22,7 @@ Rust 1.101.0 (rust_core/ -> libpulso_civico_core.so)
      Simulación política (`simulation/`: 12 módulos incl. `law_catalog.rs`, `custom_laws.rs`, `drafting.rs`, `dialogues.rs`, `speeches.rs`, `elections.rs`, `legislation.rs`) + Lua 5.5.1 (mlua vendored)
      `character_appearance.rs` (fuente única 1:1 para retratos SVG enriquecidos y avatares 3D low-poly)
      Caché binaria `map_cache.rs` (PCGM/PCGP/PCGB) sobre `<cacheDir>`
+     Paquetes comprimidos `asset_pack.rs` (`ruzstd` + `tar` puros en memoria para `.glb.zst` y `.tar.zst`)
      Renderizador 3D .glb dual (mapa y parlamento):
        - `map_renderer.rs` / `chamber_renderer.rs`: `glow` (OpenGL ES 3.0)
        - `map_renderer_vk.rs` / `chamber_renderer_vk.rs`: `ash 0.38` (Vulkan 1.1, handles y `VkPipelineCache` prestados)
@@ -45,8 +46,9 @@ Rust 1.101.0 (rust_core/ -> libpulso_civico_core.so)
    - Layouts parlamentarios: `"semicircle"`, `"benches"`, `"tiered_rows"`, `"council"` (derivados de `CountryMeta.government_type` / `chamber_layout`, con selector manual en barra superior).
    - Los retratos `.svg` enriquecidos (LunaSVG 3.2.1) se usan en tarjetas 2D (incluidas `candidates_screen.rml` y `presidential_ticket_screen.rml`) y comparten exactamente `CharacterAppearance` con el muñeco 3D; los iconos de las 10 categorías de ley usan `svg://cat/{id}/{size}`.
    - **Calendario, disolución y elecciones:** el juego inicia con Parlamento disuelto (`next_election_day = 30`, `parliament_election_start_day = 0`, `presidential_election_day = 30`). En cada ciclo futuro, `parliament_election_start_day` disuelve automáticamente el Parlamento y abre `deputy_slate`. Las elecciones presidenciales usan `PresidentialTicket` (Presidente y Vicepresidente si `CountryMeta.has_vice_president == true`).
-   - **Leyes reales (30), leyes personalizadas con sacrificio, IA CPU viva y debate `.txt`:** `CountryIndicators` añade PIB, PIB per cápita, ingresos, gasto, presupuesto, robo, homicidios, migración y democracia. `law_catalog.rs` define 30 leyes (10 categorías × 3); `custom_laws.rs` valida y encola leyes personalizadas con regla `sacrifice_points >= benefit_points`; `drafting.rs` gestiona redacción no instantánea, 6 puestos de comisión, agenda, registro en `state.laws` al aprobar y debate el mismo día con posturas `approve`/`reject`/`abstain`/`free_vote` y prórroga única opcional; `dialogues.rs` lee 11 archivos `.txt` (`assets/data/dialogues/*.txt` sobrescribibles desde `<filesDir>/mods/dialogues/`); `campaigns.rs` ejecuta IA CPU viva cada 5 días (campañas diversas, discursos en medios, diplomacia e iniciativas legislativas propias).
-   - **ABI FFI:** 90 exports `pulso_*` sincronizados 1:1 entre `rust_core/src/ffi/` y `native_ui/include/pulso_ffi.h`.
+   - **Leyes reales (30), leyes personalizadas con sacrificio, índice de felicidad, IA CPU viva y debate `.txt`:** `CountryIndicators` añade PIB, PIB per cápita, ingresos, gasto, presupuesto, robo, homicidios, migración, democracia y `happiness_index` (0..100, **solo indicador visual por ahora**, sin efecto en votaciones/IA/aprobación). `law_catalog.rs` define 30 leyes (10 categorías × 3); `custom_laws.rs` valida y encola leyes personalizadas con regla `sacrifice_points >= benefit_points`; `drafting.rs` gestiona redacción no instantánea, 6 puestos de comisión, agenda, registro en `state.laws` al aprobar y debate el mismo día con posturas `approve`/`reject`/`abstain`/`free_vote` y prórroga única opcional; `dialogues.rs` lee 11 archivos `.txt` (`assets/data/dialogues/*.txt` sobrescribibles desde `<filesDir>/mods/dialogues/`); `campaigns.rs` ejecuta IA CPU viva cada 5 días (campañas diversas, discursos en medios, diplomacia e iniciativas legislativas propias).
+   - **Paquetes comprimidos Zstandard (`.tar.zst` / `.glb.zst`):** `tools/pack_assets.py` genera en CI (antes de Gradle) `assets/packs/data.tar.zst` (todos los `.txt` y `.json` con minificación JSON), `assets/packs/world_political_map.glb.zst` y `assets/packs/parliament_models.tar.zst`. `android/app/build.gradle.kts` añade `noCompress += listOf("zst")` y la tarea `prepareApkAssets` para no duplicar archivos sueltos dentro del APK; `AppController::ReadAssetBytes` lee primero desde los `.zst` vía Rust (`ffi/assets.rs`) con respaldo automático a archivos sueltos.
+   - **ABI FFI:** 95 exports `pulso_*` sincronizados 1:1 entre `rust_core/src/ffi/` y `native_ui/include/pulso_ffi.h`.
    - GLES3 convierte a origen inferior-izquierdo (`gl_y = m_height - r.y - r.h`).
    - Vulkan 1.1 usa origen superior-izquierdo directo (`r.x, r.y, r.w, r.h`) y matriz `perspective_rh` con `proj.y_axis.y *= -1.0`.
 9. **Khronos Vulkan Validation Layers:** `libVkLayer_khronos_validation.so` requiere **Android API 26+**. `VulkanContext::CreateInstance` verifica `android_get_device_api_level() >= 26` y `vkEnumerateInstanceLayerProperties` antes de activarla.
@@ -80,6 +82,6 @@ Android puede limpiar `<cacheDir>` en cualquier momento sin afectar partidas ni 
 
 ## Licencias relevantes
 
-- MIT / Apache-2.0 / BSD-3 / ISC en todas las librerías principales (`RmlUi`, `LunaSVG`, `nlohmann/json`, `mlua`, `glam`, `gltf`, `glow`, `ash`, `Khronos Vulkan-ValidationLayers`).
+- MIT / Apache-2.0 / BSD-3 / ISC en todas las librerías principales (`RmlUi`, `LunaSVG`, `nlohmann/json`, `mlua`, `glam`, `gltf`, `glow`, `ash`, `ruzstd`, `tar`, `zstandard`, `Khronos Vulkan-ValidationLayers`).
 - FreeType (`VER-2-13-3`) tiene licencia dual **FTL / GPLv2**; se distribuye y enlaza bajo **FTL** (no copyleft).
 - Fuentes del sistema Android (`/system/fonts/Roboto-*.ttf`) usadas como fallback.

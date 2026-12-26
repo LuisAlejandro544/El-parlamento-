@@ -44,6 +44,7 @@ fn add_impacts(a: &mut LawImpacts, b: &LawImpacts) {
     a.immigration_delta += b.immigration_delta;
     a.democracy_delta += b.democracy_delta;
     a.approval_delta += b.approval_delta;
+    a.happiness_delta += b.happiness_delta;
 }
 
 fn add_ideology(a: &mut IdeologyVector, b: &IdeologyVector) {
@@ -76,7 +77,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Baja hurtos callejeros y mejora percepción ciudadana.".into(),
             points: 1,
             ideology: ideo(-0.15, -0.15, 0.0, 0.05, 0.0),
-            impacts: LawImpacts { theft_delta: -14.0, approval_delta: 1.4, ..LawImpacts::default() },
+            impacts: LawImpacts { theft_delta: -14.0, approval_delta: 1.4, happiness_delta: 1.2, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_ASE_BLINDAJE".into(),
@@ -96,7 +97,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Aumenta condenas efectivas y baja la impunidad.".into(),
             points: 1,
             ideology: ideo(-0.10, -0.20, -0.15, 0.0, 0.0),
-            impacts: LawImpacts { murder_delta: -0.9, democracy_delta: 1.2, approval_delta: 1.0, ..LawImpacts::default() },
+            impacts: LawImpacts { murder_delta: -0.9, democracy_delta: 1.2, approval_delta: 1.0, happiness_delta: 1.0, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_PIB_INVERSION".into(),
@@ -106,7 +107,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Impulsa crecimiento del PIB y empleo formal.".into(),
             points: 3,
             ideology: ideo(-0.20, 0.0, 0.10, -0.10, 0.25),
-            impacts: LawImpacts { gdp_pct_delta: 2.10, unemployment_delta: -0.95, approval_delta: 1.6, ..LawImpacts::default() },
+            impacts: LawImpacts { gdp_pct_delta: 2.10, unemployment_delta: -0.95, approval_delta: 1.6, happiness_delta: 1.4, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_PIB_PYMES".into(),
@@ -146,7 +147,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Mejora la representación democrática y confianza institucional.".into(),
             points: 2,
             ideology: ideo(0.0, -0.20, -0.55, 0.0, 0.05),
-            impacts: LawImpacts { democracy_delta: 4.2, approval_delta: 2.1, ..LawImpacts::default() },
+            impacts: LawImpacts { democracy_delta: 4.2, approval_delta: 2.1, happiness_delta: 1.2, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_INF_ESTAB".into(),
@@ -156,7 +157,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Reduce presiones de precios y estabiliza el poder adquisitivo.".into(),
             points: 2,
             ideology: ideo(0.40, 0.0, -0.15, 0.0, 0.15),
-            impacts: LawImpacts { inflation_delta: -1.40, approval_delta: 1.2, ..LawImpacts::default() },
+            impacts: LawImpacts { inflation_delta: -1.40, approval_delta: 1.2, happiness_delta: 1.5, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_IMP_RECAUDA".into(),
@@ -176,7 +177,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Aumenta integridad pública, recupera fondos y baja impunidad.".into(),
             points: 2,
             ideology: ideo(0.05, -0.15, -0.50, 0.0, 0.05),
-            impacts: LawImpacts { democracy_delta: 3.6, revenue_pct_delta: 1.40, theft_delta: -10.0, approval_delta: 2.0, ..LawImpacts::default() },
+            impacts: LawImpacts { democracy_delta: 3.6, revenue_pct_delta: 1.40, theft_delta: -10.0, approval_delta: 2.0, happiness_delta: 1.6, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_TRB_EMPLEO".into(),
@@ -186,7 +187,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Baja el desempleo y mejora la aprobación social.".into(),
             points: 2,
             ideology: ideo(-0.35, -0.15, 0.0, 0.05, -0.05),
-            impacts: LawImpacts { unemployment_delta: -1.05, approval_delta: 2.4, ..LawImpacts::default() },
+            impacts: LawImpacts { unemployment_delta: -1.05, approval_delta: 2.4, happiness_delta: 2.5, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_EDU_CAPITAL".into(),
@@ -196,7 +197,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Eleva productividad futura y reduce desigualdad y delito.".into(),
             points: 2,
             ideology: ideo(-0.30, -0.25, 0.0, 0.10, 0.10),
-            impacts: LawImpacts { gdp_pct_delta: 0.90, unemployment_delta: -0.55, theft_delta: -6.0, approval_delta: 2.1, ..LawImpacts::default() },
+            impacts: LawImpacts { gdp_pct_delta: 0.90, unemployment_delta: -0.55, theft_delta: -6.0, approval_delta: 2.1, happiness_delta: 2.2, ..LawImpacts::default() },
         },
         // ==================== BENEFICIOS GENERALES ====================
         CustomLawOption {
@@ -207,7 +208,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Eleva rápidamente la aprobación ciudadana de corto plazo.".into(),
             points: 1,
             ideology: ideo(-0.35, -0.10, 0.10, 0.0, -0.05),
-            impacts: LawImpacts { approval_delta: 2.2, ..LawImpacts::default() },
+            impacts: LawImpacts { approval_delta: 2.2, happiness_delta: 2.4, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "BEN_GEN_DIGITAL".into(),
@@ -239,7 +240,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Deteriora la calidad democrática por poderes excepcionales.".into(),
             points: 2,
             ideology: ideo(0.0, 0.45, 0.55, 0.0, -0.10),
-            impacts: LawImpacts { democracy_delta: -3.2, approval_delta: -0.9, ..LawImpacts::default() },
+            impacts: LawImpacts { democracy_delta: -3.2, approval_delta: -0.9, happiness_delta: -2.2, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_PIB_DEUDA".into(),
@@ -259,7 +260,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Ahorra impuestos pero golpea la aprobación y genera fricción.".into(),
             points: 1,
             ideology: ideo(0.45, 0.10, -0.10, -0.30, 0.15),
-            impacts: LawImpacts { revenue_pct_delta: -1.10, approval_delta: -1.8, ..LawImpacts::default() },
+            impacts: LawImpacts { revenue_pct_delta: -1.10, approval_delta: -1.8, happiness_delta: -1.9, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_INM_TENSION".into(),
@@ -269,7 +270,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Restringir o absorber flujos presiona gasto o aprobación.".into(),
             points: 2,
             ideology: ideo(-0.10, 0.10, 0.10, 0.0, -0.25),
-            impacts: LawImpacts { expense_pct_delta: 1.65, approval_delta: -1.9, ..LawImpacts::default() },
+            impacts: LawImpacts { expense_pct_delta: 1.65, approval_delta: -1.9, happiness_delta: -1.4, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_REP_LENTITUD".into(),
@@ -289,7 +290,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Contener precios frena la actividad y sube el paro.".into(),
             points: 2,
             ideology: ideo(0.35, 0.0, 0.0, 0.0, 0.0),
-            impacts: LawImpacts { gdp_pct_delta: -0.75, unemployment_delta: 0.75, approval_delta: -1.6, ..LawImpacts::default() },
+            impacts: LawImpacts { gdp_pct_delta: -0.75, unemployment_delta: 0.75, approval_delta: -1.6, happiness_delta: -1.8, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_IMP_FRENO".into(),
@@ -299,7 +300,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Subir impuestos encarece bienes y reduce inversión.".into(),
             points: 2,
             ideology: ideo(-0.40, 0.0, 0.15, 0.0, -0.15),
-            impacts: LawImpacts { gdp_pct_delta: -0.70, inflation_delta: 0.45, approval_delta: -2.3, ..LawImpacts::default() },
+            impacts: LawImpacts { gdp_pct_delta: -0.70, inflation_delta: 0.45, approval_delta: -2.3, happiness_delta: -2.1, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_JUS_PRESUP".into(),
@@ -341,7 +342,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Libera margen presupuestario pero sube robos y malestar.".into(),
             points: 1,
             ideology: ideo(0.35, 0.0, -0.10, -0.10, 0.10),
-            impacts: LawImpacts { theft_delta: 11.0, approval_delta: -1.4, ..LawImpacts::default() },
+            impacts: LawImpacts { theft_delta: 11.0, approval_delta: -1.4, happiness_delta: -1.7, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_GEN_RECARGO_FISCAL".into(),
@@ -351,7 +352,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "Golpea el bolsillo ciudadano y frena ligeramente el PIB.".into(),
             points: 1,
             ideology: ideo(-0.25, 0.0, 0.10, 0.0, -0.10),
-            impacts: LawImpacts { gdp_pct_delta: -0.40, inflation_delta: 0.30, approval_delta: -1.5, ..LawImpacts::default() },
+            impacts: LawImpacts { gdp_pct_delta: -0.40, inflation_delta: 0.30, approval_delta: -1.5, happiness_delta: -1.6, ..LawImpacts::default() },
         },
         CustomLawOption {
             id: "SAC_GEN_DESGASTE".into(),
@@ -361,7 +362,7 @@ pub fn custom_law_options_catalog() -> Vec<CustomLawOption> {
             description: "El ajuste afecta de inmediato el respaldo al gobierno.".into(),
             points: 2,
             ideology: ideo(0.15, 0.15, 0.15, 0.0, 0.0),
-            impacts: LawImpacts { approval_delta: -3.2, democracy_delta: -0.8, ..LawImpacts::default() },
+            impacts: LawImpacts { approval_delta: -3.2, democracy_delta: -0.8, happiness_delta: -2.8, ..LawImpacts::default() },
         },
     ]
 }

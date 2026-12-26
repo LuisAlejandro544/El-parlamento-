@@ -18,7 +18,7 @@
             <div class="row mb-4">
                 <div class="h3 fill">Catálogo Legislativo (30 leyes reales)</div>
                 <div class="text-sm flex-shrink-0">Redactor:</div>
-                <select id="lw-drafter-opt" class="form-field" style="width: 170dp; flex: 0 0 170dp;"/>
+                <select id="lw-drafter-opt" class="form-field" style="width: 196dp; flex: 0 0 196dp;"/>
             </div>
             <div id="lw-feedback" class="text-feedback mb-4"/>
             <div id="lw-catalog-list" class="scroll-y"/>

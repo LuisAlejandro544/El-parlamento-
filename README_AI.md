@@ -28,13 +28,14 @@ Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeab
 | Parlamento 3D y muñecos low-poly (salas/piezas Python, escaños, asistencia) | `tools/build_parliament_glb.py`, `tools/build_deputy_glb.py`, `rust_core/src/chamber_{common,renderer,renderer_vk}.rs`, `rust_core/src/ffi/chamber.rs`, `assets/ui/screens/parliament_screen.rml` |
 | Calendario y discursos en medios | `rust_core/src/simulation/speeches.rs`, `assets/ui/screens/calendar_screen.rml`, `native_ui/src/app_screens_game.cpp` |
 | Candidatos a diputados y fórmula presidencial (Pres. + VP) | `rust_core/src/simulation/elections.rs`, `assets/ui/screens/candidates_screen.rml`, `assets/ui/screens/presidential_ticket_screen.rml`, `native_ui/src/app_screens_game.cpp` |
-| Leyes reales (30), leyes personalizadas con sacrificio, redacción, comisiones y debate `.txt` | `rust_core/src/simulation/{law_catalog,custom_laws,drafting,dialogues}.rs`, `assets/data/dialogues/*.txt` (11 archivos), `assets/ui/screens/{laws,custom_law,law_drafts,law_discussion}_screen.rml` |
+| Leyes reales (30), leyes personalizadas con sacrificio, índice de felicidad, redacción, comisiones y debate `.txt` | `rust_core/src/simulation/{law_catalog,custom_laws,drafting,dialogues}.rs`, `assets/data/dialogues/*.txt` (11 archivos), `assets/ui/screens/{laws,custom_law,law_drafts,law_discussion}_screen.rml` |
+| Paquetes comprimidos Zstandard (`.tar.zst` / `.glb.zst`) | `rust_core/src/asset_pack.rs`, `rust_core/src/ffi/assets.rs`, `native_ui/src/app_fonts_storage.cpp`, `tools/pack_assets.py`, `android/app/build.gradle.kts` |
 | Leyes normales/constitucionales y umbrales de votación | `rust_core/src/models.rs` (`LawType`, `VotingThreshold`), `rust_core/src/simulation/legislation.rs` |
 | Contexto Vulkan 1.1, `VkPipelineCache`, Khronos y RmlUi VK | `native_ui/src/vulkan_context.cpp`, `native_ui/src/rml_render_vk11.cpp`, `native_ui/CMakeLists.txt` |
 | Apariencia compartida 2D/3D, retratos SVG enriquecidos y logos | `rust_core/src/character_appearance.rs`, `rust_core/src/svg_portrait.rs`, `rml_render_gles3.cpp`, `rml_render_vk11.cpp` |
 | Logs, congelamientos y pantalla de error / crash | `native_ui/src/log_manager.cpp`, `native_ui/src/crash_guard.cpp`, `FreezeWatchdog.kt`, `PulsoApplication.kt`, `CrashReportActivity.kt` |
 | Puente Rust <-> C++ y JNI | `rust_core/src/ffi/`, `native_ui/include/pulso_ffi.h`, `jni_bridge.cpp`, `NativeBridge.kt` |
-| Compilación en la nube / APKs / Khronos | `.github/workflows/build_and_test.yml` |
+| Compilación en la nube / APKs / Khronos / packs `.zst` | `.github/workflows/build_and_test.yml` |
 
 ## Reglas esenciales
 1. No cambies el diseño visual ni los colores existentes sin que el usuario lo pida.

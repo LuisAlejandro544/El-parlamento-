@@ -23,6 +23,7 @@ from typing import List
 ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = ROOT / "assets" / "data" / "map"
 PARLIAMENT_DIR = ROOT / "assets" / "data" / "parliament"
+PACKS_DIR = ROOT / "assets" / "packs"
 PLAYABLE_DIR = MAP_DIR / "playable"
 RAW_DIR = ROOT / "tools" / "raw_geo"
 
@@ -40,6 +41,8 @@ def collect_targets() -> List[Path]:
         targets.extend(sorted(PARLIAMENT_DIR.glob("*.json")))
     if PLAYABLE_DIR.exists():
         targets.extend(sorted(PLAYABLE_DIR.glob("*.json")))
+    if PACKS_DIR.exists():
+        targets.extend(sorted(PACKS_DIR.glob("*.zst")))
     if RAW_DIR.exists():
         targets.append(RAW_DIR)
     return targets

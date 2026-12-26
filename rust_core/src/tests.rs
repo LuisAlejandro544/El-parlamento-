@@ -891,4 +891,67 @@ fn living_cpu_party_ai_generates_campaigns_speeches_and_bills() {
     );
 }
 
+#[test]
+fn happiness_index_initializes_clamps_and_updates_from_laws() {
+    use crate::models::LawImpacts;
+    use crate::simulation::law_catalog::find_catalog_law;
+
+    let mex_json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &mex_json, 4242).expect("Simulación MEX");
+    assert!((sim.state.indicators.happiness_index - 61.0).abs() < 0.01);
+
+    // Una ley que sube la felicidad (Jornada 40h: +3.5).
+    let up_law = find_catalog_law("TRB_JORNADA_40").expect("TRB_JORNADA_40");
+    assert!(up_law.impacts.happiness_delta > 0.0);
+    let before = sim.state.indicators.happiness_index;
+    sim.apply_real_law_impacts(&up_law.impacts);
+    assert!((sim.state.indicators.happiness_index - (before + up_law.impacts.happiness_delta)).abs() < 0.01);
+
+    // Una ley que baja la felicidad (Regla Fiscal: -2.4).
+    let down_law = find_catalog_law("INF_REGLA_FISCAL").expect("INF_REGLA_FISCAL");
+    assert!(down_law.impacts.happiness_delta < 0.0);
+    let mid = sim.state.indicators.happiness_index;
+    sim.apply_real_law_impacts(&down_law.impacts);
+    assert!((sim.state.indicators.happiness_index - (mid + down_law.impacts.happiness_delta)).abs() < 0.01);
+
+    // Verificar que happiness_delta es solo indicador y no altera aprobación ni democracia.
+    let approval_before = sim.state.president.approval_rating;
+    let demo_before = sim.state.indicators.democracy_index;
+    let trust_before = sim.state.indicators.institutional_trust;
+    let hap_before = sim.state.indicators.happiness_index;
+    sim.apply_real_law_impacts(&LawImpacts {
+        happiness_delta: 4.0,
+        ..LawImpacts::default()
+    });
+    assert!((sim.state.indicators.happiness_index - (hap_before + 4.0)).abs() < 0.01);
+    assert!((sim.state.president.approval_rating - approval_before).abs() < 0.001);
+    assert!((sim.state.indicators.democracy_index - demo_before).abs() < 0.001);
+    assert!((sim.state.indicators.institutional_trust - trust_before).abs() < 0.001);
+
+    // Clamp inferior y superior.
+    sim.state.indicators.happiness_index = -20.0;
+    sim.state.indicators.recompute_derived();
+    assert!((sim.state.indicators.happiness_index - 5.0).abs() < 0.01);
+
+    sim.state.indicators.happiness_index = 140.0;
+    sim.state.indicators.recompute_derived();
+    assert!((sim.state.indicators.happiness_index - 98.0).abs() < 0.01);
+}
+
+#[test]
+fn asset_pack_normalizes_paths_and_rejects_invalid_zstd() {
+    use crate::asset_pack::{decompress_zstd, load_tar_zst_entries, normalize_entry_path};
+
+    assert_eq!(
+        normalize_entry_path("./data\\dialogues/general.txt"),
+        "data/dialogues/general.txt"
+    );
+    assert_eq!(
+        normalize_entry_path("/data/map/world_countries.json"),
+        "data/map/world_countries.json"
+    );
+    assert!(decompress_zstd(&[]).is_err());
+    assert!(decompress_zstd(b"no-es-zstd").is_err());
+    assert!(load_tar_zst_entries(b"invalido").is_err());
+}
 

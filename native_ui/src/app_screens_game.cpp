@@ -1095,7 +1095,8 @@ void AppController::RefreshLawsScreen() {
                 << "<div class=\"ind-chip\"><strong>Robo:</strong> " << FormatDouble(JsonDouble(mc, "theft_rate", 0.0), 0) << "/100k</div>"
                 << "<div class=\"ind-chip\"><strong>Homicidios:</strong> " << FormatDouble(JsonDouble(mc, "murder_rate", 0.0), 1) << "/100k</div>"
                 << "<div class=\"ind-chip\"><strong>Migración:</strong> " << FormatDouble(JsonDouble(mc, "immigration_net_k", 0.0), 0) << "k</div>"
-                << "<div class=\"ind-chip\"><strong>Democracia:</strong> " << FormatDouble(JsonDouble(mc, "democracy_index", 0.0), 1) << "/100</div>";
+                << "<div class=\"ind-chip\"><strong>Democracia:</strong> " << FormatDouble(JsonDouble(mc, "democracy_index", 0.0), 1) << "/100</div>"
+                << "<div class=\"ind-chip\"><strong>Felicidad:</strong> " << FormatDouble(JsonDouble(mc, "happiness_index", 55.0), 1) << "/100</div>";
     }
     SetInnerRml("lw-indicators", ind_rml.str());
 
@@ -1180,7 +1181,7 @@ void AppController::RefreshLawsScreen() {
                     << " · ~" << base_days << " días (Compl. " << complexity << "/5)</div>"
                     << "</div></div>"
                     << "<div class=\"text-muted mb-4\">" << EscapeXml(summary) << "</div>"
-                    << "<div class=\"text-sm mb-6\">"
+                    << "<div class=\"impact-strip text-sm\">"
                     << "PIB " << fmt_delta(JsonDouble(imp, "gdp_pct_delta", 0.0), "%", 2)
                     << " · Ingresos " << fmt_delta(JsonDouble(imp, "revenue_pct_delta", 0.0), "%", 1)
                     << " · Gasto " << fmt_delta(JsonDouble(imp, "expense_pct_delta", 0.0), "%", 1)
@@ -1188,6 +1189,7 @@ void AppController::RefreshLawsScreen() {
                     << " · Robo " << fmt_delta(JsonDouble(imp, "theft_delta", 0.0), "", 0)
                     << " · Hom. " << fmt_delta(JsonDouble(imp, "murder_delta", 0.0), "", 1)
                     << " · Dem. " << fmt_delta(JsonDouble(imp, "democracy_delta", 0.0), "", 1)
+                    << " · Fel. " << fmt_delta(JsonDouble(imp, "happiness_delta", 0.0), "", 1)
                     << "</div>"
                     << "<button id=\"lw-assign-" << EscapeXml(lid) << "\" class=\"btn-green btn-sm btn-block\">Encargar Redacción</button>"
                     << "</div>";
@@ -1348,7 +1350,7 @@ void AppController::RefreshCustomLawScreen() {
     int ben_pts = 0;
     int sac_pts = 0;
     double d_gdp = 0.0, d_rev = 0.0, d_exp = 0.0, d_inf = 0.0, d_unemp = 0.0;
-    double d_theft = 0.0, d_murd = 0.0, d_dem = 0.0, d_app = 0.0;
+    double d_theft = 0.0, d_murd = 0.0, d_dem = 0.0, d_app = 0.0, d_hap = 0.0;
     auto acc_imp = [&](const nlohmann::json& opt) {
         if (!opt.contains("impacts") || !opt["impacts"].is_object()) return;
         const auto& im = opt["impacts"];
@@ -1361,6 +1363,7 @@ void AppController::RefreshCustomLawScreen() {
         d_murd += JsonDouble(im, "murder_delta", 0.0);
         d_dem += JsonDouble(im, "democracy_delta", 0.0);
         d_app += JsonDouble(im, "approval_delta", 0.0);
+        d_hap += JsonDouble(im, "happiness_delta", 0.0);
     };
 
     std::ostringstream ben_rml;
@@ -1450,7 +1453,7 @@ void AppController::RefreshCustomLawScreen() {
             " · Gasto " + fmt_d(d_exp, "%", 1) + " · Infl. " + fmt_d(d_inf, "pp", 2) +
             " · Paro " + fmt_d(d_unemp, "pp", 2) + " · Robo " + fmt_d(d_theft, "", 0) +
             " · Hom. " + fmt_d(d_murd, "", 1) + " · Dem. " + fmt_d(d_dem, "", 1) +
-            " · Aprob. " + fmt_d(d_app, "", 1)
+            " · Aprob. " + fmt_d(d_app, "", 1) + " · Fel. " + fmt_d(d_hap, "", 1)
     );
     SetButtonClass("cl-btn-submit", "btn-green btn-sm btn-block", "btn-disabled btn-sm btn-block", balanced);
 }
@@ -1724,7 +1727,8 @@ void AppController::RefreshLawDiscussionScreen() {
             "Robo: " + fd(JsonDouble(imp, "theft_delta", 0.0), " /100k", 0) + "\n" +
             "Homicidios: " + fd(JsonDouble(imp, "murder_delta", 0.0), " /100k", 1) + "\n" +
             "Migración neta: " + fd(JsonDouble(imp, "immigration_delta", 0.0), "k", 0) + "\n" +
-            "Democracia: " + fd(JsonDouble(imp, "democracy_delta", 0.0), " pts", 1)
+            "Democracia: " + fd(JsonDouble(imp, "democracy_delta", 0.0), " pts", 1) + "\n" +
+            "Felicidad: " + fd(JsonDouble(imp, "happiness_delta", 0.0), " pts", 1)
         );
     }
 
@@ -1837,7 +1841,8 @@ void AppController::RefreshPresidencyScreen() {
             "Tasa de homicidios: " + FormatDouble(JsonDouble(mc, "murder_rate", 0.0), 1) + " /100k\n" +
             "Migración neta: " + FormatDouble(JsonDouble(mc, "immigration_net_k", 0.0), 0) + "k/año\n" +
             "Representación democrática: " + FormatDouble(JsonDouble(mc, "democracy_index", 0.0), 1) + "/100\n" +
-            "Confianza institucional: " + FormatDouble(JsonDouble(mc, "institutional_trust", 50.0), 1) + "/100"
+            "Confianza institucional: " + FormatDouble(JsonDouble(mc, "institutional_trust", 50.0), 1) + "/100\n" +
+            "Índice de felicidad: " + FormatDouble(JsonDouble(mc, "happiness_index", 55.0), 1) + "/100"
         );
     }
 

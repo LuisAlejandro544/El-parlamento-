@@ -4,7 +4,7 @@
     candidato a Vicepresidente del partido jugador para las elecciones presidenciales.
 -->
 <div id="screen-presidential-ticket" class="col fill" style="gap: 0;">
-    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp; gap: 8dp;">
+    <div class="toolbar-strip">
         <button id="pt-btn-back" class="btn-alt btn-sm btn-nowrap">Volver</button>
         <div id="pt-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Fórmula Presidencial (Presidente y Vicepresidente)</div>
         <button id="pt-btn-autofill" class="btn-green btn-sm btn-nowrap">Asignar Auto</button>

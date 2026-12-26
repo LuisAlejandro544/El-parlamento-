@@ -1,23 +1,23 @@
 <div id="screen-title" class="screen-pad-lg">
     <!-- Panel izquierdo: identidad institucional -->
-    <div class="card-navy" style="flex: 1.25;">
+    <div class="card-navy" style="flex: 1.15;">
         <div class="row" style="gap: 14dp;">
             <img id="title-logo" class="avatar-md" src="svg://logo/%23E7D8B6/96"/>
-            <div class="col fill" style="gap: 2dp;">
+            <div class="col fill" style="gap: 4dp;">
                 <div class="h1">PULSO CÍVICO</div>
                 <div class="subtitle-gold">Simulador Político y Legislativo en Tiempo Real</div>
             </div>
         </div>
         <div class="text-hero">Explora el mapa mundial 3D, dirige o funda un partido con 1 o 2 ideologías, elige tu Secretario General, gestiona relaciones diplomáticas entre bancadas y conquista el Congreso.</div>
-        <div id="title-tech" class="text-tech">Motor gráfico: OpenGL ES 3.0 (Rust glow)&#10;Núcleo: Rust 1.101 · Lua 5.5.1 · RmlUi 6.2</div>
+        <div id="title-tech" class="text-tech mt-4">Motor gráfico: OpenGL ES 3.0 (Rust glow)<br/>Núcleo: Rust 1.101 · Lua 5.5.1 · RmlUi 6.2</div>
     </div>
 
     <!-- Panel derecho: 3 opciones clásicas del menú principal -->
-    <div class="card-menu fill">
-        <div class="h2 text-center">Menú Principal</div>
+    <div class="card-menu" style="flex: 0.95;">
+        <div class="h2 text-center mb-4">Menú Principal</div>
         <button id="btn-new-game" class="btn-green btn-menu-lg">Nueva Partida</button>
         <button id="btn-load-game" class="btn-disabled btn-menu-md">Cargar Partida</button>
         <button id="btn-options" class="btn-blue btn-menu-md">Opciones</button>
-        <div id="title-status" class="text-muted text-center">Países disponibles: México · Argentina · Colombia</div>
+        <div id="title-status" class="text-muted text-center mt-4">Países disponibles: México · Argentina · Colombia</div>
     </div>
 </div>

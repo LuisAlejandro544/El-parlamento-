@@ -34,6 +34,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 theft_delta: -75.0,
                 murder_delta: -0.9,
                 approval_delta: 3.4,
+                happiness_delta: 1.4,
                 ..LawImpacts::default()
             },
         },
@@ -55,6 +56,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 murder_delta: -0.5,
                 democracy_delta: -1.2,
                 approval_delta: 2.8,
+                happiness_delta: -0.6,
                 ..LawImpacts::default()
             },
         },
@@ -98,6 +100,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 theft_delta: -35.0,
                 murder_delta: -4.2,
                 approval_delta: 4.5,
+                happiness_delta: 2.1,
                 ..LawImpacts::default()
             },
         },
@@ -164,6 +167,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 unemployment_delta: -0.9,
                 inflation_delta: 0.45,
                 approval_delta: 3.1,
+                happiness_delta: 1.6,
                 ..LawImpacts::default()
             },
         },
@@ -205,6 +209,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 inflation_delta: -0.25,
                 unemployment_delta: -0.5,
                 approval_delta: 2.4,
+                happiness_delta: 1.2,
                 ..LawImpacts::default()
             },
         },
@@ -250,6 +255,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 theft_delta: -20.0,
                 murder_delta: -0.8,
                 approval_delta: 1.4,
+                happiness_delta: -0.8,
                 ..LawImpacts::default()
             },
         },
@@ -292,6 +298,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 expense_pct_delta: -0.25,
                 democracy_delta: 7.5,
                 approval_delta: 3.6,
+                happiness_delta: 1.5,
                 ..LawImpacts::default()
             },
         },
@@ -351,6 +358,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 inflation_delta: -4.2,
                 unemployment_delta: 0.4,
                 approval_delta: -1.1,
+                happiness_delta: -2.4,
                 ..LawImpacts::default()
             },
         },
@@ -370,6 +378,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 revenue_pct_delta: 0.35,
                 inflation_delta: -1.8,
                 approval_delta: 2.9,
+                happiness_delta: 1.8,
                 ..LawImpacts::default()
             },
         },
@@ -390,6 +399,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 expense_pct_delta: 0.65,
                 inflation_delta: -1.4,
                 approval_delta: 3.5,
+                happiness_delta: 2.6,
                 ..LawImpacts::default()
             },
         },
@@ -432,6 +442,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 unemployment_delta: -0.8,
                 inflation_delta: 0.2,
                 approval_delta: -0.4,
+                happiness_delta: -0.9,
                 ..LawImpacts::default()
             },
         },
@@ -451,6 +462,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 revenue_pct_delta: 2.65,
                 inflation_delta: 0.35,
                 approval_delta: -0.9,
+                happiness_delta: -1.7,
                 ..LawImpacts::default()
             },
         },
@@ -474,6 +486,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 murder_delta: -0.6,
                 democracy_delta: 4.5,
                 approval_delta: 2.8,
+                happiness_delta: 1.9,
                 ..LawImpacts::default()
             },
         },
@@ -536,6 +549,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 inflation_delta: 0.45,
                 unemployment_delta: -0.35,
                 approval_delta: 3.6,
+                happiness_delta: 3.5,
                 ..LawImpacts::default()
             },
         },
@@ -557,6 +571,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 inflation_delta: 0.55,
                 democracy_delta: 1.5,
                 approval_delta: 2.9,
+                happiness_delta: 2.8,
                 ..LawImpacts::default()
             },
         },
@@ -577,6 +592,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 unemployment_delta: -1.15,
                 democracy_delta: -0.5,
                 approval_delta: -1.4,
+                happiness_delta: -2.2,
                 ..LawImpacts::default()
             },
         },
@@ -598,6 +614,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 unemployment_delta: -0.65,
                 theft_delta: -6.0,
                 approval_delta: 2.2,
+                happiness_delta: 2.0,
                 ..LawImpacts::default()
             },
         },
@@ -617,6 +634,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 expense_pct_delta: 0.55,
                 democracy_delta: 1.4,
                 approval_delta: -0.8,
+                happiness_delta: -0.7,
                 ..LawImpacts::default()
             },
         },
@@ -639,6 +657,7 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 unemployment_delta: -0.45,
                 democracy_delta: 2.8,
                 approval_delta: 3.4,
+                happiness_delta: 2.9,
                 ..LawImpacts::default()
             },
         },

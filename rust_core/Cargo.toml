@@ -40,6 +40,10 @@ gltf = { version = "1.4", default-features = false, features = ["utils", "names"
 glow = { version = "0.14", optional = true }
 # Enlace Vulkan 1.1 oficial y ligero en Rust puro (MIT/Apache-2.0), sin cargar libvulkan duplicado.
 ash = { version = "0.38", default-features = false, optional = true }
+# Descompresor Zstandard en Rust puro (MIT) para leer .glb.zst y .tar.zst sin C/NDK extra en 32/64 bits.
+ruzstd = "0.8"
+# Lector TAR en Rust puro (MIT/Apache-2.0) sin xattr para extraer entradas de paquetes .tar.zst en memoria.
+tar = { version = "0.4", default-features = false }
 
 [profile.release]
 opt-level = 3

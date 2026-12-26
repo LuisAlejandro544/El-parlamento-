@@ -51,7 +51,7 @@ jobs:
 
       - name: Validar scripts Python y archivos RML (XML)
         run: |
-          python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/build_parliament_glb.py tools/build_deputy_glb.py tools/generate_parliament_assets.py tools/clean_heavy_assets.py tools/compile_shaders_header.py
+          python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/build_parliament_glb.py tools/build_deputy_glb.py tools/generate_parliament_assets.py tools/clean_heavy_assets.py tools/compile_shaders_header.py tools/pack_assets.py
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           files = [pathlib.Path("assets/ui/shell.rml")] + sorted(pathlib.Path("assets/ui/screens").glob("*.rml"))
@@ -204,6 +204,14 @@ jobs:
           else
             echo "Los archivos .glb y .json de mapa y parlamento ya existen en el repositorio."
           fi
+
+      - name: Empaquetar .txt, .json y .glb en paquetes Zstandard (.tar.zst / .glb.zst)
+        run: |
+          python3 -m venv /tmp/pack_venv
+          /tmp/pack_venv/bin/pip install --quiet "zstandard>=0.23.0"
+          /tmp/pack_venv/bin/python tools/pack_assets.py --level 12 --verify
+          rm -rf /tmp/pack_venv
+          ls -lh assets/packs/
 
       - name: Preparar firma keystore para APKs release
         env:

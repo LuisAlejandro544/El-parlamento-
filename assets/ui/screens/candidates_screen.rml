@@ -1,6 +1,6 @@
 <div id="screen-candidates" class="col fill" style="gap: 0;">
     <!-- Barra superior de selección de candidatos a diputados -->
-    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp; gap: 8dp;">
+    <div class="toolbar-strip">
         <button id="ca-btn-back" class="btn-alt btn-sm btn-nowrap">Volver al Pleno</button>
         <div id="ca-election-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Selección de candidatos a diputados</div>
         <div id="ca-mode-label" class="text-sm flex-shrink-0" style="font-weight: bold; color: #235382;">Modo: Automático</div>
