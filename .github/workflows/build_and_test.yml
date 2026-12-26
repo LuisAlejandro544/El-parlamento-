@@ -226,6 +226,25 @@ jobs:
           cp app/build/outputs/apk/arm64/release/*.apk ../dist/pulso_civico_arm64-v8a.apk
           cp app/build/outputs/apk/arm32/release/*.apk ../dist/pulso_civico_armeabi-v7a.apk
           ls -lh ../dist/
+          echo "=== Verificando DT_NEEDED en libpulso_native_ui.so (arm64-v8a y armeabi-v7a) ==="
+          READELF="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          if [ -x "${READELF}" ]; then
+            for PAIR in "pulso_civico_arm64-v8a.apk:arm64-v8a" "pulso_civico_armeabi-v7a.apk:armeabi-v7a"; do
+              APK_NAME="${PAIR%%:*}"
+              ABI="${PAIR##*:}"
+              TMP_SO="/tmp/check_${ABI}.so"
+              unzip -p "../dist/${APK_NAME}" "lib/${ABI}/libpulso_native_ui.so" > "${TMP_SO}"
+              NEEDED="$("${READELF}" -d "${TMP_SO}" | grep NEEDED || true)"
+              echo "--- ${ABI} ---"
+              echo "${NEEDED}"
+              if echo "${NEEDED}" | grep -q "/"; then
+                echo "ERROR: DT_NEEDED contiene ruta absoluta en ${ABI}!"
+                rm -f "${TMP_SO}"
+                exit 1
+              fi
+              rm -f "${TMP_SO}"
+            done
+          fi
           echo "=== Contenido más pesado dentro del APK arm64-v8a ==="
           unzip -l ../dist/pulso_civico_arm64-v8a.apk | sort -k1 -n | tail -n 15 || true
 

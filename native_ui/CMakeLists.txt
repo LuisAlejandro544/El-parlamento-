@@ -168,14 +168,11 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(rmlui)
 
 # 5. Núcleo Rust precompilado por cargo-ndk (`arm64-v8a` / `armeabi-v7a`)
-set(RUST_SO_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../android/app/src/main/jniLibs/${ANDROID_ABI}/libpulso_civico_core.so")
+set(RUST_SO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../android/app/src/main/jniLibs/${ANDROID_ABI}")
+set(RUST_SO_PATH "${RUST_SO_DIR}/libpulso_civico_core.so")
 if(NOT EXISTS "${RUST_SO_PATH}")
     message(FATAL_ERROR "Falta ${RUST_SO_PATH}. Ejecuta cargo-ndk antes de compilar con Gradle.")
 endif()
-add_library(pulso_civico_core SHARED IMPORTED)
-set_target_properties(pulso_civico_core PROPERTIES
-    IMPORTED_LOCATION "${RUST_SO_PATH}"
-)
 
 # 6. Biblioteca JNI + controlador RmlUi + Vulkan 1.1 + LogManager + CrashGuard
 add_library(pulso_native_ui SHARED
@@ -198,6 +195,14 @@ target_include_directories(pulso_native_ui PRIVATE
 
 target_compile_options(pulso_native_ui PRIVATE
     -Wall -Wextra -Wno-unused-parameter -O2
+)
+
+target_link_directories(pulso_native_ui PRIVATE
+    "${RUST_SO_DIR}"
+)
+
+set_target_properties(pulso_native_ui PROPERTIES
+    LINK_DEPENDS "${RUST_SO_PATH}"
 )
 
 target_link_libraries(pulso_native_ui PRIVATE
