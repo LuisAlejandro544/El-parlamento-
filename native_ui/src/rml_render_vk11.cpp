@@ -399,6 +399,13 @@ bool RmlRenderVK11::BuildSvgFromUri(const std::string& uri, std::string& out_svg
         out_size = sz;
         return !out_svg.empty();
     }
+    if (kind == "cat" && parts.size() >= 3) {
+        std::string cat = UrlDecode(parts[1]);
+        int sz = std::clamp(std::atoi(parts[2].c_str()), 24, 256);
+        out_svg = TakeRustStrVk(pulso_generate_category_icon_svg(cat.c_str(), sz));
+        out_size = sz;
+        return !out_svg.empty();
+    }
     if ((kind == "mini" || kind == "portrait") && parts.size() >= 6) {
         int64_t seed = std::atoll(parts[1].c_str());
         std::string gender = UrlDecode(parts[2]);

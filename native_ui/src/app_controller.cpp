@@ -81,6 +81,7 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
     EnsureDir(m_files_dir + "/mods");
     EnsureDir(m_files_dir + "/mods/lua_scripts");
     EnsureDir(m_files_dir + "/mods/ui");
+    EnsureDir(m_files_dir + "/mods/dialogues");
     if (!m_cache_dir.empty()) {
         EnsureDir(m_cache_dir + "/vulkan");
         EnsureDir(m_cache_dir + "/gles_shaders");
@@ -102,6 +103,7 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
         std::string cat = TakeRustString(pulso_get_ideology_catalog_json());
         m_ideologies = ParseJsonSafe(cat, nlohmann::json::array());
     }
+    LoadDialogueTxtOverrides();
 
     LoadGraphicsPrefs();
 
@@ -711,6 +713,7 @@ void AppController::ReloadUiFromDisk() {
     }
     Rml::Factory::ClearStyleSheetCache();
     Rml::Factory::ClearTemplateCache();
+    LoadDialogueTxtOverrides();
     LoadShellDocument();
     NavigateTo(m_current_screen, false);
     if (m_current_screen == "settings") {
@@ -790,6 +793,11 @@ void AppController::BindShellEvents() {
         }
     };
 
+    add_shell_click("lbl-date", [this](Rml::Event&) {
+        m_paused = true;
+        if (m_engine) pulso_set_time_control(m_engine, true, m_speed);
+        UpdateTopBarStats();
+    });
     add_shell_click("btn-pause", [this](Rml::Event&) {
         m_paused = true;
         if (m_engine) pulso_set_time_control(m_engine, m_paused, m_speed);
@@ -814,7 +822,7 @@ void AppController::BindShellEvents() {
         UpdateTopBarStats();
     });
 
-    const char* tabs[6] = { "world_map", "party", "parliament", "laws", "presidency", "settings" };
+    const char* tabs[7] = { "world_map", "party", "calendar", "parliament", "laws", "presidency", "settings" };
     for (const char* tab : tabs) {
         std::string tab_id(tab);
         add_shell_click("nav-" + tab_id, [this, tab_id](Rml::Event&) {
@@ -923,18 +931,24 @@ void AppController::UpdateChromeBars() {
     bool show_bars = m_in_game &&
         (m_current_screen == "world_map" ||
          m_current_screen == "party" ||
+         m_current_screen == "calendar" ||
          m_current_screen == "parliament" ||
          m_current_screen == "candidates" ||
+         m_current_screen == "presidential_ticket" ||
          m_current_screen == "laws" ||
+         m_current_screen == "law_drafts" ||
+         m_current_screen == "law_discussion" ||
          m_current_screen == "presidency");
     SetVisible("top-bar", show_bars);
     SetVisible("bottom-bar", show_bars);
 
-    const char* tabs[6] = { "world_map", "party", "parliament", "laws", "presidency", "settings" };
+    const char* tabs[7] = { "world_map", "party", "calendar", "parliament", "laws", "presidency", "settings" };
     for (const char* tab : tabs) {
         std::string tab_id(tab);
         bool active = (m_current_screen == tab_id) ||
-                      (tab_id == "parliament" && m_current_screen == "candidates");
+                      (tab_id == "parliament" && m_current_screen == "candidates") ||
+                      (tab_id == "laws" && (m_current_screen == "law_drafts" || m_current_screen == "law_discussion")) ||
+                      (tab_id == "presidency" && m_current_screen == "presidential_ticket");
         SetButtonClass("nav-" + tab_id, "btn-tab btn-ochre", "btn-tab btn-navy-alt", active);
     }
     UpdateTopBarStats();
@@ -1060,8 +1074,8 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             bool tilted = pulso_map_toggle_tilt(m_engine);
             SetText("ng-btn-tilt", tilted ? "Vista 3D" : "Vista 2D");
         });
-        OnClick("ng-btn-zin", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 0.78f); });
-        OnClick("ng-btn-zout", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 1.28f); });
+        OnClick("ng-btn-zin", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 1.28f); });
+        OnClick("ng-btn-zout", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 0.78f); });
 
         for (const char* cid : kPlayableIds) {
             std::string c(cid);
@@ -1104,8 +1118,8 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             }
             if (m_engine) pulso_map_set_overlay_mode(m_engine, m_overlay_mode.c_str());
         });
-        OnClick("wm-btn-zin", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 0.78f); });
-        OnClick("wm-btn-zout", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 1.28f); });
+        OnClick("wm-btn-zin", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 1.28f); });
+        OnClick("wm-btn-zout", [this](Rml::Event&) { if (m_engine) pulso_map_zoom_by(m_engine, 0.78f); });
         OnClick("wm-btn-close", [this](Rml::Event&) {
             m_selected_state_id.clear();
             SetVisible("wm-info-panel", false);
@@ -1126,15 +1140,7 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             UpdateTopBarStats();
         });
         OnClick("wm-btn-speech", [this](Rml::Event&) {
-            if (!m_engine || m_selected_state_id.empty()) return;
-            std::string res = TakeRustString(pulso_deliver_speech(m_engine, "economia", "moderado", m_selected_state_id.c_str()));
-            if (res.rfind("ERR:", 0) == 0) {
-                SetText("wm-banner", res.substr(4));
-                return;
-            }
-            SetText("wm-banner", res.empty() ? std::string("Discurso emitido.") : res);
-            RefreshSummaryCache();
-            UpdateTopBarStats();
+            NavigateTo("calendar", true);
         });
         return;
     }
@@ -1205,18 +1211,59 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             UpdateTopBarStats();
         });
         OnClick("py-btn-speak", [this](Rml::Event&) {
+            NavigateTo("calendar", true);
+        });
+        return;
+    }
+
+    if (screen_id == "calendar") {
+        OnClick("cal-prev-month", [this](Rml::Event&) {
+            if (m_calendar_month_offset > 0) {
+                --m_calendar_month_offset;
+                RefreshCalendarScreen();
+            }
+        });
+        OnClick("cal-next-month", [this](Rml::Event&) {
+            if (m_calendar_month_offset < 12) {
+                ++m_calendar_month_offset;
+                RefreshCalendarScreen();
+            }
+        });
+        OnChange("cal-action-opt", [this](Rml::Event&) {
+            std::string val = GetSelectValue("cal-action-opt");
+            if (!val.empty()) {
+                m_calendar_action_kind = val;
+                PopulateCalendarSpeechTargets();
+            }
+        });
+        OnClick("cal-btn-schedule", [this](Rml::Event&) {
             if (!m_engine) return;
-            std::string topic = GetSelectValue("py-topic-opt");
-            std::string tone = GetSelectValue("py-tone-opt");
-            std::string res = TakeRustString(pulso_deliver_speech(m_engine, topic.c_str(), tone.c_str(), ""));
+            std::string outlet_id = GetSelectValue("cal-outlet-opt");
+            std::string action = GetSelectValue("cal-action-opt");
+            if (action.empty()) action = m_calendar_action_kind;
+            std::string target_id = (action == "encourage_vote") ? std::string() : GetSelectValue("cal-target-opt");
+            std::string tone = GetSelectValue("cal-tone-opt");
+            if (tone.empty()) tone = "moderado";
+            std::string res = TakeRustString(pulso_schedule_media_speech(
+                m_engine,
+                static_cast<int64_t>(m_calendar_selected_day),
+                outlet_id.c_str(),
+                action.c_str(),
+                target_id.c_str(),
+                tone.c_str()
+            ));
             if (res.rfind("ERR:", 0) == 0) {
-                SetText("py-feedback", res.substr(4));
+                SetText("cal-feedback", res.substr(4));
                 return;
             }
-            SetText("py-feedback", res.empty() ? std::string("Mensaje emitido.") : res);
+            auto j = ParseJsonSafe(res, nlohmann::json::object());
+            std::string msg = j.is_object() && j.contains("outlet_name")
+                ? ("Discurso agendado en " + JsonString(j, "outlet_name") + " · " + JsonString(j, "target_label"))
+                : "Discurso agendado en el calendario.";
+            SetText("cal-feedback", msg);
             RefreshSummaryCache();
-            RefreshPartyScreen();
             UpdateTopBarStats();
+            RefreshCalendarScreen();
         });
         return;
     }
@@ -1271,6 +1318,9 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
         OnClick("ca-btn-back", [this](Rml::Event&) {
             NavigateTo("parliament", false);
         });
+        OnClick("ca-btn-pres-ticket", [this](Rml::Event&) {
+            NavigateTo("presidential_ticket", true);
+        });
         OnClick("ca-btn-auto-mode", [this](Rml::Event&) {
             if (!m_engine) return;
             std::string res = TakeRustString(pulso_set_deputy_slate_mode(m_engine, "auto"));
@@ -1309,21 +1359,79 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
         return;
     }
 
-    if (screen_id == "laws") {
-        OnClick("lw-btn-new", [this](Rml::Event&) {
-            m_editing_base_law_id.clear();
-            std::string cat = GetSelectValue("lw-cat-opt");
-            LoadNewBillCategory(cat.empty() ? "economia" : cat);
-        });
-        OnChange("lw-cat-opt", [this](Rml::Event&) {
-            if (m_updating_law_form) return;
-            std::string cat = GetSelectValue("lw-cat-opt");
-            if (!cat.empty() && cat != m_editing_category) {
-                m_editing_base_law_id.clear();
-                LoadNewBillCategory(cat);
+    if (screen_id == "presidential_ticket") {
+        OnClick("pt-btn-back", [this](Rml::Event&) {
+            if (!OnBackPressed()) {
+                NavigateTo("presidency", false);
             }
         });
-        OnClick("lw-btn-submit", [this](Rml::Event&) { SubmitCurrentBill(); });
+        OnClick("pt-btn-autofill", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_auto_fill_presidential_ticket(m_engine));
+            if (res.rfind("ERR:", 0) == 0) SetText("pt-status", res.substr(4));
+            else SetText("pt-status", "Fórmula presidencial asignada automáticamente.");
+            RefreshPresidentialTicketScreen();
+        });
+        return;
+    }
+
+    if (screen_id == "presidency") {
+        OnClick("pr-btn-ticket", [this](Rml::Event&) {
+            NavigateTo("presidential_ticket", true);
+        });
+        return;
+    }
+
+    if (screen_id == "laws") {
+        OnClick("lw-btn-drafts", [this](Rml::Event&) { NavigateTo("law_drafts", true); });
+        OnClick("lw-btn-open-drafts", [this](Rml::Event&) { NavigateTo("law_drafts", true); });
+        OnClick("lw-btn-discussion", [this](Rml::Event&) { NavigateTo("law_discussion", true); });
+        OnChange("lw-drafter-opt", [this](Rml::Event&) {
+            std::string val = GetSelectValue("lw-drafter-opt");
+            if (!val.empty()) m_selected_drafter_id = std::atoll(val.c_str());
+        });
+        return;
+    }
+
+    if (screen_id == "law_drafts") {
+        OnClick("ld-btn-back", [this](Rml::Event&) { NavigateTo("laws", false); });
+        OnClick("ld-btn-discussion", [this](Rml::Event&) { NavigateTo("law_discussion", true); });
+        OnChange("ld-member-opt", [this](Rml::Event&) {
+            std::string val = GetSelectValue("ld-member-opt");
+            if (!val.empty()) m_selected_committee_member_id = std::atoll(val.c_str());
+        });
+        OnChange("ld-presenter-opt", [this](Rml::Event&) {
+            std::string val = GetSelectValue("ld-presenter-opt");
+            if (!val.empty()) m_selected_presenter_id = std::atoll(val.c_str());
+        });
+        return;
+    }
+
+    if (screen_id == "law_discussion") {
+        OnClick("dc-btn-back", [this](Rml::Event&) { NavigateTo("law_drafts", false); });
+        OnClick("dc-btn-close", [this](Rml::Event&) {
+            if (m_engine) {
+                pulso_close_resolved_discussion(m_engine);
+                RefreshSummaryCache();
+            }
+            m_last_discussion_active = false;
+            NavigateTo("laws", false);
+        });
+        auto run_intervene = [this](const char* key) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_discussion_intervene(m_engine, key));
+            if (res.rfind("ERR:", 0) == 0) {
+                SetText("dc-note", res.substr(4));
+            }
+            RefreshSummaryCache();
+            RefreshLawDiscussionScreen();
+            UpdateTopBarStats();
+        };
+        OnClick("dc-act-data", [run_intervene](Rml::Event&) { run_intervene("data"); });
+        OnClick("dc-act-concession", [run_intervene](Rml::Event&) { run_intervene("concession"); });
+        OnClick("dc-act-nation", [run_intervene](Rml::Event&) { run_intervene("national_interest"); });
+        OnClick("dc-act-postpone", [run_intervene](Rml::Event&) { run_intervene("postpone"); });
+        OnClick("dc-act-vote", [run_intervene](Rml::Event&) { run_intervene("vote"); });
         return;
     }
 
@@ -1465,9 +1573,13 @@ void AppController::RefreshActiveScreen() {
     else if (m_current_screen == "world_map") RefreshWorldMapScreen();
     else if (m_current_screen == "party_setup") RefreshPartySetupScreen();
     else if (m_current_screen == "party") RefreshPartyScreen();
+    else if (m_current_screen == "calendar") RefreshCalendarScreen();
     else if (m_current_screen == "parliament") RefreshParliamentScreen();
     else if (m_current_screen == "candidates") RefreshCandidatesScreen();
+    else if (m_current_screen == "presidential_ticket") RefreshPresidentialTicketScreen();
     else if (m_current_screen == "laws") RefreshLawsScreen();
+    else if (m_current_screen == "law_drafts") RefreshLawDraftsScreen();
+    else if (m_current_screen == "law_discussion") RefreshLawDiscussionScreen();
     else if (m_current_screen == "presidency") RefreshPresidencyScreen();
     else if (m_current_screen == "settings") RefreshSettingsScreen();
     else if (m_current_screen == "console") RefreshConsoleScreen();
@@ -1528,8 +1640,29 @@ void AppController::AdvanceSimulationTick(float delta_sec) {
     if (m_in_game && !m_paused && m_engine) {
         if (pulso_tick(m_engine, delta_sec)) {
             RefreshSummaryCache();
+            bool has_disc = m_summary.contains("active_discussion") && m_summary["active_discussion"].is_object();
+            bool eng_paused = m_summary.contains("paused") && m_summary["paused"].is_boolean() && m_summary["paused"].get<bool>();
+            if (has_disc && !m_last_discussion_active) {
+                m_last_discussion_active = true;
+                m_paused = true;
+                pulso_set_time_control(m_engine, true, m_speed);
+                UpdateTopBarStats();
+                if (m_current_screen != "law_discussion") {
+                    NavigateTo("law_discussion", true);
+                } else {
+                    RefreshLawDiscussionScreen();
+                }
+                return;
+            }
+            if (!has_disc) {
+                m_last_discussion_active = false;
+            } else if (eng_paused) {
+                m_paused = true;
+            }
             UpdateTopBarStats();
-            if (m_current_screen == "party" || m_current_screen == "parliament" || m_current_screen == "presidency") {
+            if (m_current_screen == "party" || m_current_screen == "calendar" ||
+                m_current_screen == "parliament" || m_current_screen == "presidency" ||
+                m_current_screen == "laws" || m_current_screen == "law_drafts") {
                 m_tick_accum += delta_sec;
                 if (m_tick_accum >= 0.6f) {
                     m_tick_accum = 0.0f;
@@ -1737,7 +1870,7 @@ void AppController::OnTouchUp(int pointer_id, float x, float y) {
 void AppController::OnPinchZoom(float scale_factor, float focus_x, float focus_y) {
     if (!m_engine || m_loading_active || scale_factor <= 0.01f) return;
     if (IsPointInMapSlot(focus_x, focus_y)) {
-        pulso_map_zoom_by(m_engine, 1.0f / scale_factor);
+        pulso_map_zoom_by(m_engine, scale_factor);
         return;
     }
     if (IsPointInChamberSlot(focus_x, focus_y)) {

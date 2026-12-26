@@ -36,6 +36,16 @@ char* pulso_select_party_with_member_json(PulsoEngine* engine, const char* paylo
 char* pulso_found_custom_party_json(PulsoEngine* engine, const char* payload_json);
 char* pulso_schedule_campaign(PulsoEngine* engine, const char* state_id, const char* kind, int64_t days_ahead);
 char* pulso_deliver_speech(PulsoEngine* engine, const char* topic, const char* tone, const char* target_state_id);
+char* pulso_get_media_outlets_json(void);
+char* pulso_schedule_media_speech(
+    PulsoEngine* engine,
+    int64_t scheduled_day,
+    const char* outlet_id,
+    const char* action_kind,
+    const char* target_id,
+    const char* tone
+);
+char* pulso_cancel_scheduled_speech(PulsoEngine* engine, int64_t speech_id);
 char* pulso_negotiate_coalition(PulsoEngine* engine, const char* target_party_id);
 char* pulso_preview_law_json(PulsoEngine* engine, const char* category, const char* clauses_json);
 char* pulso_submit_bill(
@@ -46,6 +56,17 @@ char* pulso_submit_bill(
     const char* summary,
     const char* clauses_json,
     bool supermajority
+);
+char* pulso_get_voting_thresholds_json(void);
+char* pulso_submit_bill_v2(
+    PulsoEngine* engine,
+    const char* base_law_id,
+    const char* title,
+    const char* category,
+    const char* summary,
+    const char* clauses_json,
+    const char* law_type,
+    const char* voting_threshold
 );
 char* pulso_force_advance_bill(PulsoEngine* engine, const char* bill_id);
 char* pulso_presidential_decision(PulsoEngine* engine, const char* bill_id, bool sign);
@@ -58,10 +79,27 @@ char* pulso_toggle_deputy_candidate(PulsoEngine* engine, int64_t candidate_id);
 char* pulso_auto_fill_deputy_slate(PulsoEngine* engine, bool replace_all);
 char* pulso_clear_deputy_slate(PulsoEngine* engine);
 
+/* Fórmula presidencial (Presidente y Vicepresidente) */
+char* pulso_get_presidential_ticket_json(PulsoEngine* engine);
+char* pulso_set_presidential_candidate(PulsoEngine* engine, const char* role, int64_t candidate_id);
+char* pulso_auto_fill_presidential_ticket(PulsoEngine* engine);
+
+/* Leyes reales, redacción progresiva, comisiones y debate parlamentario (.txt) */
+char* pulso_get_law_categories_json(void);
+char* pulso_get_law_catalog_json(void);
+void pulso_set_dialogue_txt(const char* category, const char* txt_content);
+char* pulso_assign_law_draft(PulsoEngine* engine, const char* catalog_id, int64_t drafter_id);
+char* pulso_assign_committee_holder(PulsoEngine* engine, const char* role_id, int64_t politician_id);
+char* pulso_schedule_draft_presentation(PulsoEngine* engine, int64_t draft_id, int64_t scheduled_day, int64_t presenter_id);
+char* pulso_start_law_discussion(PulsoEngine* engine, int64_t draft_id);
+char* pulso_discussion_intervene(PulsoEngine* engine, const char* action_key);
+void pulso_close_resolved_discussion(PulsoEngine* engine);
+
 /* Generadores SVG y nombres */
 char* pulso_generate_portrait_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
 char* pulso_generate_mini_person_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
 char* pulso_generate_party_logo_svg(const char* color_hex, int64_t size);
+char* pulso_generate_category_icon_svg(const char* category, int64_t size);
 char* pulso_generate_random_name(int64_t seed, const char* country_id);
 
 /* Renderizador 3D .glb en Rust (OpenGL ES 3.0) */

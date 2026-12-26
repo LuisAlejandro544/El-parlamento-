@@ -420,6 +420,73 @@ pub unsafe extern "C" fn pulso_deliver_speech(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn pulso_get_media_outlets_json() -> *mut c_char {
+    catch_unwind(|| {
+        let list = crate::models::media_outlets_catalog();
+        string_to_c(serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string()))
+    })
+    .unwrap_or_else(|_| string_to_c("[]".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_schedule_media_speech(
+    ptr_engine: *mut PulsoEngine,
+    scheduled_day: i64,
+    outlet_id: *const c_char,
+    action_kind: *const c_char,
+    target_id: *const c_char,
+    tone: *const c_char,
+) -> *mut c_char {
+    if ptr_engine.is_null() || scheduled_day < 0 {
+        return string_to_c("ERR:Datos de agenda inválidos".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.schedule_media_speech(
+            scheduled_day as u64,
+            &cstr_to_string(outlet_id),
+            &cstr_to_string(action_kind),
+            &cstr_to_string(target_id),
+            &cstr_to_string(tone),
+        ) {
+            Ok(sp) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&sp).unwrap_or_default())
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_cancel_scheduled_speech(
+    ptr_engine: *mut PulsoEngine,
+    speech_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || speech_id <= 0 {
+        return string_to_c("ERR:Discurso inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.cancel_scheduled_speech(speech_id as u64) {
+            Ok(msg) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(msg)
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn pulso_negotiate_coalition(
     ptr_engine: *mut PulsoEngine,
     target_party_id: *const c_char,
@@ -680,5 +747,306 @@ pub unsafe extern "C" fn pulso_clear_deputy_slate(ptr_engine: *mut PulsoEngine) 
         }
     }))
     .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+// ==========================================
+// LEYES NORMALES / CONSTITUCIONALES Y REGLAS DE VOTACIÓN
+// ==========================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pulso_get_voting_thresholds_json() -> *mut c_char {
+    catch_unwind(|| {
+        let list = crate::models::voting_threshold_catalog();
+        string_to_c(serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string()))
+    })
+    .unwrap_or_else(|_| string_to_c("[]".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_submit_bill_v2(
+    ptr_engine: *mut PulsoEngine,
+    base_law_id: *const c_char,
+    title: *const c_char,
+    category: *const c_char,
+    summary: *const c_char,
+    clauses_json: *const c_char,
+    law_type: *const c_char,
+    voting_threshold: *const c_char,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        let base_raw = cstr_to_string(base_law_id);
+        let base_opt = if base_raw.trim().is_empty() {
+            None
+        } else {
+            Some(base_raw)
+        };
+        let clauses: Vec<LawClause> =
+            serde_json::from_str(&cstr_to_string(clauses_json)).unwrap_or_default();
+        let lt = LawType::from_key(&cstr_to_string(law_type));
+        let vt = VotingThreshold::from_key(&cstr_to_string(voting_threshold));
+        match sim.submit_bill_v2(
+            base_opt,
+            &cstr_to_string(title),
+            &cstr_to_string(category),
+            &cstr_to_string(summary),
+            clauses,
+            lt,
+            vt,
+        ) {
+            Ok(bill) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&bill).unwrap_or_default())
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+// ==========================================
+// FÓRMULA PRESIDENCIAL (PRESIDENTE Y VICEPRESIDENTE)
+// ==========================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_get_presidential_ticket_json(
+    ptr_engine: *mut PulsoEngine,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("{}".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        if let Some(sim) = engine.sim.as_mut() {
+            let ticket = sim.get_presidential_ticket();
+            return string_to_c(serde_json::to_string(&ticket).unwrap_or_else(|_| "{}".to_string()));
+        }
+        string_to_c("{}".to_string())
+    }))
+    .unwrap_or_else(|_| string_to_c("{}".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_set_presidential_candidate(
+    ptr_engine: *mut PulsoEngine,
+    role: *const c_char,
+    candidate_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || candidate_id <= 0 {
+        return string_to_c("ERR:Candidato inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.set_presidential_candidate(&cstr_to_string(role), candidate_id as u64) {
+            Ok(ticket) => string_to_c(serde_json::to_string(&ticket).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_auto_fill_presidential_ticket(
+    ptr_engine: *mut PulsoEngine,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.auto_fill_presidential_ticket() {
+            Ok(ticket) => string_to_c(serde_json::to_string(&ticket).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+// ==========================================
+// LEYES REALES, REDACCIÓN, COMISIONES Y DEBATE (.txt)
+// ==========================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pulso_get_law_categories_json() -> *mut c_char {
+    catch_unwind(|| {
+        let list = crate::models::law_category_catalog();
+        string_to_c(serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string()))
+    })
+    .unwrap_or_else(|_| string_to_c("[]".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn pulso_get_law_catalog_json() -> *mut c_char {
+    catch_unwind(|| {
+        let list = crate::simulation::law_catalog::real_law_catalog();
+        string_to_c(serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string()))
+    })
+    .unwrap_or_else(|_| string_to_c("[]".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_set_dialogue_txt(
+    category: *const c_char,
+    txt_content: *const c_char,
+) {
+    let _ = catch_unwind(|| {
+        let cat = cstr_to_string(category);
+        let txt = cstr_to_string(txt_content);
+        crate::simulation::dialogues::set_dialogue_txt_override(&cat, &txt);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_assign_law_draft(
+    ptr_engine: *mut PulsoEngine,
+    catalog_id: *const c_char,
+    drafter_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || drafter_id <= 0 {
+        return string_to_c("ERR:Redactor inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.assign_law_draft(&cstr_to_string(catalog_id), drafter_id as u64) {
+            Ok(task) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&task).unwrap_or_else(|_| "{}".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_assign_committee_holder(
+    ptr_engine: *mut PulsoEngine,
+    role_id: *const c_char,
+    politician_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || politician_id <= 0 {
+        return string_to_c("ERR:Miembro inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.assign_committee_holder(&cstr_to_string(role_id), politician_id as u64) {
+            Ok(seats) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&seats).unwrap_or_else(|_| "[]".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_schedule_draft_presentation(
+    ptr_engine: *mut PulsoEngine,
+    draft_id: i64,
+    scheduled_day: i64,
+    presenter_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || draft_id <= 0 || scheduled_day <= 0 || presenter_id <= 0 {
+        return string_to_c("ERR:Parámetros de agenda inválidos".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.schedule_draft_presentation(
+            draft_id as u64,
+            scheduled_day as u64,
+            presenter_id as u64,
+        ) {
+            Ok(task) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&task).unwrap_or_else(|_| "{}".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_start_law_discussion(
+    ptr_engine: *mut PulsoEngine,
+    draft_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || draft_id <= 0 {
+        return string_to_c("ERR:Borrador inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.start_law_discussion(draft_id as u64) {
+            Ok(session) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&session).unwrap_or_else(|_| "{}".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_discussion_intervene(
+    ptr_engine: *mut PulsoEngine,
+    action_key: *const c_char,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.discussion_intervene(&cstr_to_string(action_key)) {
+            Ok(session) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&session).unwrap_or_else(|_| "{}".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_close_resolved_discussion(ptr_engine: *mut PulsoEngine) {
+    if ptr_engine.is_null() {
+        return;
+    }
+    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        if let Some(sim) = engine.sim.as_mut() {
+            sim.close_resolved_discussion();
+            engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+        }
+    }));
 }
 

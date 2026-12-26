@@ -11,11 +11,15 @@
 //!   - `persistence`: guardado y carga JSON de partidas.
 
 mod campaigns;
+pub mod dialogues;
+mod drafting;
 mod elections;
+pub mod law_catalog;
 mod legislation;
 mod parties;
 mod persistence;
 mod setup;
+mod speeches;
 
 use crate::electoral::{
     normalize_state_support, recompute_national_support, recompute_parliament_seats,
@@ -68,6 +72,15 @@ impl PoliticalSimulation {
             electoral_system: parsed["electoral_system"].as_str().unwrap_or("dhondt").to_string(),
             runoff_required: parsed["runoff_required"].as_bool().unwrap_or(true),
             supermajority_ratio: parsed["supermajority_ratio"].as_f64().unwrap_or(0.6667) as f32,
+            normal_law_threshold: parsed["normal_law_threshold"]
+                .as_str()
+                .map(VotingThreshold::from_key)
+                .unwrap_or(VotingThreshold::AbsoluteMajority),
+            constitutional_law_threshold: parsed["constitutional_law_threshold"]
+                .as_str()
+                .map(VotingThreshold::from_key)
+                .unwrap_or(VotingThreshold::TwoThirds),
+            has_vice_president: parsed["has_vice_president"].as_bool().unwrap_or(true),
             government_type,
             chamber_layout,
         };
@@ -109,10 +122,13 @@ impl PoliticalSimulation {
         let president_party = &parties[0];
         let president = PresidentState {
             leader: president_party.leader.clone(),
+            vice_president: None,
             approval_rating: rng.range_f32(47.0, 56.0),
             term_start_day: 0,
             term_end_day: term_days,
-            next_election_day: 420,
+            next_election_day: 30,
+            parliament_election_start_day: 0,
+            presidential_election_day: 30,
             vetoes_issued: 0,
             laws_signed: 0,
             last_election_results: HashMap::new(),
@@ -138,8 +154,15 @@ impl PoliticalSimulation {
             active_bills: Vec::new(),
             past_bills: Vec::new(),
             campaigns: Vec::new(),
+            scheduled_speeches: Vec::new(),
+            leader_personal_support: 50.0,
+            parliament_dissolved: true,
             news: Vec::new(),
             deputy_slate: DeputyElectionSlate::default(),
+            presidential_ticket: PresidentialTicket::default(),
+            law_drafts: Vec::new(),
+            committees: Vec::new(),
+            active_discussion: None,
             next_id,
             lua_version: lua.version().to_string(),
             engine_version: "Pulso Cívico 0.2 (Rust 1.101 + RmlUi 6.2 + Lua 5.5.1)".to_string(),
@@ -147,26 +170,30 @@ impl PoliticalSimulation {
 
         normalize_state_support(&mut state.parties, &mut state.states);
         recompute_national_support(&mut state.parties, &state.states);
-        recompute_parliament_seats(&mut state);
         for p in &mut state.parties {
+            p.lower_seats = 0;
+            p.upper_seats = 0;
             p.support_history = vec![p.national_support];
         }
+        // Conserva cuadros del partido para la pantalla de configuración inicial;
+        // las curules parlamentarias permanecen vacías hasta celebrarse las elecciones.
         setup::rebuild_legislators_sample(&mut state, &mut rng);
 
-        // Noticia inaugural y un proyecto de ley de muestra en discusión parlamentaria
         let date_label = format_date(state.start_year, state.day);
         state.news.push(NewsItem {
             id: alloc_id(&mut state.next_id),
             day: 0,
             date_label,
-            category: "Gobierno".to_string(),
-            headline: format!("Inicia el periodo legislativo en {}", state.country.name),
-            impact_summary: "Las bancadas definen agenda de reformas y alianzas.".to_string(),
+            category: "Elecciones".to_string(),
+            headline: format!("Parlamento disuelto en {}", state.country.name),
+            impact_summary: "Las elecciones generales se celebran en 30 días. Agenda discursos en medios y elige tus candidatos.".to_string(),
         });
 
         let mut sim = Self { state, lua, day_accumulator: 0.0 };
         sim.recompute_all_party_relations(true);
-        sim.seed_initial_bill();
+        sim.ensure_deputy_election_pool(false);
+        sim.ensure_presidential_ticket_pool();
+        sim.ensure_committees();
         Ok(sim)
     }
 
@@ -248,13 +275,21 @@ impl PoliticalSimulation {
             }
         }
 
+        // 3b. Ejecutar discursos agendados en medios de comunicación para hoy
+        self.execute_due_speeches(day);
+
+        // 3c. Avanzar redacción de leyes reales y abrir discusiones agendadas para hoy
+        self.advance_drafts_one_day(day);
+
         // 4. IA de partidos CPU (Lua 5.5.1 decide campaña y proyectos)
         if day % 7 == 0 {
             self.run_cpu_party_ai(day);
         }
 
-        // 5. Avanzar trámite de leyes en el parlamento
-        self.advance_bills();
+        // 5. Avanzar trámite de leyes solo si el parlamento está constituido
+        if !self.state.parliament_dissolved {
+            self.advance_bills();
+        }
 
         // 6. Evento político / macroeconómico periódico desde Lua 5.5.1
         if day % 18 == 0 {
@@ -270,19 +305,31 @@ impl PoliticalSimulation {
             }
         }
 
-        // 7. Deriva suave de encuestas + recalcular escaños proyectados cada 3 días
+        // 7. Deriva suave de encuestas + recalcular escaños proyectados si no está disuelto
         if day % 3 == 0 {
             normalize_state_support(&mut self.state.parties, &mut self.state.states);
             recompute_national_support(&mut self.state.parties, &self.state.states);
-            recompute_parliament_seats(&mut self.state);
+            if !self.state.parliament_dissolved {
+                recompute_parliament_seats(&mut self.state);
+            }
         }
 
-        // 7b. Ventana de selección de candidatos a diputados (<= 90 días para elección)
+        // 7b. Día de inicio de elecciones parlamentarias: disuelve el Parlamento y abre candidatos.
+        if day >= self.state.president.parliament_election_start_day
+            && day < self.state.president.next_election_day
+            && !self.state.parliament_dissolved
+        {
+            self.dissolve_parliament_for_election();
+        }
         self.ensure_deputy_election_pool(true);
+        self.ensure_presidential_ticket_pool();
 
-        // 8. Elecciones nacionales programadas
+        // 8. Jornadas de votación parlamentaria y presidencial programadas en el calendario.
         if day >= self.state.president.next_election_day {
-            self.hold_national_election();
+            self.hold_parliamentary_election();
+        }
+        if day >= self.state.president.presidential_election_day {
+            self.hold_presidential_election();
         }
     }
 
@@ -364,10 +411,40 @@ impl PoliticalSimulation {
             player_upper_seats: p.upper_seats,
             player_funds: p.funds,
             president_name: self.state.president.leader.full_name.clone(),
+            vice_president_name: self
+                .state
+                .president
+                .vice_president
+                .as_ref()
+                .map(|v| v.full_name.clone())
+                .unwrap_or_default(),
             president_party_id: self.state.president.leader.party_id.clone(),
             president_approval: self.state.president.approval_rating,
             days_to_election: self.state.president.next_election_day as i64 - self.state.day as i64,
+            parliament_election_start_day: self.state.president.parliament_election_start_day,
+            presidential_election_day: self.state.president.presidential_election_day,
+            parliament_dissolved: self.state.parliament_dissolved,
+            leader_personal_support: self.state.leader_personal_support,
+            pending_speeches_count: self
+                .state
+                .scheduled_speeches
+                .iter()
+                .filter(|s| !s.completed)
+                .count(),
             active_bills_count: self.state.active_bills.len(),
+            drafting_count: self
+                .state
+                .law_drafts
+                .iter()
+                .filter(|d| d.status == LawDraftStatus::Drafting)
+                .count(),
+            ready_drafts_count: self
+                .state
+                .law_drafts
+                .iter()
+                .filter(|d| d.status == LawDraftStatus::Ready || d.status == LawDraftStatus::Postponed)
+                .count(),
+            discussion_active: self.state.active_discussion.is_some(),
             indicators: self.state.indicators.clone(),
             latest_news: self.state.news.first().cloned(),
         }

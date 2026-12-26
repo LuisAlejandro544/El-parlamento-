@@ -1,0 +1,47 @@
+<!--
+    Pantalla de Fórmula Presidencial de Pulso Cívico (RmlUi 6.2).
+    Permite elegir manualmente o de forma automática al candidato a Presidente y al
+    candidato a Vicepresidente del partido jugador para las elecciones presidenciales.
+-->
+<div id="screen-presidential-ticket" class="col fill" style="gap: 0;">
+    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp; gap: 8dp;">
+        <button id="pt-btn-back" class="btn-alt btn-sm btn-nowrap">Volver</button>
+        <div id="pt-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Fórmula Presidencial (Presidente y Vicepresidente)</div>
+        <button id="pt-btn-autofill" class="btn-green btn-sm btn-nowrap">Asignar Auto</button>
+    </div>
+
+    <div class="row-stretch screen-pad">
+        <!-- Columna izquierda: fórmula actual seleccionada -->
+        <div class="side-panel-left">
+            <div class="scroll-y">
+                <div class="scroll-card card card-blue-border">
+                    <div class="h3 mb-4">Candidato a Presidente</div>
+                    <div class="row" style="gap: 8dp;">
+                        <img id="pt-pres-portrait" class="avatar-md" src="svg://portrait/1/Masculine/46/%23235382/96"/>
+                        <div id="pt-pres-info" class="text-body fill">Sin asignar</div>
+                    </div>
+                </div>
+
+                <div id="pt-vp-card" class="scroll-card card card-ochre-border">
+                    <div class="h3 mb-4">Candidato a Vicepresidente</div>
+                    <div class="row" style="gap: 8dp;">
+                        <img id="pt-vp-portrait" class="avatar-md" src="svg://portrait/2/Feminine/42/%23235382/96"/>
+                        <div id="pt-vp-info" class="text-body fill">Sin asignar</div>
+                    </div>
+                </div>
+
+                <div id="pt-vp-disabled-note" class="scroll-card card-alt text-sm hidden">
+                    Este país no contempla el cargo de Vicepresidente en su sistema de gobierno.
+                </div>
+
+                <div id="pt-status" class="text-feedback mt-4"/>
+            </div>
+        </div>
+
+        <!-- Columna derecha: precandidatos disponibles del partido -->
+        <div class="card fill col" style="padding: 10dp; gap: 6dp;">
+            <div class="h3">Precandidatos del Partido</div>
+            <div id="pt-pool-list" class="scroll-y fill"/>
+        </div>
+    </div>
+</div>

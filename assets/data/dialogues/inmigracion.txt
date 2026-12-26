@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Inmigración
+PROPONENTE|approve|{ley} ordena los flujos migratorios con reglas claras, seguridad y respeto a los derechos humanos.
+ALIADO|approve|El país necesita reglas modernas y humanitarias; {partido} apoya {ley}.
+OPOSICION|reject|Para {partido}, {ley} no resuelve la presión sobre fronteras y servicios locales.
+INDECISO|abstain|La migración divide regiones; {partido} requiere fondos compensatorios para municipios fronterizos.
+PROPONENTE_DATA|approve|La regularización laboral integrada formaliza aportes fiscales ({ingresos}) y cubre vacantes clave ({pib}).
+PROPONENTE_CONCESSION|approve|Agregamos un fondo específico para municipios con mayor recepción migratoria en {ley}.
+PROPONENTE_NATION|approve|Ordenar la migración con dignidad fortalece la cohesión social y la seguridad nacional.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Inmigración).

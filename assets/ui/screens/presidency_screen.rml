@@ -9,6 +9,15 @@
                 </div>
             </div>
 
+            <div id="pr-vp-card" class="scroll-card card card-ochre-border">
+                <div class="row" style="gap: 12dp;">
+                    <img id="pr-vp-portrait" class="avatar-md" src="svg://portrait/2/Feminine/44/%23235382/96"/>
+                    <div id="pr-vp-info" class="text-body fill">Vicepresidencia: Sin titular</div>
+                </div>
+            </div>
+
+            <button id="pr-btn-ticket" class="btn-plum btn-block btn-sm mb-6">Configurar Fórmula Presidencial</button>
+
             <div id="pr-status" class="text-feedback mb-6"/>
 
             <div class="scroll-card card">

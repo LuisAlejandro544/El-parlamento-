@@ -393,7 +393,9 @@ impl PoliticalSimulation {
         self.recompute_all_party_relations(true);
         normalize_state_support(&mut self.state.parties, &mut self.state.states);
         recompute_national_support(&mut self.state.parties, &self.state.states);
-        recompute_parliament_seats(&mut self.state);
+        if !self.state.parliament_dissolved {
+            recompute_parliament_seats(&mut self.state);
+        }
 
         if let Some(p) = self.state.parties.iter_mut().find(|p| p.id == pid) {
             p.support_history.push(p.national_support);

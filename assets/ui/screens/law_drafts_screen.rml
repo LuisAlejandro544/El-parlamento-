@@ -1,0 +1,44 @@
+<div id="screen-law-drafts" class="screen-pad">
+    <div class="row mb-6">
+        <button id="ld-btn-back" class="btn-navy-alt btn-sm btn-nowrap">&lt; Leyes</button>
+        <div class="h2 fill">Redacción, Comisiones y Agenda</div>
+        <button id="ld-btn-discussion" class="btn-ochre btn-sm btn-nowrap">Debate activo</button>
+    </div>
+    <div id="ld-status" class="text-feedback mb-6"/>
+    <div class="row-stretch">
+        <!-- Columna izquierda: puestos de comisión y redacciones en curso -->
+        <div class="scroll-y col-half">
+            <div class="scroll-card card card-blue-border mb-8">
+                <div class="h3 mb-4">Puestos en Comisiones</div>
+                <div class="text-muted mb-6">Si tu partido controla la comisión y designas a ese titular como ponente, gana credibilidad en el debate.</div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Miembro:</div>
+                    <select id="ld-member-opt" class="form-field"/>
+                </div>
+                <div id="ld-committees-list" class="scroll-card-body mt-4"/>
+            </div>
+
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Redacciones en Curso</div>
+                <div id="ld-progress-list" class="scroll-card-body"/>
+            </div>
+        </div>
+
+        <!-- Columna derecha: biblioteca de leyes listas y agenda de discusión -->
+        <div class="scroll-y col-half">
+            <div class="scroll-card card card-ochre-border">
+                <div class="h3 mb-4">Biblioteca y Agenda de Presentación</div>
+                <div class="text-muted mb-6">Las leyes terminadas quedan guardadas para agendarlas cuando prefieras. El día elegido se abre la discusión parlamentaria.</div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Días adelante:</div>
+                    <input id="ld-days-ahead" type="text" class="text form-field" value="2"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Ponente:</div>
+                    <select id="ld-presenter-opt" class="form-field"/>
+                </div>
+                <div id="ld-library-list" class="scroll-card-body mt-4"/>
+            </div>
+        </div>
+    </div>
+</div>

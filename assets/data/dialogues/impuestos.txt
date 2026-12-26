@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Impuestos
+PROPONENTE|approve|{ley} actualiza la estructura tributaria con un efecto fiscal directo de {ingresos}.
+ALIADO|approve|Es una medida fiscal necesaria para sostener servicios públicos y obra estratégica; {partido} vota a favor.
+OPOSICION|reject|{partido} rechaza la carga impositiva de {ley} y pide primero recortar gasto improductivo.
+INDECISO|abstain|El balance fiscal importa, pero {partido} quiere evitar efectos negativos sobre el consumo ({pib}).
+PROPONENTE_DATA|approve|La recaudación proyectada ({ingresos}) cierra brechas críticas y evita endeudamiento más caro.
+PROPONENTE_CONCESSION|approve|Sumamos una cláusula de revisión anual y exenciones para pequeños contribuyentes en {ley}.
+PROPONENTE_NATION|approve|Financiar el Estado con reglas transparentes garantiza estabilidad para todos los sectores.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Impuestos).

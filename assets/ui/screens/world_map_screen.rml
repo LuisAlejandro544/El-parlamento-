@@ -21,7 +21,7 @@
             </div>
             <div id="wm-popup-body" class="scroll-y text-muted"/>
             <button id="wm-btn-camp" class="btn-green btn-block btn-sm">Mitin rápido ($180k)</button>
-            <button id="wm-btn-speech" class="btn-ochre btn-block btn-sm">Dar discurso aquí</button>
+            <button id="wm-btn-speech" class="btn-ochre btn-block btn-sm">Agendar discurso</button>
         </div>
     </div>
 </div>

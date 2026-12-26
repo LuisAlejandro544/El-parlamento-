@@ -120,8 +120,28 @@ fn custom_party_campaign_bill_and_vote_flow() {
     sim.tick(4.0);
     assert!(sim.state.day >= 1);
 
-    // Presentar proyecto de ley y avanzar hasta votación
+    // Mientras el Parlamento está disuelto no se pueden presentar proyectos.
     let clauses = sim.state.laws[0].clauses.clone();
+    assert!(sim.state.parliament_dissolved);
+    assert!(sim
+        .submit_bill(
+            Some(sim.state.laws[0].id.clone()),
+            "Reforma Fiscal Ciudadana",
+            "impuestos",
+            "Ajuste progresivo",
+            clauses.clone(),
+            false
+        )
+        .is_err());
+
+    // Avanzar hasta la elección inicial para constituir el Parlamento.
+    let target_day = sim.state.president.next_election_day;
+    sim.state.day = target_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+
+    // Presentar proyecto de ley y avanzar hasta votación
     let bill = sim
         .submit_bill(Some(sim.state.laws[0].id.clone()), "Reforma Fiscal Ciudadana", "impuestos", "Ajuste progresivo", clauses, false)
         .expect("Presentar proyecto");
@@ -302,8 +322,22 @@ fn parliament_chamber_layouts_seats_and_picking_work() {
     assert_eq!(default_chamber_layout("executive_council"), "council");
 
     let json = sample_country_json("MEX");
-    let sim = PoliticalSimulation::new_country("MEX", &json, 2027).expect("Simulación MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 2027).expect("Simulación MEX");
     let mut chamber = ChamberLogicState::new();
+
+    // Al iniciar, el Parlamento está disuelto y la sala aparece vacía.
+    let dissolved_summary = chamber.sync_from_game(&sim.state, "lower", None);
+    assert!(dissolved_summary.parliament_dissolved);
+    assert_eq!(dissolved_summary.total_seats, 0);
+    assert_eq!(dissolved_summary.present_seats, 0);
+
+    // Constituir el Parlamento mediante las elecciones iniciales.
+    let target_day = sim.state.president.next_election_day;
+    sim.state.day = target_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+
     let summary = chamber.sync_from_game(&sim.state, "lower", None);
 
     assert_eq!(summary.total_seats, sim.state.country.lower_house_seats);
@@ -341,7 +375,12 @@ fn character_appearance_matches_svg_and_3d_deputies() {
     assert!(svg.contains("<linearGradient"));
 
     let json = sample_country_json("MEX");
-    let sim = PoliticalSimulation::new_country("MEX", &json, 2027).expect("Simulación MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 2027).expect("Simulación MEX");
+    let target_day = sim.state.president.next_election_day;
+    sim.state.day = target_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+
     let mut chamber = ChamberLogicState::new();
     let summary = chamber.sync_from_game(&sim.state, "lower", None);
     assert!(summary.present_seats > 0);
@@ -402,4 +441,341 @@ fn deputy_candidate_manual_and_auto_election_flow() {
     );
     assert!(!sim.state.deputy_slate.election_active);
 }
+
+#[test]
+fn dissolved_parliament_and_calendar_media_speeches_flow() {
+    use crate::models::media_outlets_catalog;
+
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 31415).expect("Simulación MEX");
+
+    // 1. Estado inicial: parlamento disuelto y elecciones en 30 días.
+    assert!(sim.state.parliament_dissolved);
+    assert_eq!(sim.state.president.next_election_day, 30);
+    assert!(sim.state.active_bills.is_empty());
+    assert!(sim.state.parties.iter().all(|p| p.lower_seats == 0 && p.upper_seats == 0));
+
+    // 2. Catálogo de medios cubre radio, TV y redes en izquierda, centro y derecha.
+    let outlets = media_outlets_catalog();
+    assert!(outlets.iter().any(|o| o.channel == "radio"));
+    assert!(outlets.iter().any(|o| o.channel == "tv"));
+    assert!(outlets.iter().any(|o| o.channel == "social"));
+    assert!(outlets.iter().any(|o| o.audience_leaning == "izquierda"));
+    assert!(outlets.iter().any(|o| o.audience_leaning == "centro"));
+    assert!(outlets.iter().any(|o| o.audience_leaning == "derecha"));
+
+    // 3. No permite agendar en el día actual ni en el pasado.
+    assert!(sim
+        .schedule_media_speech(0, "radio_cen", "encourage_vote", "", "moderado")
+        .is_err());
+
+    // 4. Cancelar discurso pendiente reembolsa el 50%.
+    let player_id = sim.state.player_party_id.clone();
+    let funds_before = sim.state.parties.iter().find(|p| p.id == player_id).unwrap().funds;
+    let canceled_sp = sim
+        .schedule_media_speech(5, "tv_cen", "encourage_vote", "", "emocional")
+        .expect("Agendar TV centro");
+    let funds_after_book = sim.state.parties.iter().find(|p| p.id == player_id).unwrap().funds;
+    assert!((funds_before - funds_after_book - canceled_sp.cost).abs() < 0.01);
+    sim.cancel_scheduled_speech(canceled_sp.id).expect("Cancelar discurso");
+    let funds_after_cancel = sim.state.parties.iter().find(|p| p.id == player_id).unwrap().funds;
+    assert!((funds_before - funds_after_cancel - canceled_sp.cost * 0.5).abs() < 0.01);
+
+    // 5. Llamado al voto sube más el apoyo personal que el apoyo del partido.
+    let personal_before = sim.state.leader_personal_support;
+    let party_before = sim.state.parties.iter().find(|p| p.id == player_id).unwrap().national_support;
+    let sp_vote = sim
+        .schedule_media_speech(1, "social_cen", "encourage_vote", "", "moderado")
+        .expect("Agendar llamado al voto");
+    assert!(!sp_vote.completed);
+
+    let rival_id = sim.state.parties.iter().find(|p| p.id != player_id).unwrap().id.clone();
+    let _ = sim
+        .schedule_media_speech(2, "radio_izq", "attack_party", &rival_id, "firme")
+        .expect("Agendar crítica a partido");
+    let _ = sim
+        .schedule_media_speech(3, "tv_der", "praise_ideology", "liberalismo", "tecnico")
+        .expect("Agendar elogio ideológico");
+
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5); // día 1 -> ejecuta sp_vote
+    let personal_after = sim.state.leader_personal_support;
+    let party_after = sim.state.parties.iter().find(|p| p.id == player_id).unwrap().national_support;
+    assert!(personal_after > personal_before);
+    assert!((personal_after - personal_before) > (party_after - party_before));
+
+    sim.tick(1.0); // días 2 y 3 -> ejecuta ataque y elogio
+    assert!(sim.state.scheduled_speeches.iter().all(|s| s.completed));
+
+    // 6. Al llegar el día 30 se constituye el Parlamento.
+    sim.state.day = 29;
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+    let total_lower: u32 = sim.state.parties.iter().map(|p| p.lower_seats).sum();
+    assert_eq!(total_lower, sim.state.country.lower_house_seats);
+}
+
+#[test]
+fn voting_thresholds_and_constitutional_law_rules() {
+    use crate::models::{voting_threshold_catalog, LawType, VotingThreshold};
+
+    let catalog = voting_threshold_catalog();
+    assert_eq!(catalog.len(), 7);
+
+    // Verificar umbrales matemáticos sobre una cámara de 100 escaños.
+    assert_eq!(VotingThreshold::AbsoluteMajority.required_votes(100, 100, 0.6667), 51);
+    assert_eq!(VotingThreshold::ThreeFifths.required_votes(100, 100, 0.6667), 60);
+    assert_eq!(VotingThreshold::TwoThirds.required_votes(100, 100, 0.6667), 67);
+    assert_eq!(VotingThreshold::Supermajority.required_votes(100, 100, 0.6667), 67);
+    assert_eq!(VotingThreshold::Unanimity.required_votes(100, 80, 0.6667), 80);
+
+    assert!(VotingThreshold::SimpleMajority.is_approved(30, 20, 100, 0.6667));
+    assert!(!VotingThreshold::AbsoluteMajority.is_approved(50, 10, 100, 0.6667));
+    assert!(VotingThreshold::AbsoluteMajority.is_approved(51, 49, 100, 0.6667));
+    assert!(!VotingThreshold::ThreeFifths.is_approved(59, 41, 100, 0.6667));
+    assert!(VotingThreshold::ThreeFifths.is_approved(60, 40, 100, 0.6667));
+    assert!(!VotingThreshold::TwoThirds.is_approved(66, 34, 100, 0.6667));
+    assert!(VotingThreshold::TwoThirds.is_approved(67, 33, 100, 0.6667));
+    assert!(VotingThreshold::Unanimity.is_approved(80, 0, 100, 0.6667));
+    assert!(!VotingThreshold::Unanimity.is_approved(79, 1, 100, 0.6667));
+    assert!(VotingThreshold::Plurality.is_approved(25, 24, 100, 0.6667));
+
+    // Verificar creación de ley constitucional con umbral 3/5 y ley normal con mayoría simple.
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 8080).expect("Simulación MEX");
+    sim.state.day = sim.state.president.next_election_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+
+    let clauses = sim.state.laws[0].clauses.clone();
+    let norm_bill = sim
+        .submit_bill_v2(
+            None,
+            "Ley de Incentivos Digitales",
+            "economia",
+            "Fomento tecnológico",
+            clauses.clone(),
+            LawType::Normal,
+            VotingThreshold::SimpleMajority,
+        )
+        .expect("Proyecto normal");
+    assert_eq!(norm_bill.law_type, LawType::Normal);
+    assert_eq!(norm_bill.voting_threshold, VotingThreshold::SimpleMajority);
+
+    let const_bill = sim
+        .submit_bill_v2(
+            None,
+            "Reforma Constitucional del Agua",
+            "ambiente",
+            "Garantía hídrica nacional",
+            clauses,
+            LawType::Constitutional,
+            VotingThreshold::ThreeFifths,
+        )
+        .expect("Proyecto constitucional");
+    assert_eq!(const_bill.law_type, LawType::Constitutional);
+    assert_eq!(const_bill.voting_threshold, VotingThreshold::ThreeFifths);
+    assert!(const_bill.requires_supermajority);
+}
+
+#[test]
+fn parliament_auto_dissolves_on_election_start_day() {
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 5511).expect("Simulación MEX");
+
+    // Constituir el parlamento en el día 30.
+    sim.state.day = 29;
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+    assert!(sim.state.parties.iter().any(|p| p.lower_seats > 0));
+
+    let next_start = sim.state.president.parliament_election_start_day;
+    let next_vote = sim.state.president.next_election_day;
+    assert_eq!(next_vote.saturating_sub(next_start), 30);
+
+    // Agregar un proyecto activo para comprobar que se archiva al disolver.
+    let clauses = sim.state.laws[0].clauses.clone();
+    let _ = sim
+        .submit_bill(
+            None,
+            "Proyecto temporal",
+            "economia",
+            "Debe archivarse al iniciar elecciones",
+            clauses,
+            false,
+        )
+        .expect("Crear proyecto");
+    assert!(!sim.state.active_bills.is_empty());
+
+    // Avanzar al día de inicio de elecciones parlamentarias.
+    sim.state.day = next_start.saturating_sub(1);
+    sim.tick(0.5);
+    assert!(sim.state.parliament_dissolved);
+    assert!(sim.state.active_bills.is_empty());
+    assert!(sim.state.parties.iter().all(|p| p.lower_seats == 0 && p.upper_seats == 0));
+    assert!(sim.state.deputy_slate.election_active);
+}
+
+#[test]
+fn presidential_ticket_and_vice_president_election_flow() {
+    let json = sample_country_json("ARG");
+    let mut sim = PoliticalSimulation::new_country("ARG", &json, 9090).expect("Simulación ARG");
+
+    let ticket = sim.get_presidential_ticket();
+    assert!(ticket.pool.len() >= 2);
+
+    let p_id = ticket.pool[0].id;
+    let p_name = ticket.pool[0].full_name.clone();
+    let vp_id = ticket.pool[1].id;
+    let vp_name = ticket.pool[1].full_name.clone();
+
+    // No se puede asignar la misma persona a Presidente y Vicepresidente.
+    let _ = sim
+        .set_presidential_candidate("president", p_id)
+        .expect("Elegir presidente");
+    assert!(sim.set_presidential_candidate("vice_president", p_id).is_err());
+
+    let updated = sim
+        .set_presidential_candidate("vice_president", vp_id)
+        .expect("Elegir vicepresidente");
+    assert_eq!(updated.president_candidate_id, Some(p_id));
+    assert_eq!(updated.vice_president_candidate_id, Some(vp_id));
+    assert_eq!(updated.mode, "manual");
+
+    // Garantizar que el partido jugador gane la elección presidencial.
+    let player_id = sim.state.player_party_id.clone();
+    sim.apply_national_support_delta(&player_id, 60.0);
+
+    sim.state.day = sim.state.president.presidential_election_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+
+    assert_eq!(sim.state.president.leader.full_name, p_name);
+    assert_eq!(
+        sim.state
+            .president
+            .vice_president
+            .as_ref()
+            .map(|v| v.full_name.as_str()),
+        Some(vp_name.as_str())
+    );
+}
+
+#[test]
+fn real_law_catalog_categories_and_svg_icons_are_complete() {
+    use crate::models::law_category_catalog;
+    use crate::simulation::law_catalog::real_law_catalog;
+    use crate::svg_portrait::build_category_icon_svg;
+
+    let cats = law_category_catalog();
+    assert_eq!(cats.len(), 7);
+    let catalog = real_law_catalog();
+    assert_eq!(catalog.len(), 21);
+
+    for cat in &cats {
+        let count = catalog.iter().filter(|l| l.category == cat.id).count();
+        assert_eq!(count, 3, "Categoría {} debe tener 3 leyes reales", cat.id);
+        let svg = build_category_icon_svg(&cat.id, 48);
+        assert!(svg.starts_with("<svg") && svg.ends_with("</svg>"));
+        assert!(cat.icon_uri.starts_with("svg://cat/"));
+    }
+}
+
+#[test]
+fn dialogue_txt_override_and_placeholder_substitution_work() {
+    use crate::simulation::dialogues::{render_dialogue_line, set_dialogue_txt_override};
+
+    set_dialogue_txt_override(
+        "robo",
+        "PROPONENTE|approve|Prueba TXT de {nombre} ({partido}) sobre {ley} PIB {pib} Ing {ingresos}",
+    );
+    let (stance, line) = render_dialogue_line(
+        "robo",
+        "PROPONENTE",
+        "Ana Ruiz",
+        "PRT",
+        "Ley Penal",
+        "Robo",
+        "+0.40%",
+        "+1.20%",
+        0,
+    );
+    assert_eq!(stance, "approve");
+    assert!(line.contains("Ana Ruiz") && line.contains("Ley Penal") && line.contains("+0.40%"));
+}
+
+#[test]
+fn drafting_committee_schedule_and_same_day_discussion_apply_real_impacts() {
+    use crate::models::LawDraftStatus;
+
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 7777).expect("Simulación MEX");
+
+    // 1. Verificar indicadores reales poblados.
+    assert!(sim.state.indicators.gdp_billion_usd > 100.0);
+    assert!(sim.state.indicators.gdp_per_capita_usd > 1000.0);
+    assert!(sim.state.indicators.annual_revenue_b > 10.0);
+
+    // 2. Celebrar elección inicial para constituir el Parlamento y asignar puestos.
+    sim.state.day = sim.state.president.next_election_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+    assert_eq!(sim.state.committees.len(), 6);
+
+    let player_id = sim.state.player_party_id.clone();
+    let members = sim.party_members(&player_id);
+    assert!(!members.is_empty());
+    let drafter_id = members[0].id;
+
+    // 3. Encargar redacción (no instantánea) de una ley real de PIB.
+    let task = sim
+        .assign_law_draft("pib_infraestructura", drafter_id)
+        .expect("Asignar redacción");
+    assert_eq!(task.status, LawDraftStatus::Drafting);
+    assert!(task.total_days >= 7);
+
+    // 4. Avanzar los días necesarios hasta que termine la redacción.
+    for _ in 0..=task.total_days {
+        sim.advance_drafts_one_day(sim.state.day + 1);
+        sim.state.day += 1;
+    }
+    let ready = sim
+        .state
+        .law_drafts
+        .iter()
+        .find(|d| d.id == task.id)
+        .expect("Borrador presente");
+    assert_eq!(ready.status, LawDraftStatus::Ready);
+
+    // 5. Agendar para hoy y comprobar que abre la discusión pausando el reloj el mismo día.
+    let gdp_before = sim.state.indicators.gdp_billion_usd;
+    let _ = sim
+        .schedule_draft_presentation(task.id, sim.state.day, drafter_id)
+        .expect("Agendar hoy");
+    assert!(sim.state.paused);
+    let sess = sim
+        .state
+        .active_discussion
+        .as_ref()
+        .expect("Discusión abierta");
+    assert!(!sess.lines.is_empty());
+
+    // 6. Intervenir con datos y votar; forzar mayoría para comprobar impacto real en PIB.
+    let _ = sim.discussion_intervene("data").expect("Defender con datos");
+    if let Some(p) = sim.state.parties.iter_mut().find(|p| p.id == player_id) {
+        p.lower_seats = 400;
+    }
+    let _ = sim.discussion_intervene("concession").expect("Concesión");
+    let voted = sim.discussion_intervene("vote").expect("Votar");
+    assert!(voted.resolved);
+    if voted.approved {
+        assert!(sim.state.indicators.gdp_billion_usd != gdp_before);
+    }
+    sim.close_resolved_discussion();
+    assert!(sim.state.active_discussion.is_none());
+}
+
 

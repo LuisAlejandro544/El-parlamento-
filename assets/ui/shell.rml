@@ -25,6 +25,7 @@
                 <img id="sec-mini-bottom" class="bottom-sec-avatar" src="svg://mini/1/Masculine/40/%23235382/56"/>
                 <button id="nav-world_map" class="btn-tab btn-navy-alt">Mapa</button>
                 <button id="nav-party" class="btn-tab btn-navy-alt">Partido</button>
+                <button id="nav-calendar" class="btn-tab btn-navy-alt">Calendario</button>
                 <button id="nav-parliament" class="btn-tab btn-navy-alt">Congreso</button>
                 <button id="nav-laws" class="btn-tab btn-navy-alt">Leyes</button>
                 <button id="nav-presidency" class="btn-tab btn-navy-alt">Ejecutivo</button>

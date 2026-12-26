@@ -5,6 +5,7 @@
         <div id="ca-election-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Selección de candidatos a diputados</div>
         <div id="ca-mode-label" class="text-sm flex-shrink-0" style="font-weight: bold; color: #235382;">Modo: Automático</div>
         <div id="ca-quota-summary" class="text-sm flex-shrink-0" style="font-weight: bold; color: #B76E22;">0 / 0 candidatos</div>
+        <button id="ca-btn-pres-ticket" class="btn-plum btn-sm btn-nowrap">Fórmula Pres.</button>
     </div>
 
     <div class="row-stretch screen-pad">

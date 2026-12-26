@@ -19,7 +19,7 @@ C++ nativo (native_ui/ -> libpulso_native_ui.so)
   │  Cola thread-safe JNI -> hilo gráfico; snapshot lock-free para FreezeWatchdog; prioriza <filesDir>/mods/ui/
   ▼  C ABI (`native_ui/include/pulso_ffi.h` <-> `rust_core/src/ffi/`)
 Rust 1.101.0 (rust_core/ -> libpulso_civico_core.so)
-     Simulación política (`simulation/`, incluye `elections.rs`) + Lua 5.5.1 (mlua vendored)
+     Simulación política (`simulation/`: 11 módulos incl. `law_catalog.rs`, `drafting.rs`, `dialogues.rs`, `speeches.rs`, `elections.rs`, `legislation.rs`) + Lua 5.5.1 (mlua vendored)
      `character_appearance.rs` (fuente única 1:1 para retratos SVG enriquecidos y avatares 3D low-poly)
      Caché binaria `map_cache.rs` (PCGM/PCGP/PCGB) sobre `<cacheDir>`
      Renderizador 3D .glb dual (mapa y parlamento):
@@ -39,11 +39,14 @@ Rust 1.101.0 (rust_core/ -> libpulso_civico_core.so)
    - `rml_ui.{vert,tex.frag,col.frag}` <-> `UiPushConstants` (`rml_render_vk11.cpp`): **72 bytes** (`transform` 64 B + `translate` 8 B).
 4. **Símbolos SPIR-V (`generated_spv.h`):** `CMakeLists.txt` compila los 5 shaders con `--target-env=vulkan1.1` y genera `kSpvMapGlbVert`, `kSpvMapGlbFrag`, `kSpvRmlUiVert`, `kSpvRmlUiTexFrag` y `kSpvRmlUiColFrag` (con `*_Size`).
 5. **RenderPass estable en swapchain:** `VulkanContext::DestroySwapchainResources()` conserva `m_render_pass` entre recreaciones de swapchain (solo se destruye en `VulkanContext::Destroy()`) para no invalidar pipelines de `RmlRenderVK11`, `GlbMapVulkanRenderer` ni `ChamberVulkanRenderer`.
-6. **IDs RML <-> C++:** los atributos `id="..."` de `assets/ui/shell.rml` y las 12 pantallas en `assets/ui/screens/*.rml` (incluye `candidates_screen.rml`, `loading_screen.rml` y `console_screen.rml`) están enlazados en los módulos del controlador (`app_controller.cpp`, `app_fonts_storage.cpp`, `app_screens_lobby.cpp`, `app_screens_game.cpp`).
+6. **IDs RML <-> C++:** los atributos `id="..."` de `assets/ui/shell.rml` y las 16 pantallas en `assets/ui/screens/*.rml` (incluye `laws_screen.rml`, `law_drafts_screen.rml`, `law_discussion_screen.rml`, `calendar_screen.rml`, `candidates_screen.rml`, `presidential_ticket_screen.rml`, `loading_screen.rml` y `console_screen.rml`) están enlazados en los módulos del controlador (`app_controller.cpp`, `app_fonts_storage.cpp`, `app_screens_lobby.cpp`, `app_screens_game.cpp`).
 7. **Capas del mapa político:** `map_renderer.rs` y `map_renderer_vk.rs` esperan `"leader"`, `"political"` o `"player_heatmap"`.
 8. **Regiones 3D interactivas:** `new_game`/`world_map` usan `<div id="map-viewport-slot" class="map-canvas-slot"/>` y `parliament` usa `<div id="chamber-viewport-slot" class="map-canvas-slot"/>` (con **muñecos 3D low-poly** nativos en cada curul presente; las sillas ausentes quedan vacías).
    - Layouts parlamentarios: `"semicircle"`, `"benches"`, `"tiered_rows"`, `"council"` (derivados de `CountryMeta.government_type` / `chamber_layout`, con selector manual en barra superior).
-   - Los retratos `.svg` enriquecidos (LunaSVG 3.2.1) se usan en tarjetas 2D (incluida `candidates_screen.rml`) y comparten exactamente `CharacterAppearance` con el muñeco 3D.
+   - Los retratos `.svg` enriquecidos (LunaSVG 3.2.1) se usan en tarjetas 2D (incluidas `candidates_screen.rml` y `presidential_ticket_screen.rml`) y comparten exactamente `CharacterAppearance` con el muñeco 3D; los iconos de las 7 categorías de ley usan `svg://cat/{id}/{size}`.
+   - **Calendario, disolución y elecciones:** el juego inicia con Parlamento disuelto (`next_election_day = 30`, `parliament_election_start_day = 0`, `presidential_election_day = 30`). En cada ciclo futuro, `parliament_election_start_day` disuelve automáticamente el Parlamento y abre `deputy_slate`. Las elecciones presidenciales usan `PresidentialTicket` (Presidente y Vicepresidente si `CountryMeta.has_vice_president == true`).
+   - **Leyes reales (21), redacción, comisiones y debate `.txt`:** `CountryIndicators` añade PIB, PIB per cápita, ingresos, gasto, presupuesto, robo, homicidios, migración y democracia. `law_catalog.rs` define 21 leyes (7 categorías × 3); `drafting.rs` gestiona redacción no instantánea, 6 puestos de comisión, agenda y debate el mismo día con posturas `approve`/`reject`/`abstain`/`free_vote` y prórroga única opcional; `dialogues.rs` lee 8 archivos `.txt` (`assets/data/dialogues/*.txt` sobrescribibles desde `<filesDir>/mods/dialogues/`).
+   - **ABI FFI:** 88 exports `pulso_*` sincronizados 1:1 entre `rust_core/src/ffi/` y `native_ui/include/pulso_ffi.h`.
    - GLES3 convierte a origen inferior-izquierdo (`gl_y = m_height - r.y - r.h`).
    - Vulkan 1.1 usa origen superior-izquierdo directo (`r.x, r.y, r.w, r.h`) y matriz `perspective_rh` con `proj.y_axis.y *= -1.0`.
 9. **Khronos Vulkan Validation Layers:** `libVkLayer_khronos_validation.so` requiere **Android API 26+**. `VulkanContext::CreateInstance` verifica `android_get_device_api_level() >= 26` y `vkEnumerateInstanceLayerProperties` antes de activarla.
@@ -51,7 +54,7 @@ Rust 1.101.0 (rust_core/ -> libpulso_civico_core.so)
     - `<filesDir>/saves/autosave.json` (estado completo Rust JSON)
     - `<filesDir>/graphics_settings.json` (`renderer`: `"gles3"|"vulkan"`, `vulkan_validation`: `bool`, `fps_limit`: `30|60|120`, `font_size`: `"small"|"medium"|"large"`)
     - `<filesDir>/last_crash.log` (escrito por `CrashGuard`/`FreezeWatchdog`/`PulsoApplication` y consumido al reabrir)
-    - `<filesDir>/mods/lua_scripts/` y `<filesDir>/mods/ui/`
+    - `<filesDir>/mods/lua_scripts/`, `<filesDir>/mods/ui/` y `<filesDir>/mods/dialogues/`
 
 ## Caché regenerable en `<cacheDir>`
 

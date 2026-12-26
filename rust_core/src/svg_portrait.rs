@@ -432,3 +432,111 @@ pub fn build_mini_person_svg(
         lip = ap.lip_hex,
     )
 }
+
+/// Genera un icono SVG plano y nítido (compatible con LunaSVG 3.2.1) para cada categoría de ley real.
+pub fn build_category_icon_svg(category: &str, size: u32) -> String {
+    let sz = size.clamp(24, 256);
+    let (bg, border, body) = match category.trim().to_lowercase().as_str() {
+        "robo" => (
+            "#2B2118",
+            "#E08A3C",
+            concat!(
+                r##"<rect x="17" y="29" width="30" height="22" rx="4" fill="#E08A3C"/>"##,
+                r##"<path d="M23,29 V22 C23,16.5 27,13 32,13 C37,13 41,16.5 41,22" fill="none" stroke="#F4D3AE" stroke-width="4" stroke-linecap="round"/>"##,
+                r##"<circle cx="32" cy="39" r="3.4" fill="#2B2118"/>"##,
+                r##"<rect x="30.3" y="40" width="3.4" height="6.2" rx="1.2" fill="#2B2118"/>"##,
+                r##"<line x1="40" y1="18" x2="49" y2="12" stroke="#F26B5B" stroke-width="3" stroke-linecap="round"/>"##
+            ),
+        ),
+        "asesinato" => (
+            "#2E1719",
+            "#D95353",
+            concat!(
+                r##"<path d="M32,10 L50,18 V32 C50,43 42,50.5 32,54 C22,50.5 14,43 14,32 V18 Z" fill="#D95353"/>"##,
+                r##"<path d="M32,16 L44,21.5 V31.5 C44,39.5 38.5,45 32,48 C25.5,45 20,39.5 20,31.5 V21.5 Z" fill="#2E1719"/>"##,
+                r##"<rect x="29.5" y="22" width="5" height="14" rx="2" fill="#FDE8E8"/>"##,
+                r##"<circle cx="32" cy="41.5" r="2.8" fill="#FDE8E8"/>"##
+            ),
+        ),
+        "pib" => (
+            "#162822",
+            "#3FB68B",
+            concat!(
+                r##"<rect x="14" y="39" width="8" height="13" rx="2" fill="#2B7A5E"/>"##,
+                r##"<rect x="27" y="31" width="8" height="21" rx="2" fill="#369A76"/>"##,
+                r##"<rect x="40" y="22" width="8" height="30" rx="2" fill="#4AD29E"/>"##,
+                r##"<polyline points="14,32 28,23 36,26 48,14" fill="none" stroke="#E8FBF3" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>"##,
+                r##"<polygon points="41,13 51,11 49,21" fill="#E8FBF3"/>"##
+            ),
+        ),
+        "inmigracion" => (
+            "#152533",
+            "#4A9FE0",
+            concat!(
+                r##"<circle cx="32" cy="32" r="19" fill="none" stroke="#4A9FE0" stroke-width="3.5"/>"##,
+                r##"<ellipse cx="32" cy="32" rx="9" ry="19" fill="none" stroke="#4A9FE0" stroke-width="2.4"/>"##,
+                r##"<line x1="13" y1="32" x2="51" y2="32" stroke="#4A9FE0" stroke-width="2.2"/>"##,
+                r##"<polyline points="18,22 10,26 18,30" fill="none" stroke="#E5F3FF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>"##,
+                r##"<line x1="12" y1="26" x2="29" y2="26" stroke="#E5F3FF" stroke-width="2.8" stroke-linecap="round"/>"##,
+                r##"<polyline points="46,34 54,38 46,42" fill="none" stroke="#E5F3FF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>"##,
+                r##"<line x1="35" y1="38" x2="52" y2="38" stroke="#E5F3FF" stroke-width="2.8" stroke-linecap="round"/>"##
+            ),
+        ),
+        "representacion" => (
+            "#1D2136",
+            "#7B8CEB",
+            concat!(
+                r##"<rect x="13" y="30" width="38" height="22" rx="4" fill="#4C5EB8"/>"##,
+                r##"<rect x="20" y="34" width="24" height="4" rx="2" fill="#1D2136"/>"##,
+                r##"<rect x="23" y="12" width="18" height="21" rx="2" fill="#EEF1FF"/>"##,
+                r##"<polyline points="27,22 30.8,26 37.5,18" fill="none" stroke="#3B55C4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>"##,
+                r##"<rect x="18" y="42" width="28" height="3.5" rx="1.5" fill="#9AA9F5"/>"##
+            ),
+        ),
+        "inflacion" => (
+            "#301F1A",
+            "#EE7A4B",
+            concat!(
+                r##"<circle cx="24" cy="36" r="10.5" fill="#EE7A4B"/>"##,
+                r##"<circle cx="24" cy="36" r="6.8" fill="none" stroke="#FFF1EA" stroke-width="2"/>"##,
+                r##"<polyline points="17,19 29,25 38,18 50,28" fill="none" stroke="#FFD6C2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>"##,
+                r##"<polygon points="44,29 52,30 51,21" fill="#FFD6C2"/>"##,
+                r##"<path d="M41,37 C46,41 48,45.5 48,48.5 C48,52 45,54 41.5,54 C38,54 35,51.5 35,48.2 C35,44.8 38.5,41.2 41,37 Z" fill="#F25C43"/>"##
+            ),
+        ),
+        "impuestos" => (
+            "#2B2616",
+            "#DFBA4F",
+            concat!(
+                r##"<rect x="17" y="11" width="30" height="42" rx="4" fill="#3B331D" stroke="#DFBA4F" stroke-width="2.8"/>"##,
+                r##"<line x1="25" y1="39" x2="39" y2="23" stroke="#FFF4CE" stroke-width="3.2" stroke-linecap="round"/>"##,
+                r##"<circle cx="25.5" cy="24.5" r="3.4" fill="#DFBA4F"/>"##,
+                r##"<circle cx="38.5" cy="37.5" r="3.4" fill="#DFBA4F"/>"##,
+                r##"<line x1="23" y1="46" x2="41" y2="46" stroke="#BFA043" stroke-width="2.5" stroke-linecap="round"/>"##
+            ),
+        ),
+        _ => (
+            "#1B2633",
+            "#5B86B2",
+            concat!(
+                r##"<rect x="16" y="14" width="32" height="36" rx="4" fill="#2A3E54" stroke="#7EA7D1" stroke-width="2.6"/>"##,
+                r##"<line x1="23" y1="24" x2="41" y2="24" stroke="#DCEBFF" stroke-width="2.8" stroke-linecap="round"/>"##,
+                r##"<line x1="23" y1="32" x2="41" y2="32" stroke="#DCEBFF" stroke-width="2.8" stroke-linecap="round"/>"##,
+                r##"<line x1="23" y1="40" x2="35" y2="40" stroke="#9FC2E6" stroke-width="2.8" stroke-linecap="round"/>"##
+            ),
+        ),
+    };
+    format!(
+        concat!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{sz}" height="{sz}" viewBox="0 0 64 64">"##,
+            r##"<rect x="2" y="2" width="60" height="60" rx="14" fill="{bg}" stroke="{border}" stroke-width="3"/>"##,
+            "{body}",
+            r##"</svg>"##
+        ),
+        sz = sz,
+        bg = bg,
+        border = border,
+        body = body,
+    )
+}
+

@@ -175,9 +175,13 @@ private:
     void RefreshWorldMapScreen();
     void RefreshPartySetupScreen();
     void RefreshPartyScreen();
+    void RefreshCalendarScreen();
     void RefreshParliamentScreen();
     void RefreshCandidatesScreen();
+    void RefreshPresidentialTicketScreen();
     void RefreshLawsScreen();
+    void RefreshLawDraftsScreen();
+    void RefreshLawDiscussionScreen();
     void RefreshPresidencyScreen();
     void RefreshSettingsScreen();
     void RefreshConsoleScreen();
@@ -194,12 +198,8 @@ private:
     void FoundCustomParty();
     void StartCountryAndOpenSetup(const std::string& country_id);
     void EnterNewGameWorld(const std::string& tip);
-    void LoadNewBillCategory(const std::string& category);
-    void OpenReformLaw(const nlohmann::json& law_obj);
-    void RebuildLawClausesUI();
-    void UpdateLawPreview();
-    void SubmitCurrentBill();
     void UpdateWorldMapInspector(const nlohmann::json& pick_obj);
+    void PopulateCalendarSpeechTargets();
     void SyncChamberFromEngine();
     void UpdateChamberSeatInspector(const nlohmann::json& pick_obj);
 
@@ -224,6 +224,7 @@ private:
     std::string ReadAssetText(const std::string& rel_path) const;
     std::vector<uint8_t> ReadAssetBytes(const std::string& rel_path) const;
     void RefreshSummaryCache();
+    void LoadDialogueTxtOverrides();
     void AdvanceSimulationTick(float delta_sec);
 
     Rml::Element* El(const std::string& id) const;
@@ -310,7 +311,17 @@ private:
     std::string m_selected_state_id;
     nlohmann::json m_summary = nlohmann::json::object();
     nlohmann::json m_ideologies = nlohmann::json::array();
+    nlohmann::json m_media_outlets = nlohmann::json::array();
+    nlohmann::json m_voting_thresholds = nlohmann::json::array();
+    nlohmann::json m_law_categories = nlohmann::json::array();
+    nlohmann::json m_law_catalog = nlohmann::json::array();
     nlohmann::json m_playable_jsons = nlohmann::json::object();
+
+    // Estado del calendario y discursos en medios
+    int64_t m_calendar_month_offset = 0;
+    uint64_t m_calendar_selected_day = 1;
+    bool m_calendar_day_initialized = false;
+    std::string m_calendar_action_kind = "encourage_vote";
 
     std::string m_setup_selected_party_id;
     int m_setup_custom_seed = 40271;
@@ -321,8 +332,15 @@ private:
 
     std::string m_editing_base_law_id;
     std::string m_editing_category = "economia";
+    std::string m_editing_law_type = "normal";
+    std::string m_editing_voting_threshold = "absolute_majority";
     std::vector<ClauseState> m_editing_clauses;
     bool m_updating_law_form = false;
+    std::string m_selected_law_category = "all";
+    int64_t m_selected_drafter_id = 0;
+    int64_t m_selected_committee_member_id = 0;
+    int64_t m_selected_presenter_id = 0;
+    bool m_last_discussion_active = false;
 
     int m_map_pointer_id = -1;
     float m_map_down_x = 0.0f;

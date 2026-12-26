@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: PIB
+PROPONENTE|approve|{ley} busca expandir la capacidad productiva con un efecto estimado de {pib} en el PIB.
+ALIADO|approve|{partido} apoya {ley} porque genera empleo formal y eleva el PIB per cápita.
+OPOSICION|reject|{partido} advierte que {ley} podría presionar las cuentas fiscales ({ingresos}) si falla el crecimiento.
+INDECISO|abstain|Vemos potencial en {ley}, pero evaluamos el equilibrio entre crecimiento e inflación.
+PROPONENTE_DATA|approve|La infraestructura y la productividad multiplican el retorno fiscal en menos de tres años ({ingresos}).
+PROPONENTE_CONCESSION|approve|Ajustamos el calendario de desembolsos de {ley} a metas reales de crecimiento del PIB.
+PROPONENTE_NATION|approve|Sin crecimiento sostenido no hay presupuesto social; respaldemos {ley} por el futuro del país.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: PIB).

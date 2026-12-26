@@ -20,17 +20,57 @@ impl PoliticalSimulation {
         clauses: Vec<LawClause>,
         supermajority_required: bool,
     ) -> Result<ActiveBill, String> {
+        let law_type = if supermajority_required {
+            LawType::Constitutional
+        } else {
+            LawType::Normal
+        };
+        let threshold = if supermajority_required {
+            self.state.country.constitutional_law_threshold
+        } else {
+            self.state.country.normal_law_threshold
+        };
+        self.submit_bill_v2(
+            base_law_id,
+            title,
+            category,
+            summary,
+            clauses,
+            law_type,
+            threshold,
+        )
+    }
+
+    /// Presenta un proyecto especificando tipo jurídico (normal/constitucional) y regla de votación.
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit_bill_v2(
+        &mut self,
+        base_law_id: Option<String>,
+        title: &str,
+        category: &str,
+        summary: &str,
+        clauses: Vec<LawClause>,
+        law_type: LawType,
+        voting_threshold: VotingThreshold,
+    ) -> Result<ActiveBill, String> {
+        if self.state.parliament_dissolved {
+            return Err("El Parlamento está disuelto. Espera a las elecciones para presentar leyes.".to_string());
+        }
         if title.trim().len() < 4 {
             return Err("El título del proyecto debe tener al menos 4 caracteres.".to_string());
         }
         let eval = self.lua.evaluate_law(category, &clauses);
         let player_id = self.state.player_party_id.clone();
+        let supermajority_required =
+            voting_threshold.is_qualified() || law_type == LawType::Constitutional;
 
         let mut bill = ActiveBill {
             id: format!("BILL_{}", alloc_id(&mut self.state.next_id)),
             base_law_id,
             title: title.trim().to_string(),
             category: category.to_string(),
+            law_type,
+            voting_threshold,
             summary: summary.trim().to_string(),
             proposer_party_id: player_id,
             stage: BillStage::Committee,
@@ -49,24 +89,36 @@ impl PoliticalSimulation {
             votes_abstain: 0,
             chamber_target: self.state.country.lower_house_name.clone(),
             legislator_votes: Vec::new(),
-            last_resolution_note: "Ingresado en mesa de comisiones parlamentarias.".to_string(),
+            last_resolution_note: format!(
+                "Ingresado ({}) · Regla: {}.",
+                law_type.label(),
+                voting_threshold.label()
+            ),
         };
         bill.projected_yes_pct = self.estimate_bill_support(&bill);
         let proposer = bill.proposer_party_id.clone();
         let bill_ideo = bill.ideology;
         self.state.active_bills.push(bill.clone());
         // Presentar un proyecto alinea o tensa las relaciones según afinidad ideológica.
-        self.shift_relations_by_ideology_event(&proposer, &bill_ideo, 0.06);
+        let rel_weight = if law_type == LawType::Constitutional { 0.10 } else { 0.06 };
+        self.shift_relations_by_ideology_event(&proposer, &bill_ideo, rel_weight);
         self.push_news(
             "Parlamento",
-            format!("Nuevo proyecto ingresado: {}", bill.title),
-            format!("Apoyo proyectado inicial: {:.0}%.", bill.projected_yes_pct),
+            format!("Nuevo proyecto ({}) ingresado: {}", law_type.label(), bill.title),
+            format!(
+                "Regla: {} · Apoyo proyectado inicial: {:.0}%.",
+                voting_threshold.label(),
+                bill.projected_yes_pct
+            ),
         );
         Ok(bill)
     }
 
     /// Adelanta inmediatamente la etapa de un proyecto para pruebas o sesiones extraordinarias.
     pub fn force_advance_bill(&mut self, bill_id: &str) -> Result<ActiveBill, String> {
+        if self.state.parliament_dissolved {
+            return Err("El Parlamento está disuelto. No hay sesiones activas.".to_string());
+        }
         let idx = self
             .state
             .active_bills
@@ -159,13 +211,20 @@ impl PoliticalSimulation {
             }
             BillStage::RollCallVote => {
                 let (yes, no, abs, roll_call) = self.run_parliament_roll_call(&self.state.active_bills[idx]);
-                let ratio_needed = if self.state.active_bills[idx].supermajority_required {
-                    self.state.country.supermajority_ratio
-                } else {
-                    0.5001
-                };
-                let valid = (yes + no).max(1) as f32;
-                let approved = (yes as f32 / valid) >= ratio_needed;
+                let total_seats: u32 = self.state.parties.iter().map(|p| p.lower_seats).sum();
+                let threshold = self.state.active_bills[idx].voting_threshold;
+                let law_type = self.state.active_bills[idx].law_type;
+                let req = threshold.required_votes(
+                    total_seats.max(yes + no),
+                    (yes + no).max(1),
+                    self.state.country.supermajority_ratio,
+                );
+                let approved = threshold.is_approved(
+                    yes,
+                    no,
+                    total_seats,
+                    self.state.country.supermajority_ratio,
+                );
 
                 let mut bill = self.state.active_bills.remove(idx);
                 bill.votes_yes = yes;
@@ -176,10 +235,14 @@ impl PoliticalSimulation {
                 if approved {
                     bill.stage = BillStage::PresidentialDesk;
                     bill.days_in_stage = 0;
-                    bill.last_resolution_note = format!("Aprobada ({yes} sí / {no} no / {abs} abst). Enviada a Presidencia.");
+                    bill.last_resolution_note = format!(
+                        "Aprobada ({}) — {} ({yes} sí / {no} no / {abs} abst, req. {req}). Enviada a Presidencia.",
+                        law_type.label(),
+                        threshold.label()
+                    );
                     self.push_news(
                         "Parlamento",
-                        format!("Aprobada en pleno: {}", bill.title),
+                        format!("Aprobada en pleno ({}): {}", law_type.label(), bill.title),
                         bill.last_resolution_note.clone(),
                     );
                     if auto_exec {
@@ -194,10 +257,14 @@ impl PoliticalSimulation {
                     false
                 } else {
                     bill.stage = BillStage::Rejected;
-                    bill.last_resolution_note = format!("Rechazada en pleno ({yes} sí / {no} no / {abs} abst).");
+                    bill.last_resolution_note = format!(
+                        "Rechazada ({}) — {} ({yes} sí / {no} no / {abs} abst, req. {req}).",
+                        law_type.label(),
+                        threshold.label()
+                    );
                     self.push_news(
                         "Parlamento",
-                        format!("Rechazada: {}", bill.title),
+                        format!("Rechazada ({}): {}", law_type.label(), bill.title),
                         bill.last_resolution_note.clone(),
                     );
                     self.state.past_bills.push(bill);
@@ -249,12 +316,15 @@ impl PoliticalSimulation {
         self.state.president.approval_rating = (self.state.president.approval_rating + bill.approval_impact * 0.45).clamp(12.0, 90.0);
         self.apply_national_support_delta(&bill.proposer_party_id, bill.approval_impact * 0.32);
         // Promulgar una ley refuerza alianzas afines y tensiona seriamente a la oposición ideológica.
-        self.shift_relations_by_ideology_event(&bill.proposer_party_id, &bill.ideology, 0.14);
+        let enact_weight = if bill.law_type == LawType::Constitutional { 0.20 } else { 0.14 };
+        self.shift_relations_by_ideology_event(&bill.proposer_party_id, &bill.ideology, enact_weight);
 
         if let Some(base_id) = &bill.base_law_id {
             if let Some(existing) = self.state.laws.iter_mut().find(|l| l.id == *base_id) {
                 existing.version += 1;
                 existing.title = bill.title.clone();
+                existing.law_type = bill.law_type;
+                existing.voting_threshold = bill.voting_threshold;
                 existing.summary = bill.summary.clone();
                 existing.author_party_id = bill.proposer_party_id.clone();
                 existing.ideology = bill.ideology;
@@ -270,6 +340,8 @@ impl PoliticalSimulation {
                 id: format!("LAW_{}", alloc_id(&mut self.state.next_id)),
                 title: bill.title.clone(),
                 category: bill.category.clone(),
+                law_type: bill.law_type,
+                voting_threshold: bill.voting_threshold,
                 summary: bill.summary.clone(),
                 version: 1,
                 enacted_year: self.state.start_year + (self.state.day / 365) as u32,
@@ -285,7 +357,7 @@ impl PoliticalSimulation {
         }
         self.push_news(
             "Ley en vigor",
-            format!("Promulgada: {}", bill.title),
+            format!("Promulgada ({}): {}", bill.law_type.label(), bill.title),
             format!("Fiscal {:+.2}% PIB | Crecimiento {:+.2}% | Aprobación {:+.1}%", bill.fiscal_impact_gdp_pct, bill.growth_impact, bill.approval_impact),
         );
     }
@@ -372,6 +444,7 @@ impl PoliticalSimulation {
         (yes_total, no_total, abs_total, sample_votes)
     }
 
+    #[allow(dead_code)]
     pub(super) fn seed_initial_bill(&mut self) {
         if let Some(first_law) = self.state.laws.first().cloned() {
             let mut clauses = first_law.clauses.clone();

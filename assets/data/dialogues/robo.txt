@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Robo
+PROPONENTE|approve|{ley} ataca de frente el robo urbano y comercial con recursos focalizados ({ingresos}).
+ALIADO|approve|Los comercios y familias exigen resultados; {partido} vota a favor de frenar los robos.
+OPOSICION|reject|Aumentar penas sin reformar policías solo satura cárceles. {partido} no acompaña {ley} tal como está.
+INDECISO|abstain|Queremos ver metas medibles de reducción de robos antes de comprometer el voto de {partido}.
+PROPONENTE_DATA|approve|La evidencia comparada muestra caídas sostenidas del robo cuando hay vigilancia y trazabilidad como en {ley}.
+PROPONENTE_CONCESSION|approve|Incluimos auditorías civiles y capacitación policial dentro del dictamen de {ley}.
+PROPONENTE_NATION|approve|La seguridad patrimonial es condición básica para crecer ({pib}); votemos pensando en las familias.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Robo).

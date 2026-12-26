@@ -54,28 +54,9 @@
             </div>
 
             <div class="scroll-card card">
-                <div class="h3 mb-6">Pronunciar Discurso Público</div>
-                <div class="form-row">
-                    <div class="form-label" style="width: 82dp;">Tema:</div>
-                    <select id="py-topic-opt" class="form-field">
-                        <option value="economia">Economía y Empleo</option>
-                        <option value="social">Salud y Bienestar Social</option>
-                        <option value="seguridad">Seguridad Ciudadana</option>
-                        <option value="ambiente">Transición Energética y Clima</option>
-                        <option value="derechos">Derechos Civiles y Transparencia</option>
-                        <option value="federalismo">Autonomía Estatal/Provincial</option>
-                    </select>
-                </div>
-                <div class="form-row">
-                    <div class="form-label" style="width: 82dp;">Tono:</div>
-                    <select id="py-tone-opt" class="form-field">
-                        <option value="moderado">Tono Moderado</option>
-                        <option value="firme">Tono Firme</option>
-                        <option value="tecnico">Tono Técnico</option>
-                        <option value="emocional">Tono Emocional</option>
-                    </select>
-                </div>
-                <button id="py-btn-speak" class="btn-ochre btn-block mt-4">Emitir Mensaje Nacional</button>
+                <div class="h3 mb-6">Discursos en Medios</div>
+                <div class="text-sm mb-6">Ahora los discursos se programan por día en el Calendario eligiendo radio, TV o redes sociales según el perfil de audiencia (izquierda, centro o derecha).</div>
+                <button id="py-btn-speak" class="btn-ochre btn-block mt-4">Abrir Calendario de Discursos</button>
             </div>
 
             <div id="py-feedback" class="text-feedback mt-4"/>

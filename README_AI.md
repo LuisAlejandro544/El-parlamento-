@@ -3,11 +3,11 @@
 Lee este archivo primero si acabas de entrar al repositorio **Pulso Cívico**.
 
 ## Qué es el proyecto
-Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeabi-v7a`) con mapa mundial 3D interactivo (México, Argentina y Colombia jugables), partidos configurables, Secretario General con **retratos SVG enriquecidos**, **Parlamento 3D** con 4 salas por tipo de gobierno y **muñecos 3D low-poly** sincronizados 1:1 con cada SVG (asistencia real: sillas ausentes vacías), **selección manual o automática de candidatos a diputados**, editor legislativo en Lua 5.5.1, soporte de mods en caliente, **Consola de Logs** en vivo y **pantalla aislada de errores** (`CrashReportActivity`).
+Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeabi-v7a`) con mapa mundial 3D interactivo (México, Argentina y Colombia jugables), partidos configurables, Secretario General con **retratos SVG enriquecidos**, **calendario electoral con discursos en medios** (radio, TV y redes sociales), **Parlamento 3D** que inicia disuelto y se disuelve automáticamente el día de inicio electoral parlamentario, **selección manual o automática de candidatos a diputados**, **elecciones presidenciales con Presidente y Vicepresidente**, **leyes normales/constitucionales con 7 umbrales de votación**, editor legislativo en Lua 5.5.1, soporte de mods en caliente, **Consola de Logs** en vivo y **pantalla aislada de errores** (`CrashReportActivity`).
 
 ## Estado actual de arquitectura
 - **Godot 4.8 fue eliminado por completo** (no buscar `godot_project/` ni `gdext`).
-- **UI:** RmlUi 6.2 en C++ (`native_ui/` + `assets/ui/`, 12 pantallas `.rml` incluyendo `candidates_screen.rml`, `loading_screen.rml` y `console_screen.rml`). Sin WebView.
+- **UI:** RmlUi 6.2 en C++ (`native_ui/` + `assets/ui/`, 16 pantallas `.rml` incluyendo `laws_screen.rml`, `law_drafts_screen.rml`, `law_discussion_screen.rml`, `calendar_screen.rml`, `candidates_screen.rml`, `presidential_ticket_screen.rml`, `loading_screen.rml` y `console_screen.rml`). Sin WebView.
 - **Doble backend gráfico real:**
   - **OpenGL ES 3.0:** Rust `glow` + C++ `RmlRenderGLES3`.
   - **Vulkan 1.1:** Rust `ash 0.38` + C++ `VulkanContext` / `RmlRenderVK11` (shaders GLSL 450 compilados a SPIR-V por NDK `glslc`).
@@ -26,7 +26,10 @@ Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeab
 | Scripts Lua o modding de reglas | `assets/lua_scripts/*.lua` y `rust_core/src/lua_bridge.rs` |
 | Renderizado 3D `.glb` del mapa (GLES3 / Vulkan 1.1) y cachés | `rust_core/src/map_renderer.rs`, `rust_core/src/map_renderer_vk.rs`, `rust_core/src/map_cache.rs`, `native_ui/shaders/*` |
 | Parlamento 3D y muñecos low-poly (salas/piezas Python, escaños, asistencia) | `tools/build_parliament_glb.py`, `tools/build_deputy_glb.py`, `rust_core/src/chamber_{common,renderer,renderer_vk}.rs`, `rust_core/src/ffi/chamber.rs`, `assets/ui/screens/parliament_screen.rml` |
-| Candidatos a diputados (manual / automático) | `rust_core/src/simulation/elections.rs`, `assets/ui/screens/candidates_screen.rml`, `native_ui/src/app_screens_game.cpp` |
+| Calendario y discursos en medios | `rust_core/src/simulation/speeches.rs`, `assets/ui/screens/calendar_screen.rml`, `native_ui/src/app_screens_game.cpp` |
+| Candidatos a diputados y fórmula presidencial (Pres. + VP) | `rust_core/src/simulation/elections.rs`, `assets/ui/screens/candidates_screen.rml`, `assets/ui/screens/presidential_ticket_screen.rml`, `native_ui/src/app_screens_game.cpp` |
+| Leyes reales (21), redacción, comisiones y debate `.txt` | `rust_core/src/simulation/{law_catalog,drafting,dialogues}.rs`, `assets/data/dialogues/*.txt`, `assets/ui/screens/{laws,law_drafts,law_discussion}_screen.rml` |
+| Leyes normales/constitucionales y umbrales de votación | `rust_core/src/models.rs` (`LawType`, `VotingThreshold`), `rust_core/src/simulation/legislation.rs` |
 | Contexto Vulkan 1.1, `VkPipelineCache`, Khronos y RmlUi VK | `native_ui/src/vulkan_context.cpp`, `native_ui/src/rml_render_vk11.cpp`, `native_ui/CMakeLists.txt` |
 | Apariencia compartida 2D/3D, retratos SVG enriquecidos y logos | `rust_core/src/character_appearance.rs`, `rust_core/src/svg_portrait.rs`, `rml_render_gles3.cpp`, `rml_render_vk11.cpp` |
 | Logs, congelamientos y pantalla de error / crash | `native_ui/src/log_manager.cpp`, `native_ui/src/crash_guard.cpp`, `FreezeWatchdog.kt`, `PulsoApplication.kt`, `CrashReportActivity.kt` |

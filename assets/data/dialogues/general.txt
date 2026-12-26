@@ -1,0 +1,14 @@
+# Diálogos parlamentarios generales (moddeable en <filesDir>/mods/dialogues/general.txt)
+# Formato: ROL|POSTURA|texto
+# Placeholders: {nombre}, {partido}, {ley}, {categoria}, {pib}, {ingresos}
+PROPONENTE|approve|Señorías, presento {ley} en materia de {categoria}. Su impacto fiscal proyectado es de {ingresos} y sobre el PIB de {pib}.
+ALIADO|approve|Desde {partido} respaldamos {ley} porque responde a una necesidad real de la ciudadanía.
+OPOSICION|reject|En {partido} rechazamos {ley}: los costos administrativos y el riesgo político no están justificados.
+INDECISO|abstain|Aún existen dudas técnicas sobre la ejecución de {ley}. Pedimos mayores garantías antes de definir el voto.
+PROPONENTE_DATA|approve|Las proyecciones económicas muestran que {ley} mejora el balance ({ingresos}) sin sacrificar estabilidad.
+PROPONENTE_CONCESSION|approve|Aceptamos incorporar controles trimestrales y salvaguardas propuestas por la oposición en {ley}.
+PROPONENTE_NATION|approve|Más allá de colores partidistas, {ley} protege el interés nacional y la estabilidad futura.
+OPOSICION_REBUT|reject|Valoramos el intento, pero {partido} mantiene reservas sobre cómo se financiará {ley}.
+ALIADO_REBUT|approve|Las concesiones fortalecen {ley} y aseguran respaldo responsable en el pleno.
+POSTPONE|abstain|La votación está sumamente cerrada; se solicita pasar a cuarto intermedio para continuar mañana.
+MODERADOR|neutral|Concluida la ronda de intervenciones, se somete {ley} a votación nominal.

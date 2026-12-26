@@ -7,7 +7,9 @@
 use super::{cstr_to_string, string_to_c};
 use crate::models::GenderPresentation;
 use crate::name_gen::generate_person_name;
-use crate::svg_portrait::{build_mini_person_svg, build_party_logo_svg, build_portrait_svg};
+use crate::svg_portrait::{
+    build_category_icon_svg, build_mini_person_svg, build_party_logo_svg, build_portrait_svg,
+};
 use std::os::raw::c_char;
 use std::panic::catch_unwind;
 
@@ -70,6 +72,20 @@ pub unsafe extern "C" fn pulso_generate_party_logo_svg(
         string_to_c(build_party_logo_svg(
             &cstr_to_string(color_hex),
             size.clamp(32, 256) as u32,
+        ))
+    })
+    .unwrap_or_else(|_| string_to_c(String::new()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_generate_category_icon_svg(
+    category: *const c_char,
+    size: i64,
+) -> *mut c_char {
+    catch_unwind(|| {
+        string_to_c(build_category_icon_svg(
+            &cstr_to_string(category),
+            size.clamp(24, 256) as u32,
         ))
     })
     .unwrap_or_else(|_| string_to_c(String::new()))

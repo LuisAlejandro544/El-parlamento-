@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Asesinato
+PROPONENTE|approve|Presentamos {ley} para reducir la tasa de homicidios y fortalecer la investigación penal ({ingresos}).
+ALIADO|approve|La vida es el primer derecho; {partido} respalda {ley} sin dilaciones.
+OPOSICION|reject|{ley} concede facultades excesivas sin suficientes contrapesos judiciales, advierte {partido}.
+INDECISO|abstain|Reconocemos la urgencia contra los homicidios, pero {partido} pide precisar el financiamiento.
+PROPONENTE_DATA|approve|Cada punto menos de violencia impulsa inversión y empleo ({pib}) y reduce el gasto hospitalario.
+PROPONENTE_CONCESSION|approve|Sumamos control judicial obligatorio para toda medida especial contemplada en {ley}.
+PROPONENTE_NATION|approve|Ningún país prospera con impunidad; {ley} es un pacto mínimo por la vida.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Asesinato).

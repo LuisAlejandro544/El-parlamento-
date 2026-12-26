@@ -1135,6 +1135,190 @@ input.range sliderarrowinc {
     text-align: center;
 }
 
+/* =========================================================================
+ * Calendario mensual de 30 días y discursos en medios
+ * ========================================================================= */
+.cal-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4dp;
+    width: auto;
+    min-width: 0;
+}
+
+.cal-week-row {
+    display: flex;
+    flex-direction: row;
+    gap: 4dp;
+    min-width: 0;
+}
+
+.cal-day-btn {
+    display: inline-block;
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    height: 38dp;
+    padding: 4dp 2dp;
+    border-radius: 6dp;
+    border: 1dp #CFC9BC;
+    background-color: #F4F2EC;
+    color: #1E2730;
+    font-size: 13dp;
+    font-weight: bold;
+    text-align: center;
+    line-height: 28dp;
+}
+
+.cal-day-past {
+    background-color: #EBE7DE;
+    color: #8A95A0;
+    border-color: #D9D3C5;
+}
+
+.cal-day-today {
+    background-color: #235382;
+    color: #F7F5F0;
+    border-color: #1F3448;
+}
+
+.cal-day-speech {
+    background-color: #B76E22;
+    color: #F7F5F0;
+    border-color: #8E5419;
+}
+
+.cal-day-campaign {
+    background-color: #2E6F4E;
+    color: #F7F5F0;
+    border-color: #1F4E37;
+}
+
+.cal-day-dissolve {
+    background-color: #633B6B;
+    color: #F7F5F0;
+    border-color: #46284C;
+}
+
+.cal-day-election {
+    background-color: #9B2C2C;
+    color: #F7F5F0;
+    border-color: #6E1E1E;
+}
+
+.cal-day-selected {
+    border: 2dp #1F3448;
+}
+
+.cal-legend {
+    display: block;
+    width: auto;
+    text-align: center;
+    margin-top: 2dp;
+}
+
+.font-sm .cal-day-btn { font-size: 12dp; height: 34dp; line-height: 24dp; }
+.font-lg .cal-day-btn { font-size: 15dp; height: 42dp; line-height: 32dp; }
+
+/* Indicadores reales, iconos SVG de categorías, progreso de redacción y debate (.txt) */
+.cal-day-law {
+    background-color: #2A6478;
+    color: #F7F5F0;
+    border-color: #1B4352;
+}
+
+.cat-icon-sm {
+    width: 24dp;
+    height: 24dp;
+    flex-shrink: 0;
+}
+
+.cat-icon-md {
+    width: 40dp;
+    height: 40dp;
+    flex-shrink: 0;
+}
+
+.cat-filter-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5dp;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.cat-chip-btn {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5dp;
+    padding: 4dp 8dp;
+    height: 32dp;
+    border-radius: 7dp;
+    font-size: 12dp;
+    font-weight: bold;
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    color: #1F3448;
+}
+
+.cat-chip-active {
+    background-color: #235382;
+    border: 1dp #1A3F63;
+    color: #F7F5F0;
+}
+
+.ind-strip {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6dp;
+    flex-shrink: 0;
+}
+
+.ind-chip {
+    background-color: #FFFFFF;
+    border: 1dp #CFC9BC;
+    border-radius: 7dp;
+    padding: 4dp 8dp;
+    font-size: 12dp;
+    color: #1E2730;
+}
+
+.progress-track {
+    display: block;
+    width: auto;
+    height: 10dp;
+    background-color: #DDD7C8;
+    border-radius: 5dp;
+    margin-top: 4dp;
+    margin-bottom: 4dp;
+}
+
+.progress-fill {
+    display: block;
+    height: 10dp;
+    background-color: #2E6F4E;
+    border-radius: 5dp;
+}
+
+.debate-line {
+    display: block;
+    width: auto;
+    background-color: #F4F2EC;
+    border: 1dp #CFC9BC;
+    border-left: 4dp #235382;
+    border-radius: 7dp;
+    padding: 7dp 9dp;
+    margin-bottom: 6dp;
+}
+
+.stance-approve { color: #2E6F4E; font-weight: bold; }
+.stance-reject { color: #9B2C2C; font-weight: bold; }
+.stance-abstain { color: #8E5419; font-weight: bold; }
+.stance-free { color: #633B6B; font-weight: bold; }
+
 /* Regla utilitaria al final para garantizar prioridad en la cascada RCSS de RmlUi 6.2. */
 .hidden {
     display: none;

@@ -14,7 +14,13 @@ Plan evolutivo posterior a la migración completa desde Godot hacia **Rust 1.101
 - [x] Implementar **sala parlamentaria 3D** con Python (`numpy` + `trimesh`, 4 layouts por tipo de gobierno), todos los escaños reales, asistencia (`presentes/total`), voto nominal y picking táctil en GLES 3.0 y Vulkan 1.1.
 - [x] Crear **muñecos 3D low-poly** procedurales (`tools/build_deputy_glb.py` + `character_appearance.rs`) sentados en el Parlamento 3D y sincronizados 1:1 con los **retratos `.svg` enriquecidos** (LunaSVG 3.2.1).
 - [x] Añadir **selección manual o automática de candidatos a diputados** (`simulation/elections.rs` + `candidates_screen.rml`) cuyos elegidos asumen curules reales con la misma apariencia 3D.
-- [x] Portar las 12 pantallas horizontales (`loading_screen.rml` + 10 del juego + Consola) y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
+- [x] Incorporar **calendario interactivo y discursos en medios** (`calendar_screen.rml` + `simulation/speeches.rs`: radio/TV/redes por inclinación ideológica), inicio con **Parlamento disuelto** y **día automático de disolución** al iniciar elecciones parlamentarias.
+- [x] Añadir **elecciones presidenciales con fórmula Presidente y Vicepresidente** (`presidential_ticket_screen.rml` + `PresidentialTicket` + `CountryMeta.has_vice_president`).
+- [x] Implementar **leyes normales y constitucionales** (`LawType`) junto con **7 reglas de votación** (`VotingThreshold`: mayoría simple, 50%+1, 3/5, 2/3, supermayoría, unanimidad y pluralidad) preparadas para otros países.
+- [x] Añadir **indicadores macro reales** (PIB, PIB per cápita, ingresos, gasto, presupuesto, robo, homicidios, migración y democracia) y **21 leyes reales en 7 categorías con iconos SVG propios** (`simulation/law_catalog.rs` + `svg://cat/{id}/{size}`).
+- [x] Implementar **redacción progresiva no instantánea, puestos en 6 comisiones y debate parlamentario el mismo día con archivos `.txt` editables** (`simulation/drafting.rs`, `simulation/dialogues.rs`, `assets/data/dialogues/*.txt`, `law_drafts_screen.rml` y `law_discussion_screen.rml`).
+- [x] Corregir inversión del gesto de **pellizco para zoom** y permitir pausar/reanudar el tiempo tocando la fecha superior.
+- [x] Portar las 16 pantallas horizontales (`loading_screen.rml` + 14 del juego + Consola) y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
 - [x] Integrar CMake (`RmlUi`, `FreeType`, `LunaSVG`, `nlohmann/json`, `glslc` SPIR-V) y `cargo-ndk` en Gradle para APKs separados `arm64-v8a` y `armeabi-v7a`.
 - [ ] Validar en la primera corrida real de GitHub Actions (incluyendo `parliament_*.glb` y `deputy_parts.glb` con `numpy`/`trimesh`) y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`.
 - [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, persistencia de cachés en `<cacheDir>`, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.

@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Representación democrática
+PROPONENTE|approve|{ley} fortalece la representación democrática y la transparencia ante el electorado.
+ALIADO|approve|Una democracia sólida legitima al Congreso; {partido} acompaña {ley}.
+OPOSICION|reject|Cambiar reglas electorales sin consenso amplio genera desconfianza, sostiene {partido}.
+INDECISO|abstain|{partido} estudia si el nuevo diseño favorece de verdad la pluralidad o solo a los partidos grandes.
+PROPONENTE_DATA|approve|Mayor confianza institucional reduce la prima de riesgo y mejora las expectativas de crecimiento ({pib}).
+PROPONENTE_CONCESSION|approve|Aceptamos implementación gradual supervisada por órganos autónomos en {ley}.
+PROPONENTE_NATION|approve|Las reglas democráticas pertenecen a toda la ciudadanía, no a una mayoría temporal.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Representación democrática).

@@ -191,7 +191,9 @@ impl PoliticalSimulation {
         self.shift_relations_by_ideology_event(&player_id, &speech_ideo, rel_weight);
 
         recompute_national_support(&mut self.state.parties, &self.state.states);
-        recompute_parliament_seats(&mut self.state);
+        if !self.state.parliament_dissolved {
+            recompute_parliament_seats(&mut self.state);
+        }
         self.push_news("Discurso", format!("Alocución pública: {topic}"), summary.clone());
         Ok(summary)
     }
@@ -287,59 +289,140 @@ impl PoliticalSimulation {
         }
     }
 
-    pub(super) fn hold_national_election(&mut self) {
+    pub(super) fn hold_parliamentary_election(&mut self) {
+        let was_dissolved = self.state.parliament_dissolved;
+        self.state.parliament_dissolved = false;
         normalize_state_support(&mut self.state.parties, &mut self.state.states);
         recompute_national_support(&mut self.state.parties, &self.state.states);
         recompute_parliament_seats(&mut self.state);
         self.apply_elected_deputies_after_election();
+        self.ensure_committees();
+
+        let term_days = (self.state.country.presidential_term_years as u64) * 365;
+        let next_parl = self.state.day + term_days;
+        self.state.president.next_election_day = next_parl;
+        self.state.president.parliament_election_start_day =
+            next_parl.saturating_sub(super::elections::PARLIAMENT_ELECTION_WINDOW_DAYS as u64);
+
+        if was_dissolved {
+            self.push_news(
+                "Parlamento",
+                "Se constituye el nuevo Parlamento".to_string(),
+                "Los diputados y senadores electos asumen sus curules tras la jornada electoral.".to_string(),
+            );
+        }
+    }
+
+    pub(super) fn hold_presidential_election(&mut self) {
+        normalize_state_support(&mut self.state.parties, &mut self.state.states);
+        recompute_national_support(&mut self.state.parties, &self.state.states);
         let ranked = ranked_national_results(&self.state.parties);
         self.state.president.last_election_results = ranked.iter().cloned().collect();
 
-        if let Some((winner_id, winner_pct)) = ranked.first() {
-            let needs_runoff = self.state.country.runoff_required && *winner_pct < 45.0 && ranked.len() >= 2;
+        if let Some((winner_id, winner_pct)) = ranked.first().cloned() {
+            let needs_runoff =
+                self.state.country.runoff_required && winner_pct < 45.0 && ranked.len() >= 2;
             let final_winner_id = if needs_runoff {
-                let second_id = &ranked[1].0;
+                let second_id = ranked[1].0.clone();
                 self.state.president.runoff_pending = false;
                 self.state.president.runoff_candidates = vec![winner_id.clone(), second_id.clone()];
-                // Simulación simplificada de segunda vuelta por afinidad ideológica de terceros
-                let w1_ideo = self.state.parties.iter().find(|p| p.id == *winner_id).map(|p| p.ideology).unwrap_or(self.player_ideology());
-                let w2_ideo = self.state.parties.iter().find(|p| p.id == *second_id).map(|p| p.ideology).unwrap_or(self.player_ideology());
+                let w1_ideo = self
+                    .state
+                    .parties
+                    .iter()
+                    .find(|p| p.id == winner_id)
+                    .map(|p| p.ideology)
+                    .unwrap_or(self.player_ideology());
+                let w2_ideo = self
+                    .state
+                    .parties
+                    .iter()
+                    .find(|p| p.id == second_id)
+                    .map(|p| p.ideology)
+                    .unwrap_or(self.player_ideology());
                 let mut v1 = 0.0_f32;
                 let mut v2 = 0.0_f32;
                 for p in &self.state.parties {
                     let s1 = self.lua.ideology_affinity(&p.ideology, &w1_ideo) * 0.65
-                        + (self.relation_between(&p.id, winner_id) + 1.0) * 0.175;
+                        + (self.relation_between(&p.id, &winner_id) + 1.0) * 0.175;
                     let s2 = self.lua.ideology_affinity(&p.ideology, &w2_ideo) * 0.65
-                        + (self.relation_between(&p.id, second_id) + 1.0) * 0.175;
+                        + (self.relation_between(&p.id, &second_id) + 1.0) * 0.175;
                     if s1 >= s2 {
                         v1 += p.national_support;
                     } else {
                         v2 += p.national_support;
                     }
                 }
-                if v1 >= v2 { winner_id.clone() } else { second_id.clone() }
+                if v1 >= v2 {
+                    winner_id
+                } else {
+                    second_id
+                }
             } else {
-                winner_id.clone()
+                winner_id
             };
 
-            if let Some(win_party) = self.state.parties.iter().find(|p| p.id == final_winner_id) {
-                let win_leader = win_party.leader.clone();
-                let win_support = win_party.national_support;
-                let win_party_name = win_party.name.clone();
-                let win_leader_name = win_leader.full_name.clone();
+            let win_meta = self.state.parties.iter().find(|p| p.id == final_winner_id).map(|p| {
+                (
+                    p.leader.clone(),
+                    p.secretary.clone(),
+                    p.color_hex.clone(),
+                    p.national_support,
+                    p.name.clone(),
+                )
+            });
+
+            if let Some((fallback_leader, fallback_sec, color_hex, win_support, win_party_name)) =
+                win_meta
+            {
+                let (pres_pol, vp_pol) = if final_winner_id == self.state.player_party_id {
+                    self.resolve_player_presidential_ticket(&color_hex, &fallback_leader)
+                } else {
+                    let vp = if self.state.country.has_vice_president {
+                        fallback_sec.or_else(|| {
+                            self.state
+                                .legislators
+                                .iter()
+                                .find(|l| l.party_id == final_winner_id && l.id != fallback_leader.id)
+                                .cloned()
+                        })
+                    } else {
+                        None
+                    };
+                    (fallback_leader, vp)
+                };
+
+                let pres_name = pres_pol.full_name.clone();
+                let vp_note = vp_pol
+                    .as_ref()
+                    .map(|v| format!(" · Vicepresidencia: {}", v.full_name))
+                    .unwrap_or_default();
                 let country_name = self.state.country.name.clone();
                 let term_days = (self.state.country.presidential_term_years as u64) * 365;
-                self.state.president.leader = win_leader;
+                self.state.president.leader = pres_pol;
+                self.state.president.vice_president = vp_pol;
                 self.state.president.approval_rating = (win_support + 14.0).clamp(38.0, 74.0);
                 self.state.president.term_start_day = self.state.day;
                 self.state.president.term_end_day = self.state.day + term_days;
-                self.state.president.next_election_day = self.state.day + term_days;
+                self.state.president.presidential_election_day = self.state.day + term_days;
+                self.state.presidential_ticket.election_active = false;
+                self.state.presidential_ticket.pool.clear();
+
                 self.push_news(
                     "Elecciones",
                     format!("{} gana la presidencia de {}", win_party_name, country_name),
-                    format!("Asume {} con {:.1}% de respaldo nacional.", win_leader_name, winner_pct),
+                    format!(
+                        "Asume {} con {:.1}% de respaldo nacional{vp_note}.",
+                        pres_name, winner_pct
+                    ),
                 );
             }
         }
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn hold_national_election(&mut self) {
+        self.hold_parliamentary_election();
+        self.hold_presidential_election();
     }
 }

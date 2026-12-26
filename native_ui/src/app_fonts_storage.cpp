@@ -347,6 +347,39 @@ void AppController::RefreshSummaryCache() {
     m_summary = nlohmann::json::object();
 }
 
+void AppController::LoadDialogueTxtOverrides() {
+    static constexpr const char* kDialogueCats[] = {
+        "general", "robo", "asesinato", "pib",
+        "inmigracion", "representacion", "inflacion", "impuestos"
+    };
+    int loaded_mods = 0;
+    int loaded_assets = 0;
+    for (const char* cat : kDialogueCats) {
+        std::string txt;
+        if (!m_files_dir.empty()) {
+            txt = ReadDiskFile(m_files_dir + "/mods/dialogues/" + cat + ".txt");
+            if (!txt.empty()) {
+                ++loaded_mods;
+            }
+        }
+        if (txt.empty() && m_asset_mgr) {
+            txt = ReadAssetText(std::string("data/dialogues/") + cat + ".txt");
+            if (!txt.empty()) {
+                ++loaded_assets;
+            }
+        }
+        if (!txt.empty()) {
+            pulso_set_dialogue_txt(cat, txt.c_str());
+        }
+    }
+    LogManager::Instance().Log(
+        LogLevel::Info,
+        "Dialogues",
+        "Diálogos .txt cargados (mods=" + std::to_string(loaded_mods) +
+            ", assets=" + std::to_string(loaded_assets) + ")."
+    );
+}
+
 Rml::Element* AppController::El(const std::string& id) const {
     return m_shell_doc ? m_shell_doc->GetElementById(id) : nullptr;
 }

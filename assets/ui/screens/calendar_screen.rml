@@ -1,0 +1,84 @@
+<!--
+    Pantalla de Calendario y Discursos en Medios de Pulso Cívico (RmlUi 6.2).
+    Permite elegir un día del calendario (meses de 30 días sincronizados con el motor)
+    para programar discursos en radio, televisión o redes sociales con audiencia de
+    izquierda, centro o derecha.
+-->
+<div id="screen-calendar" class="screen-pad">
+    <div class="row-stretch">
+        <!-- Columna izquierda: Calendario mensual y eventos del día -->
+        <div class="col-fill col-half">
+            <div class="card">
+                <div class="row">
+                    <button id="cal-prev-month" class="btn-navy-alt btn-sm btn-nowrap">Anterior</button>
+                    <div id="cal-month-title" class="h3 fill text-center">Enero 2027</div>
+                    <button id="cal-next-month" class="btn-navy-alt btn-sm btn-nowrap">Siguiente</button>
+                </div>
+                <div id="cal-personal-support" class="text-sm text-center">Apoyo personal: --% · Partido: --%</div>
+                <div id="cal-grid" class="cal-grid"/>
+                <div class="cal-legend">
+                    <div class="hemi-chip"><span class="hemi-dot" style="background-color: #235382;">&#160;</span>Hoy</div>
+                    <div class="hemi-chip"><span class="hemi-dot" style="background-color: #B76E22;">&#160;</span>Discurso</div>
+                    <div class="hemi-chip"><span class="hemi-dot" style="background-color: #633B6B;">&#160;</span>Disolución</div>
+                    <div class="hemi-chip"><span class="hemi-dot" style="background-color: #9B2C2C;">&#160;</span>Votación</div>
+                    <div class="hemi-chip"><span class="hemi-dot" style="background-color: #2E6F4E;">&#160;</span>Campaña</div>
+                </div>
+            </div>
+
+            <div class="scroll-y">
+                <div class="scroll-card card">
+                    <div class="h3 mb-4">Eventos del día seleccionado</div>
+                    <div id="cal-day-events" class="scroll-card-body text-sm">Selecciona un día del calendario.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna derecha: Programar discurso en medios y lista de agenda -->
+        <div class="scroll-y col-half">
+            <div class="scroll-card card card-ochre-border">
+                <div class="h3 mb-4">Programar Discurso en Medios</div>
+                <div id="cal-selected-date" class="text-feedback mb-6">Día seleccionado: --</div>
+
+                <div class="form-row">
+                    <div class="form-label" style="width: 90dp;">Medio:</div>
+                    <select id="cal-outlet-opt" class="form-field"/>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-label" style="width: 90dp;">Enfoque:</div>
+                    <select id="cal-action-opt" class="form-field">
+                        <option value="encourage_vote">Importancia de votar (+apoyo personal)</option>
+                        <option value="praise_party">Hablar bien de un partido</option>
+                        <option value="attack_party">Hablar mal de un partido</option>
+                        <option value="praise_ideology">Hablar bien de una ideología</option>
+                        <option value="attack_ideology">Hablar mal de una ideología</option>
+                    </select>
+                </div>
+
+                <div id="cal-target-row" class="form-row">
+                    <div class="form-label" style="width: 90dp;">Objetivo:</div>
+                    <select id="cal-target-opt" class="form-field"/>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-label" style="width: 90dp;">Tono:</div>
+                    <select id="cal-tone-opt" class="form-field">
+                        <option value="moderado">Moderado</option>
+                        <option value="firme">Firme</option>
+                        <option value="tecnico">Técnico</option>
+                        <option value="emocional">Emocional</option>
+                    </select>
+                </div>
+
+                <div class="text-sm mb-4">La sintonía con la audiencia del medio (izquierda, centro o derecha) amplifica o reduce el efecto del discurso.</div>
+                <button id="cal-btn-schedule" class="btn-ochre btn-block mt-4">Programar Discurso</button>
+                <div id="cal-feedback" class="text-feedback mt-4"/>
+            </div>
+
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Agenda de Discursos</div>
+                <div id="cal-speeches-list" class="scroll-card-body"/>
+            </div>
+        </div>
+    </div>
+</div>

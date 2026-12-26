@@ -1,46 +1,38 @@
 <div id="screen-laws" class="screen-pad">
+    <div class="row mb-6">
+        <div class="h2 fill">Leyes Reales y Economía</div>
+        <button id="lw-btn-drafts" class="btn-navy-alt btn-sm btn-nowrap">Redacción y Agenda</button>
+        <button id="lw-btn-discussion" class="btn-ochre btn-sm btn-nowrap">Debate activo</button>
+    </div>
+
+    <!-- Indicadores reales del país (PIB, per cápita, presupuesto, crimen, migración, democracia) -->
+    <div id="lw-indicators" class="ind-strip mb-6"/>
+
+    <!-- Filtros por las 7 categorías con icono SVG propio -->
+    <div id="lw-cat-filters" class="cat-filter-row mb-6"/>
+
     <div class="row-stretch">
-        <!-- Columna izquierda: leyes vigentes -->
-        <div class="col-fill col-laws-list">
-            <div class="row">
-                <div class="h2 fill">Leyes Vigentes</div>
-                <button id="lw-btn-new" class="btn-green btn-sm btn-nowrap">+ Nueva Ley</button>
+        <!-- Columna izquierda: catálogo de las 21 leyes reales -->
+        <div class="col-fill col-laws-editor">
+            <div class="row mb-4">
+                <div class="h3 fill">Catálogo Legislativo (21 leyes reales)</div>
+                <div class="text-sm flex-shrink-0">Redactor:</div>
+                <select id="lw-drafter-opt" class="form-field" style="width: 170dp; flex: 0 0 170dp;"/>
             </div>
-            <div id="lw-laws-list" class="scroll-y"/>
+            <div id="lw-feedback" class="text-feedback mb-4"/>
+            <div id="lw-catalog-list" class="scroll-y"/>
         </div>
 
-        <!-- Columna derecha: editor legislativo con vista previa Lua 5.5.1 -->
-        <div class="card card-blue-border col-laws-editor" style="padding: 10dp 12dp;">
-            <div class="scroll-y">
-                <div id="lw-cat-lbl" class="text-feedback mb-6" style="font-weight: bold;">Nuevo proyecto de ley · Categoría: Economía</div>
-                <div class="form-row">
-                    <div class="form-label" style="width: 92dp;">Categoría:</div>
-                    <select id="lw-cat-opt" class="form-field">
-                        <option value="economia">Economía</option>
-                        <option value="impuestos">Impuestos</option>
-                        <option value="salud">Salud</option>
-                        <option value="educacion">Educación</option>
-                        <option value="trabajo">Trabajo</option>
-                        <option value="ambiente">Ambiente</option>
-                        <option value="seguridad">Seguridad</option>
-                    </select>
-                </div>
-                <div class="form-row">
-                    <div class="form-label" style="width: 92dp;">Título:</div>
-                    <input id="lw-title" type="text" class="text form-field" value="Ley de Fomento Productivo Regional"/>
-                </div>
-                <div class="form-row">
-                    <div class="form-label" style="width: 92dp;">Resumen:</div>
-                    <input id="lw-summary" type="text" class="text form-field" value="Impulsa inversión estratégica e incentivos para estados con menor crecimiento."/>
-                </div>
-                <div id="lw-clauses-box" class="scroll-card-body mt-4 mb-4"/>
-                <div class="row mb-6" style="gap: 8dp;">
-                    <input id="lw-supermaj" type="checkbox"/>
-                    <div class="text-body fill">Requiere mayoría calificada (2/3)</div>
-                </div>
-                <div id="lw-impact" class="card-alt text-body mb-8" style="padding: 8dp 10dp;">Vista previa Lua 5.5.1</div>
-                <button id="lw-btn-submit" class="btn-green btn-block" style="height: 42dp;">Enviar al Parlamento</button>
-                <div id="lw-feedback" class="text-feedback mt-4"/>
+        <!-- Columna derecha: resumen rápido de redacciones y leyes vigentes -->
+        <div class="scroll-y col-laws-list">
+            <div class="scroll-card card card-blue-border mb-6">
+                <div class="h3 mb-4">Estado de Redacción</div>
+                <div id="lw-draft-summary" class="text-body mb-4">Sin proyectos en redacción.</div>
+                <button id="lw-btn-open-drafts" class="btn-green btn-sm btn-block">Gestionar Redacción y Comisiones</button>
+            </div>
+            <div class="scroll-card card">
+                <div class="h3 mb-4">Leyes Base Vigentes</div>
+                <div id="lw-laws-list" class="scroll-card-body"/>
             </div>
         </div>
     </div>

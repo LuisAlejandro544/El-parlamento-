@@ -1,0 +1,9 @@
+# Diálogos parlamentarios — Categoría: Inflación
+PROPONENTE|approve|{ley} contiene la inflación y protege el poder adquisitivo de los salarios ({ingresos}).
+ALIADO|approve|Controlar los precios es prioridad de las familias; {partido} respalda {ley}.
+OPOSICION|reject|{partido} considera que {ley} podría enfriar la actividad económica ({pib}) en el corto plazo.
+INDECISO|abstain|Queremos certeza de que {ley} no golpeará a pequeñas empresas ni al empleo.
+PROPONENTE_DATA|approve|Sin estabilidad de precios, cualquier mejora salarial se evapora; {ley} ancla expectativas fiscales.
+PROPONENTE_CONCESSION|approve|Incorporamos alivios temporales para alimentos básicos y pymes dentro de {ley}.
+PROPONENTE_NATION|approve|La inflación es el impuesto más regresivo; actuemos con responsabilidad por la población.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Inflación).

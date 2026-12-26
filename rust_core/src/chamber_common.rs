@@ -130,6 +130,7 @@ pub struct ChamberSyncSummary {
     pub votes_yes: u32,
     pub votes_no: u32,
     pub votes_abstain: u32,
+    pub parliament_dissolved: bool,
 }
 
 /// Lote de geometría indexada con color plano uniforme (compatible con shaders de 96 B).
@@ -398,6 +399,7 @@ pub struct ChamberLogicState {
     pub votes_yes: u32,
     pub votes_no: u32,
     pub votes_abstain: u32,
+    pub parliament_dissolved: bool,
     pub geometry_revision: u64,
     pub deputy_parts: DeputyPartLibrary,
 }
@@ -429,6 +431,7 @@ impl ChamberLogicState {
             votes_yes: 0,
             votes_no: 0,
             votes_abstain: 0,
+            parliament_dissolved: false,
             geometry_revision: 1,
             deputy_parts: DeputyPartLibrary::procedural_fallback(),
         }
@@ -444,12 +447,17 @@ impl ChamberLogicState {
             total_seats: self.total_seats,
             present_seats: self.present_seats,
             absent_seats: self.absent_seats,
-            majority_required: (self.total_seats / 2) + 1,
+            majority_required: if self.total_seats == 0 {
+                0
+            } else {
+                (self.total_seats / 2) + 1
+            },
             active_bill_id: self.active_bill_id.clone(),
             active_bill_title: self.active_bill_title.clone(),
             votes_yes: self.votes_yes,
             votes_no: self.votes_no,
             votes_abstain: self.votes_abstain,
+            parliament_dissolved: self.parliament_dissolved,
         }
     }
 
@@ -482,6 +490,25 @@ impl ChamberLogicState {
         } else {
             state.country.lower_house_name.clone()
         };
+        self.parliament_dissolved = state.parliament_dissolved;
+
+        if state.parliament_dissolved {
+            self.total_seats = 0;
+            self.present_seats = 0;
+            self.absent_seats = 0;
+            self.seats.clear();
+            self.selected_seat = None;
+            self.active_bill_id.clear();
+            self.active_bill_title.clear();
+            self.votes_yes = 0;
+            self.votes_no = 0;
+            self.votes_abstain = 0;
+            if prev_layout != self.layout {
+                self.camera.focus_default(self.layout);
+            }
+            self.geometry_revision = self.geometry_revision.wrapping_add(1);
+            return self.summary();
+        }
 
         let target_total = if is_upper {
             state.country.upper_house_seats

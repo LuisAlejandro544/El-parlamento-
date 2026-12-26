@@ -25,7 +25,7 @@ const DEFAULT_OCCUPATIONS: &[&str] = &[
 ];
 
 pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
-    match country_id {
+    let mut ind = match country_id {
         "MEX" => CountryIndicators {
             gdp_growth: 2.3,
             inflation: 4.1,
@@ -35,6 +35,16 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             environment_index: 52.0,
             institutional_trust: 46.0,
             security_index: 44.0,
+            gdp_billion_usd: 1_788.0,
+            population_millions: 129.8,
+            gdp_per_capita_usd: 13_775.0,
+            annual_revenue_b: 412.0,
+            annual_expense_b: 469.0,
+            national_budget_b: 92.0,
+            theft_rate: 790.0,
+            murder_rate: 24.8,
+            immigration_net_k: 45.0,
+            democracy_index: 59.0,
         },
         "ARG" => CountryIndicators {
             gdp_growth: 1.9,
@@ -45,6 +55,16 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             environment_index: 61.0,
             institutional_trust: 42.0,
             security_index: 52.0,
+            gdp_billion_usd: 640.0,
+            population_millions: 46.7,
+            gdp_per_capita_usd: 13_704.0,
+            annual_revenue_b: 148.0,
+            annual_expense_b: 155.0,
+            national_budget_b: 34.0,
+            theft_rate: 840.0,
+            murder_rate: 4.6,
+            immigration_net_k: 12.0,
+            democracy_index: 66.0,
         },
         _ => CountryIndicators {
             gdp_growth: 2.6,
@@ -55,8 +75,20 @@ pub(super) fn initial_indicators(country_id: &str) -> CountryIndicators {
             environment_index: 66.0,
             institutional_trust: 45.0,
             security_index: 47.0,
+            gdp_billion_usd: 363.0,
+            population_millions: 52.2,
+            gdp_per_capita_usd: 6_954.0,
+            annual_revenue_b: 88.0,
+            annual_expense_b: 102.0,
+            national_budget_b: 24.0,
+            theft_rate: 720.0,
+            murder_rate: 25.4,
+            immigration_net_k: 85.0,
+            democracy_index: 63.0,
         },
-    }
+    };
+    ind.recompute_derived();
+    ind
 }
 
 pub(super) fn normalize_secondary_ideology(
@@ -405,10 +437,23 @@ pub(super) fn build_initial_laws(
         .into_iter()
         .map(|(code, title, category, summary, clauses)| {
             let eval = lua.evaluate_law(category, &clauses);
+            let is_const = matches!(code, "CIV" | "INS");
+            let law_type = if is_const {
+                LawType::Constitutional
+            } else {
+                LawType::Normal
+            };
+            let voting_threshold = if is_const {
+                VotingThreshold::TwoThirds
+            } else {
+                VotingThreshold::AbsoluteMajority
+            };
             Law {
                 id: format!("{country_id}_LAW_{code}"),
                 title: title.to_string(),
                 category: category.to_string(),
+                law_type,
+                voting_threshold,
                 summary: summary.to_string(),
                 version: 1,
                 enacted_year: 2024,
