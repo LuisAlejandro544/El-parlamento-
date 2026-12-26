@@ -23,6 +23,8 @@ from __future__ import annotations
 import subprocess
 import shutil
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -37,18 +39,39 @@ PLAYABLE_COL = ROOT / "assets" / "data" / "map" / "playable" / "COL.json"
 
 URL_COUNTRIES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
 URL_STATES = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson"
+RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
 
 
-def download_if_missing(url: str, dest: Path) -> None:
+def download_if_missing(url: str, dest: Path, max_attempts: int = 5) -> None:
     if dest.is_file() and dest.stat().st_size > 1000:
         print(f"Usando caché local: {dest.name}")
         return
     print(f"Descargando {dest.name} desde Natural Earth (dominio público)...")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "PulsoCivicoMapBuilder/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        dest.write_bytes(resp.read())
-    print(f"  OK ({dest.stat().st_size / 1024:.1f} KB)")
+    last_err: Exception | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "PulsoCivicoMapBuilder/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                dest.write_bytes(resp.read())
+            print(f"  OK ({dest.stat().st_size / 1024:.1f} KB)")
+            return
+        except urllib.error.HTTPError as exc:
+            last_err = exc
+            if exc.code not in RETRYABLE_HTTP_CODES or attempt == max_attempts:
+                raise
+            wait_s = 2 ** attempt
+            print(f"  Aviso HTTP {exc.code} (intento {attempt}/{max_attempts}), reintentando en {wait_s}s...")
+            time.sleep(wait_s)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_err = exc
+            if attempt == max_attempts:
+                raise
+            wait_s = 2 ** attempt
+            print(f"  Aviso de red: {exc} (intento {attempt}/{max_attempts}), reintentando en {wait_s}s...")
+            time.sleep(wait_s)
+    if last_err is not None:
+        raise last_err
 
 
 def assets_already_present() -> bool:
