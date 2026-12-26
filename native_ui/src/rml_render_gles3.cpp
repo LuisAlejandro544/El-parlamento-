@@ -5,7 +5,7 @@
  * - Usa dos shaders GLSL ES 3.00 ligeros (con textura y de color plano) con mezcla
  *   premultiplicada (`GL_ONE`, `GL_ONE_MINUS_SRC_ALPHA`) compatible con RmlUi 6.x y LunaSVG.
  * - Rasteriza URIs `svg://...` dinámicamente en memoria mediante la API C FFI de Rust
- *   (`pulso_generate_*_svg`) o SVGs registrados (como el hemiciclo) con LunaSVG v2.4.1.
+ *   (`pulso_generate_*_svg`) o SVGs registrados (como el hemiciclo) con LunaSVG v3.2.1.
  */
 
 #include "rml_render_gles3.h"
@@ -402,15 +402,15 @@ Rml::TextureHandle RmlRenderGLES3::LoadTexture(
     target_w = std::clamp(target_w, 16, 1024);
     target_h = std::clamp(target_h, 16, 1024);
 
-    auto bitmap = doc->renderToBitmap(static_cast<uint32_t>(target_w), static_cast<uint32_t>(target_h));
+    auto bitmap = doc->renderToBitmap(target_w, target_h);
     if (!bitmap.valid()) {
         LOGE("LunaSVG no pudo rasterizar URI: %s", source.c_str());
         return 0;
     }
 
     bitmap.convertToRGBA();
-    texture_dimensions.x = static_cast<int>(bitmap.width());
-    texture_dimensions.y = static_cast<int>(bitmap.height());
+    texture_dimensions.x = bitmap.width();
+    texture_dimensions.y = bitmap.height();
 
     GLuint tex = 0;
     glGenTextures(1, &tex);

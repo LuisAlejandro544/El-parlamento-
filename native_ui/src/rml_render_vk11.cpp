@@ -527,12 +527,12 @@ Rml::TextureHandle RmlRenderVK11::LoadTexture(
     }
     int w = std::clamp(req_size > 0 ? req_size : static_cast<int>(std::ceil(doc->width())), 16, 1024);
     int h = std::clamp(req_size > 0 ? req_size : static_cast<int>(std::ceil(doc->height())), 16, 1024);
-    auto bitmap = doc->renderToBitmap(static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+    auto bitmap = doc->renderToBitmap(w, h);
     if (!bitmap.valid()) return 0;
     bitmap.convertToRGBA();
 
-    texture_dimensions.x = static_cast<int>(bitmap.width());
-    texture_dimensions.y = static_cast<int>(bitmap.height());
+    texture_dimensions.x = bitmap.width();
+    texture_dimensions.y = bitmap.height();
     size_t byte_len = static_cast<size_t>(texture_dimensions.x) * static_cast<size_t>(texture_dimensions.y) * 4;
     return GenerateTexture(Rml::Span<const Rml::byte>(bitmap.data(), byte_len), texture_dimensions);
 }

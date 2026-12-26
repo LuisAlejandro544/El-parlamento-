@@ -542,7 +542,7 @@ bool AppController::LoadAssetsAndFonts() {
         }
     }
     Rml::LoadFontFace("/system/fonts/Roboto-Bold.ttf", false, Rml::Style::FontWeight::Bold);
-    Rml::LoadFontFace("/system/fonts/Roboto-Medium.ttf", false, Rml::Style::FontWeight::Medium);
+    Rml::LoadFontFace("/system/fonts/Roboto-Medium.ttf", false, static_cast<Rml::Style::FontWeight>(500));
     return loaded_regular;
 }
 

@@ -126,13 +126,14 @@ if(NOT TARGET Freetype::Freetype)
     add_library(Freetype::Freetype ALIAS freetype)
 endif()
 
-# 2. LunaSVG (rasterización SVG en memoria para retratos, bustos, logos de partido y hemiciclo)
+# 2. LunaSVG v3.2.1 + plutovg (requerido por RmlUi 6.2: boundingBox() y dimensiones int)
 set(LUNASVG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     lunasvg
     GIT_REPOSITORY https://github.com/sammycage/lunasvg.git
-    GIT_TAG        v2.4.1
-    GIT_SHALLOW    TRUE
+    GIT_TAG        v3.2.1
+    GIT_SUBMODULES "plutovg"
 )
 FetchContent_MakeAvailable(lunasvg)
 if(NOT TARGET lunasvg::lunasvg)
