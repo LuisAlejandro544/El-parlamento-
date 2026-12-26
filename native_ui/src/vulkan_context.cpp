@@ -116,7 +116,10 @@ bool VulkanContext::Init(ANativeWindow* window, bool enable_validation, std::str
 
 bool VulkanContext::CreateInstance(bool enable_validation, std::string& out_error) {
     uint32_t loader_version = VK_API_VERSION_1_0;
-    if (vkEnumerateInstanceVersion(&loader_version) != VK_SUCCESS) {
+    auto enum_inst_ver = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
+        vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceVersion")
+    );
+    if (enum_inst_ver && enum_inst_ver(&loader_version) != VK_SUCCESS) {
         loader_version = VK_API_VERSION_1_0;
     }
     if (VK_VERSION_MAJOR(loader_version) < 1 ||
