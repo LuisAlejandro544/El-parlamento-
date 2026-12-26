@@ -151,6 +151,7 @@ pub unsafe extern "C" fn pulso_engine_destroy(ptr_engine: *mut PulsoEngine) {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+        #[allow(unused_mut)]
         let mut boxed = Box::from_raw(ptr_engine);
         #[cfg(feature = "gles_renderer")]
         if let Some(mut gl) = boxed.map_gl.take() {
@@ -752,9 +753,9 @@ pub unsafe extern "C" fn pulso_map_init_gl(ptr_engine: *mut PulsoEngine) -> bool
     if ptr_engine.is_null() {
         return false;
     }
-    catch_unwind(AssertUnwindSafe(|| unsafe {
+    catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "gles_renderer")]
-        {
+        unsafe {
             let engine = &mut *ptr_engine;
             if let Some(mut old) = engine.map_gl.take() {
                 old.destroy();
@@ -784,9 +785,9 @@ pub unsafe extern "C" fn pulso_map_load_glb(
     if ptr_engine.is_null() || bytes.is_null() || len == 0 {
         return string_to_c("ERR:Archivo .glb vacío o inválido".to_string());
     }
-    catch_unwind(AssertUnwindSafe(|| unsafe {
+    catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "gles_renderer")]
-        {
+        unsafe {
             let engine = &mut *ptr_engine;
             let slice = std::slice::from_raw_parts(bytes, len);
             let Some(gl) = engine.map_gl.as_mut() else {
@@ -989,9 +990,9 @@ pub unsafe extern "C" fn pulso_map_render(
     if ptr_engine.is_null() {
         return;
     }
-    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "gles_renderer")]
-        {
+        unsafe {
             let engine = &*ptr_engine;
             if let Some(gl) = engine.map_gl.as_ref() {
                 gl.render(&engine.map_logic.camera, vp_x, vp_y, vp_w, vp_h);
@@ -1024,9 +1025,9 @@ pub unsafe extern "C" fn pulso_map_init_vk(
     if ptr_engine.is_null() || vert_spv.is_null() || frag_spv.is_null() {
         return string_to_c("ERR:Parámetros Vulkan 1.1 nulos".to_string());
     }
-    catch_unwind(AssertUnwindSafe(|| unsafe {
+    catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "vulkan_renderer")]
-        {
+        unsafe {
             let engine = &mut *ptr_engine;
             if let Some(mut old) = engine.map_vk.take() {
                 old.destroy();
@@ -1071,9 +1072,9 @@ pub unsafe extern "C" fn pulso_map_load_glb_vk(
     if ptr_engine.is_null() || bytes.is_null() || len == 0 {
         return string_to_c("ERR:Archivo .glb vacío o inválido (Vulkan)".to_string());
     }
-    catch_unwind(AssertUnwindSafe(|| unsafe {
+    catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "vulkan_renderer")]
-        {
+        unsafe {
             let engine = &mut *ptr_engine;
             let slice = std::slice::from_raw_parts(bytes, len);
             let Some(vk) = engine.map_vk.as_mut() else {
@@ -1112,9 +1113,9 @@ pub unsafe extern "C" fn pulso_map_render_vk(
     if ptr_engine.is_null() {
         return;
     }
-    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "vulkan_renderer")]
-        {
+        unsafe {
             let engine = &*ptr_engine;
             if let Some(vk) = engine.map_vk.as_ref() {
                 vk.render_cmd(cmd_raw, &engine.map_logic.camera, vp_x, vp_y, vp_w, vp_h);
@@ -1132,10 +1133,12 @@ pub unsafe extern "C" fn pulso_map_destroy_vk(ptr_engine: *mut PulsoEngine) {
     if ptr_engine.is_null() {
         return;
     }
-    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
         #[cfg(feature = "vulkan_renderer")]
-        if let Some(mut vk) = (*ptr_engine).map_vk.take() {
-            vk.destroy();
+        unsafe {
+            if let Some(mut vk) = (*ptr_engine).map_vk.take() {
+                vk.destroy();
+            }
         }
     }));
 }

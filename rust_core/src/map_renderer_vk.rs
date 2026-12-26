@@ -92,7 +92,7 @@ pub mod vk_backend {
 
             let vk_get_inst: vk::PFN_vkGetInstanceProcAddr =
                 unsafe { std::mem::transmute(get_instance_proc_addr) };
-            let static_fn = vk::StaticFn {
+            let static_fn = ash::StaticFn {
                 get_instance_proc_addr: vk_get_inst,
             };
 
@@ -279,12 +279,13 @@ pub mod vk_backend {
 
         pub fn load_glb_bytes(&mut self, bytes: &[u8]) -> Result<(usize, usize), String> {
             self.clear_meshes();
-            let (doc, buffers, _images) = gltf::import_slice(bytes)
+            let gltf = gltf::Gltf::from_slice(bytes)
                 .map_err(|e| format!("Error leyendo .glb en Rust (Vulkan 1.1): {e}"))?;
+            let blob = gltf.blob.as_deref();
 
-            for scene in doc.scenes() {
+            for scene in gltf.document.scenes() {
                 for node in scene.nodes() {
-                    self.visit_node(&node, Mat4::IDENTITY, &buffers)?;
+                    self.visit_node(&node, Mat4::IDENTITY, blob)?;
                 }
             }
             Ok((self.country_count, self.state_count))
@@ -294,7 +295,7 @@ pub mod vk_backend {
             &mut self,
             node: &gltf::Node,
             parent_mat: Mat4,
-            buffers: &[gltf::buffer::Data],
+            blob: Option<&[u8]>,
         ) -> Result<(), String> {
             let local = Mat4::from_cols_array_2d(&node.transform().matrix());
             let world = parent_mat * local;
@@ -311,7 +312,10 @@ pub mod vk_backend {
 
                 if let Some((kind, id)) = classified {
                     for prim in mesh.primitives() {
-                        let reader = prim.reader(|buffer| Some(&buffers[buffer.index()]));
+                        let reader = prim.reader(|buffer| match buffer.source() {
+                            gltf::buffer::Source::Bin => blob,
+                            gltf::buffer::Source::Uri(_) => None,
+                        });
                         let Some(pos_it) = reader.read_positions() else { continue; };
                         let positions: Vec<[f32; 3]> = pos_it.collect();
                         if positions.is_empty() {
@@ -395,7 +399,7 @@ pub mod vk_backend {
             }
 
             for child in node.children() {
-                self.visit_node(&child, world, buffers)?;
+                self.visit_node(&child, world, blob)?;
             }
             Ok(())
         }
@@ -558,7 +562,7 @@ pub mod vk_backend {
 
             let aspect = (vp_w as f32 / (vp_h as f32).max(1.0)).max(0.2);
             let mut proj =
-                Mat4::perspective_rh_zo(CAMERA_FOV_DEG.to_radians(), aspect, CAMERA_NEAR, CAMERA_FAR);
+                Mat4::perspective_rh(CAMERA_FOV_DEG.to_radians(), aspect, CAMERA_NEAR, CAMERA_FAR);
             // Invierte eje Y en espacio de clip para coincidir con el origen superior-izquierdo de Vulkan.
             proj.y_axis.y *= -1.0;
             let vp_mat = proj * camera.view_matrix();

@@ -454,13 +454,13 @@ void main() {
                     #[cfg(target_os = "android")]
                     {
                         if !gles_handle.is_null() {
-                            let sym = unsafe { dlsym(gles_handle, c.as_ptr()) };
+                            let sym = dlsym(gles_handle, c.as_ptr());
                             if !sym.is_null() {
                                 return sym as *const _;
                             }
                         }
                     }
-                    unsafe { eglGetProcAddress(c.as_ptr() as *const _) as *const _ }
+                    eglGetProcAddress(c.as_ptr() as *const _) as *const _
                 })
             };
 
@@ -505,13 +505,14 @@ void main() {
             self.country_count = 0;
             self.state_count = 0;
 
-            let (doc, buffers, _images) = gltf::import_slice(bytes)
+            let gltf = gltf::Gltf::from_slice(bytes)
                 .map_err(|e| format!("Error leyendo .glb en Rust: {e}"))?;
+            let blob = gltf.blob.as_deref();
 
-            for scene in doc.scenes() {
+            for scene in gltf.document.scenes() {
                 for node in scene.nodes() {
                     unsafe {
-                        self.visit_node(&node, Mat4::IDENTITY, &buffers);
+                        self.visit_node(&node, Mat4::IDENTITY, blob);
                     }
                 }
             }
@@ -522,7 +523,7 @@ void main() {
             &mut self,
             node: &gltf::Node,
             parent_mat: Mat4,
-            buffers: &[gltf::buffer::Data],
+            blob: Option<&[u8]>,
         ) {
             let local = Mat4::from_cols_array_2d(&node.transform().matrix());
             let world = parent_mat * local;
@@ -540,7 +541,10 @@ void main() {
 
                 if let Some((kind, id)) = classified {
                     for prim in mesh.primitives() {
-                        let reader = prim.reader(|buffer| Some(&buffers[buffer.index()]));
+                        let reader = prim.reader(|buffer| match buffer.source() {
+                            gltf::buffer::Source::Bin => blob,
+                            gltf::buffer::Source::Uri(_) => None,
+                        });
                         let Some(positions_iter) = reader.read_positions() else { continue; };
                         let positions: Vec<[f32; 3]> = positions_iter.collect();
                         if positions.is_empty() {
@@ -631,7 +635,7 @@ void main() {
 
             for child in node.children() {
                 unsafe {
-                    self.visit_node(&child, world, buffers);
+                    self.visit_node(&child, world, blob);
                 }
             }
         }
