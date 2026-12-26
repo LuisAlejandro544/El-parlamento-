@@ -50,6 +50,17 @@ inline uint64_t VkHandleToU64(T handle) {
     }
 }
 
+std::vector<Rml::byte> ReadDiskBytes(const std::string& full_path) {
+    std::ifstream ifs(full_path, std::ios::binary | std::ios::ate);
+    if (!ifs.is_open()) return {};
+    const std::streamsize sz = ifs.tellg();
+    if (sz <= 0) return {};
+    ifs.seekg(0, std::ios::beg);
+    std::vector<Rml::byte> buf(static_cast<size_t>(sz));
+    if (!ifs.read(reinterpret_cast<char*>(buf.data()), sz)) return {};
+    return buf;
+}
+
 constexpr const char* kPartySwatches[7] = {
     "#2B6E5B", "#234C8A", "#9B2C2C", "#B76E22", "#5B3E7A", "#2D6A9F", "#47593F"
 };
@@ -287,7 +298,7 @@ bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int 
 
     if (m_rml_initialized) {
         ClearScreenListeners();
-        m_shell_listeners.clear();
+        RetireListeners(m_shell_listeners);
         if (m_shell_doc) {
             m_shell_doc->Close();
             m_shell_doc = nullptr;
@@ -298,6 +309,8 @@ bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int 
         }
         Rml::Shutdown();
         m_rml_initialized = false;
+        m_retired_listeners.clear();
+        m_font_buffers.clear();
     }
 
     Rml::SetSystemInterface(m_system_iface.get());
@@ -487,7 +500,7 @@ void AppController::DestroyVulkan() {
     }
     if (m_rml_initialized && m_using_vulkan) {
         ClearScreenListeners();
-        m_shell_listeners.clear();
+        RetireListeners(m_shell_listeners);
         if (m_shell_doc) {
             m_shell_doc->Close();
             m_shell_doc = nullptr;
@@ -498,6 +511,8 @@ void AppController::DestroyVulkan() {
         }
         Rml::Shutdown();
         m_rml_initialized = false;
+        m_retired_listeners.clear();
+        m_font_buffers.clear();
     }
     if (m_engine) {
         pulso_map_destroy_vk(m_engine);
@@ -513,7 +528,7 @@ void AppController::DestroyVulkan() {
 void AppController::Shutdown() {
     m_render_ready = false;
     ClearScreenListeners();
-    m_shell_listeners.clear();
+    RetireListeners(m_shell_listeners);
     if (m_shell_doc) {
         m_shell_doc->Close();
         m_shell_doc = nullptr;
@@ -526,6 +541,8 @@ void AppController::Shutdown() {
         Rml::Shutdown();
         m_rml_initialized = false;
     }
+    m_retired_listeners.clear();
+    m_font_buffers.clear();
     if (m_engine) {
         pulso_map_destroy_vk(m_engine);
     }
@@ -545,15 +562,111 @@ void AppController::Shutdown() {
 }
 
 bool AppController::LoadAssetsAndFonts() {
-    bool loaded_regular = Rml::LoadFontFace("fonts/PulsoSans.ttf", true);
-    if (!loaded_regular) {
-        loaded_regular = Rml::LoadFontFace("/system/fonts/Roboto-Regular.ttf", true);
-        if (!loaded_regular) {
-            loaded_regular = Rml::LoadFontFace("/system/fonts/DroidSans.ttf", true);
+    auto load_buffer_from_candidates = [this](const std::vector<std::string>& disk_paths,
+                                              const std::vector<std::string>& asset_paths,
+                                              std::string& out_source) -> const std::vector<Rml::byte>* {
+        for (const auto& path : disk_paths) {
+            if (path.empty()) continue;
+            auto data = ReadDiskBytes(path);
+            if (!data.empty()) {
+                auto holder = std::make_unique<std::vector<Rml::byte>>(std::move(data));
+                const auto* ptr = holder.get();
+                m_font_buffers.push_back(std::move(holder));
+                out_source = path;
+                return ptr;
+            }
         }
+        for (const auto& rel : asset_paths) {
+            auto raw = ReadAssetBytes(rel);
+            if (!raw.empty()) {
+                auto holder = std::make_unique<std::vector<Rml::byte>>(raw.begin(), raw.end());
+                const auto* ptr = holder.get();
+                m_font_buffers.push_back(std::move(holder));
+                out_source = "assets/" + rel;
+                return ptr;
+            }
+        }
+        return nullptr;
+    };
+
+    auto register_family = [](const std::vector<Rml::byte>* buf,
+                              const char* family,
+                              Rml::Style::FontWeight weight,
+                              bool fallback_face) -> bool {
+        if (!buf || buf->empty()) return false;
+        Rml::Span<const Rml::byte> span(buf->data(), buf->size());
+        return Rml::LoadFontFace(span, family, Rml::Style::FontStyle::Normal, weight, fallback_face);
+    };
+
+    std::string mod_regular = m_files_dir.empty() ? std::string() : (m_files_dir + "/mods/ui/fonts/PulsoSans.ttf");
+    std::string mod_bold = m_files_dir.empty() ? std::string() : (m_files_dir + "/mods/ui/fonts/PulsoSans-Bold.ttf");
+
+    std::string reg_src;
+    const auto* reg_buf = load_buffer_from_candidates(
+        {
+            mod_regular,
+            "/system/fonts/Roboto-Regular.ttf",
+            "/system/fonts/RobotoStatic-Regular.ttf",
+            "/system/fonts/DroidSans.ttf",
+            "/system/fonts/NotoSans-Regular.ttf",
+            "/system/fonts/NotoSansLatin-Regular.ttf",
+        },
+        { "ui/fonts/PulsoSans.ttf" },
+        reg_src
+    );
+
+    bool loaded_regular = false;
+    if (reg_buf) {
+        // Registra la fuente explícitamente bajo "PulsoSans" (usada por theme.rcss) y "Roboto".
+        bool ok_pulso = register_family(reg_buf, "PulsoSans", Rml::Style::FontWeight::Normal, false);
+        bool ok_roboto = register_family(reg_buf, "Roboto", Rml::Style::FontWeight::Normal, false);
+        register_family(reg_buf, "", Rml::Style::FontWeight::Auto, true);
+        loaded_regular = ok_pulso || ok_roboto;
+        LogManager::Instance().Log(
+            loaded_regular ? LogLevel::Info : LogLevel::Error,
+            "Fonts",
+            "Regular: " + reg_src + " (" + std::to_string(reg_buf->size()) + " B) PulsoSans=" +
+                (ok_pulso ? "OK" : "FAIL")
+        );
+    } else {
+        LogManager::Instance().Log(LogLevel::Error, "Fonts", "No se encontró ninguna fuente TTF regular.");
     }
-    Rml::LoadFontFace("/system/fonts/Roboto-Bold.ttf", false, Rml::Style::FontWeight::Bold);
-    Rml::LoadFontFace("/system/fonts/Roboto-Medium.ttf", false, static_cast<Rml::Style::FontWeight>(500));
+
+    std::string bold_src;
+    const auto* bold_buf = load_buffer_from_candidates(
+        {
+            mod_bold,
+            "/system/fonts/Roboto-Bold.ttf",
+            "/system/fonts/RobotoStatic-Bold.ttf",
+            "/system/fonts/DroidSans-Bold.ttf",
+        },
+        { "ui/fonts/PulsoSans-Bold.ttf" },
+        bold_src
+    );
+    const auto* effective_bold = bold_buf ? bold_buf : reg_buf;
+    if (effective_bold) {
+        bool ok_bold = register_family(effective_bold, "PulsoSans", Rml::Style::FontWeight::Bold, false);
+        register_family(effective_bold, "Roboto", Rml::Style::FontWeight::Bold, false);
+        LogManager::Instance().Log(
+            ok_bold ? LogLevel::Info : LogLevel::Warn,
+            "Fonts",
+            "Bold: " + (bold_buf ? bold_src : (reg_src + " [fallback]"))
+        );
+    }
+
+    std::string med_src;
+    const auto* med_buf = load_buffer_from_candidates(
+        {
+            "/system/fonts/Roboto-Medium.ttf",
+            "/system/fonts/RobotoStatic-Medium.ttf",
+        },
+        {},
+        med_src
+    );
+    if (med_buf) {
+        register_family(med_buf, "PulsoSans", static_cast<Rml::Style::FontWeight>(500), false);
+    }
+
     return loaded_regular;
 }
 
@@ -596,7 +709,7 @@ bool AppController::LoadMapAssetsIntoRust(bool for_vulkan) {
 bool AppController::LoadShellDocument() {
     if (!m_context) return false;
     ClearScreenListeners();
-    m_shell_listeners.clear();
+    RetireListeners(m_shell_listeners);
     if (m_shell_doc) {
         m_shell_doc->Close();
         m_shell_doc = nullptr;
@@ -614,6 +727,10 @@ bool AppController::LoadShellDocument() {
 
 void AppController::ReloadUiFromDisk() {
     if (!m_context) return;
+    if (m_event_dispatch_depth > 0) {
+        m_pending_reload_ui = true;
+        return;
+    }
     Rml::Factory::ClearStyleSheetCache();
     Rml::Factory::ClearTemplateCache();
     LoadShellDocument();
@@ -624,20 +741,50 @@ void AppController::ReloadUiFromDisk() {
     LogManager::Instance().Log(LogLevel::Info, "ModsUI", "Interfaz RmlUi recargada desde disco/assets.");
 }
 
+void AppController::RetireListeners(std::vector<std::unique_ptr<ActionListener>>& vec) {
+    for (auto& listener : vec) {
+        if (listener) {
+            listener->Deactivate();
+            m_retired_listeners.push_back(std::move(listener));
+        }
+    }
+    vec.clear();
+}
+
 void AppController::ClearScreenListeners() {
-    m_screen_listeners.clear();
+    RetireListeners(m_screen_listeners);
+}
+
+void AppController::FlushDeferredUiOps() {
+    if (m_event_dispatch_depth > 0) return;
+
+    if (m_pending_reload_ui) {
+        m_pending_reload_ui = false;
+        m_has_pending_nav = false;
+        ReloadUiFromDisk();
+    } else if (m_has_pending_nav) {
+        m_has_pending_nav = false;
+        std::string target = std::move(m_pending_nav_screen);
+        bool push = m_pending_nav_push_history;
+        m_pending_nav_screen.clear();
+        NavigateTo(target, push);
+    }
+
+    if (m_event_dispatch_depth == 0) {
+        m_retired_listeners.clear();
+    }
 }
 
 void AppController::OnElementClick(Rml::Element* el, std::function<void(Rml::Event&)> fn) {
     if (!el) return;
-    auto listener = std::make_unique<ActionListener>(std::move(fn));
+    auto listener = std::make_unique<ActionListener>(std::move(fn), &m_event_dispatch_depth);
     el->AddEventListener(Rml::EventId::Click, listener.get());
     m_screen_listeners.push_back(std::move(listener));
 }
 
 void AppController::OnElementChange(Rml::Element* el, std::function<void(Rml::Event&)> fn) {
     if (!el) return;
-    auto listener = std::make_unique<ActionListener>(std::move(fn));
+    auto listener = std::make_unique<ActionListener>(std::move(fn), &m_event_dispatch_depth);
     el->AddEventListener(Rml::EventId::Change, listener.get());
     m_screen_listeners.push_back(std::move(listener));
 }
@@ -653,7 +800,7 @@ void AppController::OnChange(const std::string& id, std::function<void(Rml::Even
 void AppController::BindShellEvents() {
     auto add_shell_click = [this](const std::string& id, std::function<void(Rml::Event&)> fn) {
         if (Rml::Element* el = El(id)) {
-            auto listener = std::make_unique<ActionListener>(std::move(fn));
+            auto listener = std::make_unique<ActionListener>(std::move(fn), &m_event_dispatch_depth);
             el->AddEventListener(Rml::EventId::Click, listener.get());
             m_shell_listeners.push_back(std::move(listener));
         }
@@ -694,6 +841,12 @@ void AppController::BindShellEvents() {
 
 void AppController::NavigateTo(const std::string& screen_id, bool push_history) {
     if (!m_shell_doc) return;
+    if (m_event_dispatch_depth > 0) {
+        m_has_pending_nav = true;
+        m_pending_nav_screen = screen_id;
+        m_pending_nav_push_history = push_history;
+        return;
+    }
     if (push_history && screen_id != m_current_screen && !m_current_screen.empty()) {
         m_history.push_back(m_current_screen);
         if (m_history.size() > 24) m_history.erase(m_history.begin());
@@ -732,6 +885,9 @@ void AppController::NavigateTo(const std::string& screen_id, bool push_history) 
             pulso_map_set_overlay_mode(m_engine, m_overlay_mode.c_str());
             pulso_map_focus_active_country(m_engine);
         }
+    }
+    if (m_event_dispatch_depth == 0) {
+        m_retired_listeners.clear();
     }
 }
 
@@ -1999,6 +2155,7 @@ void AppController::RenderMapLayerVulkan(VkCommandBuffer cmd) {
 void AppController::RenderFrame(float delta_sec) {
     if (!m_render_ready || m_using_vulkan || !m_context) return;
 
+    FlushDeferredUiOps();
     AdvanceSimulationTick(delta_sec);
     m_context->Update();
 
@@ -2017,6 +2174,7 @@ void AppController::RenderFrame(float delta_sec) {
 void AppController::RenderFrameVulkan(float delta_sec) {
     if (!m_render_ready || !m_using_vulkan || !m_context || !m_vk_ctx || !m_vk_ctx->IsReady()) return;
 
+    FlushDeferredUiOps();
     AdvanceSimulationTick(delta_sec);
     m_context->Update();
 
@@ -2102,6 +2260,7 @@ void AppController::OnTouchDown(int pointer_id, float x, float y) {
     Rml::TouchList list;
     list.push_back(Rml::Touch{ static_cast<Rml::TouchId>(pointer_id), Rml::Vector2f(x, y) });
     m_context->ProcessTouchStart(list, 0);
+    FlushDeferredUiOps();
 }
 
 void AppController::OnTouchMove(int pointer_id, float x, float y) {
@@ -2124,6 +2283,7 @@ void AppController::OnTouchMove(int pointer_id, float x, float y) {
     Rml::TouchList list;
     list.push_back(Rml::Touch{ static_cast<Rml::TouchId>(pointer_id), Rml::Vector2f(x, y) });
     m_context->ProcessTouchMove(list, 0);
+    FlushDeferredUiOps();
 }
 
 void AppController::OnTouchUp(int pointer_id, float x, float y) {
@@ -2148,6 +2308,7 @@ void AppController::OnTouchUp(int pointer_id, float x, float y) {
     Rml::TouchList list;
     list.push_back(Rml::Touch{ static_cast<Rml::TouchId>(pointer_id), Rml::Vector2f(x, y) });
     m_context->ProcessTouchEnd(list, 0);
+    FlushDeferredUiOps();
 }
 
 void AppController::OnPinchZoom(float scale_factor, float focus_x, float focus_y) {
@@ -2159,6 +2320,7 @@ void AppController::OnPinchZoom(float scale_factor, float focus_x, float focus_y
 void AppController::OnTextInput(const std::string& utf8_text) {
     if (!m_context || utf8_text.empty()) return;
     m_context->ProcessTextInput(utf8_text);
+    FlushDeferredUiOps();
 }
 
 void AppController::OnKeyDown(int rml_key_id, int key_modifiers) {
@@ -2166,6 +2328,7 @@ void AppController::OnKeyDown(int rml_key_id, int key_modifiers) {
     auto key = static_cast<Rml::Input::KeyIdentifier>(rml_key_id);
     m_context->ProcessKeyDown(key, key_modifiers);
     m_context->ProcessKeyUp(key, key_modifiers);
+    FlushDeferredUiOps();
 }
 
 bool AppController::OnBackPressed() {

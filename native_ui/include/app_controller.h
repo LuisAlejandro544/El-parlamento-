@@ -34,12 +34,22 @@
 
 class ActionListener final : public Rml::EventListener {
 public:
-    explicit ActionListener(std::function<void(Rml::Event&)> fn) : m_fn(std::move(fn)) {}
+    ActionListener(std::function<void(Rml::Event&)> fn, int* dispatch_depth)
+        : m_fn(std::move(fn)), m_dispatch_depth(dispatch_depth) {}
+    void Deactivate() { m_active = false; }
     void ProcessEvent(Rml::Event& event) override {
-        if (m_fn) m_fn(event);
+        if (!m_active || !m_fn) return;
+        struct DepthGuard {
+            int* depth;
+            explicit DepthGuard(int* d) : depth(d) { if (depth) ++(*depth); }
+            ~DepthGuard() { if (depth) --(*depth); }
+        } guard(m_dispatch_depth);
+        m_fn(event);
     }
 private:
     std::function<void(Rml::Event&)> m_fn;
+    int* m_dispatch_depth = nullptr;
+    bool m_active = true;
 };
 
 class AppController {
@@ -116,6 +126,8 @@ private:
     void BindShellEvents();
     void BindScreenEvents(const std::string& screen_id);
     void ClearScreenListeners();
+    void RetireListeners(std::vector<std::unique_ptr<ActionListener>>& vec);
+    void FlushDeferredUiOps();
     void OnClick(const std::string& id, std::function<void(Rml::Event&)> fn);
     void OnChange(const std::string& id, std::function<void(Rml::Event&)> fn);
     void OnElementClick(Rml::Element* el, std::function<void(Rml::Event&)> fn);
@@ -223,6 +235,13 @@ private:
 
     std::vector<std::unique_ptr<ActionListener>> m_shell_listeners;
     std::vector<std::unique_ptr<ActionListener>> m_screen_listeners;
+    std::vector<std::unique_ptr<ActionListener>> m_retired_listeners;
+    std::vector<std::unique_ptr<std::vector<Rml::byte>>> m_font_buffers;
+    int m_event_dispatch_depth = 0;
+    bool m_has_pending_nav = false;
+    std::string m_pending_nav_screen;
+    bool m_pending_nav_push_history = false;
+    bool m_pending_reload_ui = false;
 
     KeyboardCallback m_keyboard_cb;
     FpsLimitCallback m_fps_cb;
