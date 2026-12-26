@@ -12,7 +12,7 @@
 
 body {
     font-family: "PulsoSans";
-    font-size: 16dp;
+    font-size: 18dp;
     color: #1E2730;
     background-color: transparent;
     width: 100%;
@@ -64,7 +64,7 @@ body {
 }
 
 .top-title {
-    font-size: 19dp;
+    font-size: 20dp;
     font-weight: bold;
     color: #F7F5F0;
     min-width: 210dp;
@@ -74,7 +74,7 @@ body {
 }
 
 .top-stats {
-    font-size: 16dp;
+    font-size: 17dp;
     color: #D5DEE7;
     flex: 1;
     white-space: nowrap;
@@ -82,7 +82,7 @@ body {
 }
 
 .top-date {
-    font-size: 17dp;
+    font-size: 18dp;
     color: #E7D8B6;
     font-weight: bold;
     flex-shrink: 0;
@@ -107,6 +107,7 @@ body {
 
 /* Tarjetas y contenedores */
 .card {
+    box-sizing: border-box;
     background-color: #FFFFFF;
     border: 1dp #CFC9BC;
     border-radius: 12dp;
@@ -114,9 +115,11 @@ body {
     display: flex;
     flex-direction: column;
     gap: 8dp;
+    flex-shrink: 0;
 }
 
 .card-paper {
+    box-sizing: border-box;
     background-color: #F4F2EC;
     border: 1dp #CFC9BC;
     border-radius: 10dp;
@@ -124,9 +127,11 @@ body {
     display: flex;
     flex-direction: column;
     gap: 6dp;
+    flex-shrink: 0;
 }
 
 .card-alt {
+    box-sizing: border-box;
     background-color: #EBE7DE;
     border: 1dp #CFC9BC;
     border-radius: 10dp;
@@ -134,6 +139,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 6dp;
+    flex-shrink: 0;
 }
 
 .card-navy {
@@ -217,17 +223,54 @@ body {
     overflow: hidden;
 }
 
+/* Nota RmlUi 6.2: `display: block` en contenedores con scroll evita que el motor
+ * comprima horizontal o verticalmente las tarjetas y botones internos al desbordar. */
 .scroll-y {
     overflow-y: auto;
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8dp;
-    padding-right: 4dp;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding-right: 6dp;
+}
+
+.scroll-y > .card,
+.scroll-y > .card-paper,
+.scroll-y > .card-alt {
+    width: 100%;
+    margin-bottom: 8dp;
+}
+
+.scroll-y > .row {
+    width: 100%;
+    margin-bottom: 8dp;
+}
+
+.list-item-card {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: #F4F2EC;
+    border: 1dp #CFC9BC;
+    border-radius: 10dp;
+    padding: 10dp;
+    margin-bottom: 8dp;
+}
+
+.list-item-card-selected {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: #FFFFFF;
+    border: 1dp #235382;
+    border-radius: 10dp;
+    padding: 10dp;
+    margin-bottom: 8dp;
 }
 
 .fill {
     flex: 1;
+    min-width: 0;
 }
 
 .hidden {
@@ -242,54 +285,54 @@ body {
 }
 
 .h2 {
-    font-size: 24dp;
+    font-size: 26dp;
     font-weight: bold;
     color: #1F3448;
 }
 
 .h3 {
-    font-size: 20dp;
+    font-size: 22dp;
     font-weight: bold;
     color: #1F3448;
 }
 
 .subtitle-gold {
-    font-size: 17dp;
+    font-size: 18dp;
     color: #E7D8B6;
 }
 
 .text-hero {
-    font-size: 18dp;
+    font-size: 19dp;
     color: #D7E0E8;
 }
 
 .text-tech {
-    font-size: 14dp;
+    font-size: 15dp;
     color: #AEBECD;
 }
 
 .text-muted {
-    font-size: 14dp;
+    font-size: 16dp;
     color: #596673;
 }
 
 .text-sm {
-    font-size: 13dp;
+    font-size: 15dp;
     color: #596673;
 }
 
 .text-body {
-    font-size: 16dp;
+    font-size: 18dp;
     color: #1E2730;
 }
 
 .text-feedback {
-    font-size: 16dp;
+    font-size: 17dp;
     color: #235382;
 }
 
 .text-error {
-    font-size: 16dp;
+    font-size: 17dp;
     color: #9B2C2C;
 }
 
@@ -312,11 +355,18 @@ button, .btn {
     border-radius: 8dp;
     border: 1dp rgba(0, 0, 0, 32);
     color: #F7F5F0;
-    font-size: 16dp;
+    font-size: 17dp;
     font-weight: bold;
     background-color: #2C4660;
     text-align: center;
     vertical-align: middle;
+    flex-shrink: 0;
+}
+
+.btn-nowrap {
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 82dp;
 }
 
 button:active, .btn:active {
@@ -389,9 +439,9 @@ input.text {
     border: 1dp #CFC9BC;
     border-radius: 6dp;
     padding: 8dp 10dp;
-    font-size: 16dp;
+    font-size: 17dp;
     color: #1E2730;
-    min-height: 36dp;
+    min-height: 38dp;
 }
 
 input.text:focus {
@@ -403,9 +453,9 @@ select {
     border: 1dp #CFC9BC;
     border-radius: 6dp;
     padding: 6dp 10dp;
-    font-size: 15dp;
+    font-size: 16dp;
     color: #1E2730;
-    min-height: 36dp;
+    min-height: 38dp;
 }
 
 select selectbox {
@@ -445,18 +495,24 @@ input.range {
 }
 
 .vote-bar {
+    display: block;
+    box-sizing: border-box;
     width: 100%;
-    height: 10dp;
+    height: 12dp;
     background-color: #EBE7DE;
     border: 1dp #CFC9BC;
-    border-radius: 5dp;
+    border-radius: 6dp;
     overflow: hidden;
+    flex-shrink: 0;
 }
 
 .vote-bar .vote-yes,
 .vote-bar .vote-abstain,
-.vote-bar .vote-no {
-    height: 100%;
+.vote-bar .vote-no,
+.vote-bar-fill {
+    display: block;
+    height: 12dp;
+    min-width: 4dp;
     border: 0;
 }
 
@@ -522,8 +578,8 @@ input.range {
 }
 
 .form-label {
-    width: 165dp;
-    font-size: 15dp;
+    width: 170dp;
+    font-size: 16dp;
     color: #596673;
     flex-shrink: 0;
 }
@@ -550,14 +606,48 @@ input.range {
 .avatar-xs { width: 38dp; height: 38dp; flex-shrink: 0; }
 
 .hemicycle-box {
+    display: block;
     width: 100%;
-    height: 175dp;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    text-align: center;
+    background-color: #FAF8F3;
+    border: 1dp #E0D9CA;
+    border-radius: 10dp;
+    padding: 6dp 0 2dp 0;
+    box-sizing: border-box;
 }
 
 .hemicycle-img {
-    width: 100%;
-    height: 175dp;
+    display: inline-block;
+    width: 420dp;
+    height: 218dp;
+}
+
+.hemi-legend {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6dp;
+    justify-content: center;
+    margin-top: 2dp;
+}
+
+.hemi-chip {
+    display: inline-block;
+    box-sizing: border-box;
+    background-color: #F4F2EC;
+    border: 1dp #CFC9BC;
+    border-radius: 6dp;
+    padding: 3dp 8dp;
+    font-size: 14dp;
+    color: #1E2730;
+    white-space: nowrap;
+}
+
+.hemi-dot {
+    display: inline-block;
+    width: 10dp;
+    height: 10dp;
+    border-radius: 5dp;
+    margin-right: 4dp;
+    vertical-align: middle;
 }

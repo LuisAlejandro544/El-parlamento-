@@ -19,6 +19,8 @@ namespace CrashGuard {
 void Install(const std::string& files_dir);
 void WriteReport(const std::string& files_dir, const std::string& title, const std::string& details);
 std::string ConsumeLastCrashReport(const std::string& files_dir);
+void SetBreadcrumb(const char* text);
+std::string GetBreadcrumb();
 
 } // namespace CrashGuard
 

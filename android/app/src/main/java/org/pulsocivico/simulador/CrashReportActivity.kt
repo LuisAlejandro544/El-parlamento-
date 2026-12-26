@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
@@ -36,6 +37,12 @@ class CrashReportActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_TITLE = "extra_crash_title"
         const val EXTRA_DETAILS = "extra_crash_details"
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        val fixedConfig = Configuration(newBase.resources.configuration)
+        fixedConfig.fontScale = 1.0f
+        super.attachBaseContext(newBase.createConfigurationContext(fixedConfig))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,7 +88,7 @@ class CrashReportActivity : AppCompatActivity() {
         root.addView(header)
 
         val subtitle = TextView(this).apply {
-            text = "En lugar de cerrarse, la app capturó el error exacto. Puedes copiarlo para compartirlo o cambiar a OpenGL ES 3.0."
+            text = "En lugar de cerrarse o quedarse congelada, la app capturó el error exacto. Puedes copiarlo para compartirlo o cambiar a OpenGL ES 3.0."
             setTextColor(Color.parseColor("#596673"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, 0, 0, dp(8))

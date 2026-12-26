@@ -28,7 +28,7 @@
             </div>
 
             <div id="ps-members-panel" class="scroll-y">
-                <div id="ps-members-list" class="col"/>
+                <div id="ps-members-list"/>
             </div>
 
             <div id="ps-custom-panel" class="scroll-y hidden">

@@ -18,7 +18,7 @@
             </div>
 
             <div class="row" style="margin-top: 2dp;">
-                <div class="text-body fill" style="font-size: 16dp;">Límite FPS:</div>
+                <div class="text-body fill">Límite FPS:</div>
                 <select id="st-fps-opt">
                     <option value="30">30 FPS (Ahorro batería)</option>
                     <option value="60">60 FPS (Equilibrado)</option>
@@ -26,7 +26,16 @@
                 </select>
             </div>
 
-            <button id="st-btn-apply" class="btn-green" style="font-size: 16dp;">Guardar y Aplicar Preferencia</button>
+            <div class="row" style="margin-top: 2dp;">
+                <div class="text-body fill">Tamaño de letra:</div>
+                <select id="st-font-opt">
+                    <option value="small">Pequeño (Compacto)</option>
+                    <option value="medium">Mediano (Recomendado)</option>
+                    <option value="large">Grande (Más legible)</option>
+                </select>
+            </div>
+
+            <button id="st-btn-apply" class="btn-green">Guardar y Aplicar Preferencias</button>
         </div>
 
         <!-- Columna derecha: Partida, Consola de Logs y mods Lua / RmlUi -->

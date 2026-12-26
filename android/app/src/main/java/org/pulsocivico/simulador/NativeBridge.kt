@@ -73,6 +73,9 @@ object NativeBridge {
     external fun nativeConsumeLastCrash(): String
 
     @JvmStatic
+    external fun nativeGetDiagnosticSnapshot(): String
+
+    @JvmStatic
     external fun nativeLog(level: Int, tag: String, message: String)
 
     // Ciclo OpenGL ES 3.0

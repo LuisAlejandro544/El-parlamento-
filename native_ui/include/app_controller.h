@@ -116,6 +116,9 @@ private:
     };
 
     bool SetupRmlContext(Rml::RenderInterface* iface, int width, int height);
+    void ApplyUiScale();
+    static float FontScaleFactor(const std::string& size_key);
+    static std::string FontSizeDisplayName(const std::string& size_key);
     bool LoadAssetsAndFonts();
     bool LoadMapAssetsIntoRust(bool for_vulkan);
     bool LoadShellDocument();
@@ -203,7 +206,10 @@ private:
     std::string m_files_dir;
     int m_width = 1280;
     int m_height = 720;
+    float m_base_dp_ratio = 1.0f;
     float m_dp_ratio = 1.0f;
+    std::string m_font_size = "medium";
+    std::string m_selected_font_size = "medium";
     bool m_using_vulkan = false;
     bool m_render_ready = false;
     bool m_rml_initialized = false;
@@ -269,6 +275,7 @@ private:
     std::string m_editing_base_law_id;
     std::string m_editing_category = "economia";
     std::vector<ClauseState> m_editing_clauses;
+    bool m_updating_law_form = false;
 
     int m_map_pointer_id = -1;
     float m_map_down_x = 0.0f;

@@ -169,12 +169,22 @@ void AppController::UpdateHemicycleSvg() {
     if (m_using_vulkan && !m_render_vk) return;
     if (!m_using_vulkan && !m_render_gl) return;
 
+    struct PartyBand {
+        std::string acronym;
+        std::string color;
+        int seats = 0;
+    };
+
     int total_seats = 0;
+    std::vector<PartyBand> bands;
     std::vector<std::string> seat_colors;
     if (m_summary.contains("parties") && m_summary["parties"].is_array()) {
         for (const auto& p : m_summary["parties"]) {
-            int n = std::max(0, p.value("lower_seats", 0));
-            std::string hex = p.value("color_hex", std::string("#596673"));
+            int n = std::max(0, static_cast<int>(JsonInt(p, "lower_seats", 0)));
+            if (n <= 0) continue;
+            std::string hex = JsonString(p, "color_hex", "#596673");
+            std::string ac = JsonString(p, "acronym", JsonString(p, "id", "?"));
+            bands.push_back({ ac, hex, n });
             total_seats += n;
             for (int i = 0; i < n; ++i) seat_colors.push_back(hex);
         }
@@ -182,15 +192,16 @@ void AppController::UpdateHemicycleSvg() {
     if (total_seats <= 0) return;
 
     const int maj = (total_seats / 2) + 1;
-    const int width = 460;
-    const int height = 260;
+    const int width = 560;
+    const int height = 290;
     const double cx = width * 0.5;
-    const double cy = height - 22.0;
+    const double cy = height - 24.0;
     const int rows = 6;
-    const double inner_r = 78.0;
-    const double outer_r = 212.0;
+    const double inner_r = 92.0;
+    const double outer_r = 236.0;
     const double row_step = (outer_r - inner_r) / (rows - 1);
 
+    // Distribuye curules por anillo proporcionalmente al perímetro de cada arco.
     std::vector<int> row_caps(rows, 0);
     double sum_r = 0.0;
     for (int r = 0; r < rows; ++r) sum_r += inner_r + r * row_step;
@@ -203,28 +214,78 @@ void AppController::UpdateHemicycleSvg() {
         assigned += row_caps[r];
     }
 
+    // Orden angular izquierda→derecha para agrupar bancadas en cuñas limpias.
+    struct SeatPos {
+        double angle;
+        double x;
+        double y;
+        double r;
+    };
+    std::vector<SeatPos> seats;
+    seats.reserve(static_cast<size_t>(total_seats));
+    int created = 0;
+    for (int r = 0; r < rows; ++r) {
+        double rad = inner_r + r * row_step;
+        int count = row_caps[r];
+        double dot_r = std::max(3.6, std::min(7.2, (kPi * rad / std::max(1, count)) * 0.36));
+        for (int i = 0; i < count && created < total_seats; ++i, ++created) {
+            double t = (count == 1) ? 0.5 : static_cast<double>(i) / static_cast<double>(count - 1);
+            double angle = kPi * (0.985 - 0.97 * t);
+            double x = cx + std::cos(angle) * rad;
+            double y = cy - std::sin(angle) * rad;
+            seats.push_back({ angle, x, y, dot_r });
+        }
+    }
+    std::sort(seats.begin(), seats.end(), [](const SeatPos& a, const SeatPos& b) {
+        return a.angle > b.angle;
+    });
+
+    auto arc_path = [cx, cy](double rad) {
+        std::ostringstream d;
+        d << "M " << FormatDouble(cx - rad, 1) << " " << FormatDouble(cy, 1)
+          << " A " << FormatDouble(rad, 1) << " " << FormatDouble(rad, 1) << " 0 0 1 "
+          << FormatDouble(cx + rad, 1) << " " << FormatDouble(cy, 1);
+        return d.str();
+    };
+
     std::ostringstream svg;
     svg << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\"" << height
         << "\" viewBox=\"0 0 " << width << " " << height << "\">";
 
-    int seat_idx = 0;
+    // Gradas arquitectónicas del salón legislativo (paleta institucional cálida).
+    svg << "<path d=\"" << arc_path(outer_r + 18.0) << " Z\" fill=\"#EFECE4\" stroke=\"#CFC9BC\" stroke-width=\"2\"/>";
+    svg << "<path d=\"" << arc_path((outer_r + inner_r) * 0.56) << " Z\" fill=\"#F5F2EB\" stroke=\"#DFD8C9\" stroke-width=\"1.2\"/>";
+    svg << "<path d=\"" << arc_path(inner_r - 14.0) << " Z\" fill=\"#FAF8F3\" stroke=\"#B76E22\" stroke-width=\"1.6\"/>";
+
+    // Líneas sutiles de escalonamiento por fila.
     for (int r = 0; r < rows; ++r) {
         double rad = inner_r + r * row_step;
-        int count = row_caps[r];
-        double dot_r = std::max(2.6, std::min(6.0, (kPi * rad / std::max(1, count)) * 0.34));
-        for (int i = 0; i < count && seat_idx < total_seats; ++i, ++seat_idx) {
-            double t = (count == 1) ? 0.5 : static_cast<double>(i) / static_cast<double>(count - 1);
-            double angle = kPi * (1.0 - t);
-            double x = cx + std::cos(angle) * rad;
-            double y = cy - std::sin(angle) * rad;
-            svg << "<circle cx=\"" << FormatDouble(x, 1) << "\" cy=\"" << FormatDouble(y, 1)
-                << "\" r=\"" << FormatDouble(dot_r, 1) << "\" fill=\"" << seat_colors[seat_idx] << "\"/>";
-        }
+        svg << "<path d=\"" << arc_path(rad) << "\" fill=\"none\" stroke=\"#DDD6C7\" stroke-width=\"1\"/>";
     }
 
-    svg << "<text x=\"" << cx << "\" y=\"" << (cy - 18.0) << "\" text-anchor=\"middle\" "
-        << "font-family=\"sans-serif\" font-size=\"17\" font-weight=\"bold\" fill=\"#1F3448\">"
-        << total_seats << " escaños · Mayoría: " << maj << "</text>";
+    // Marca vertical discontinua de mayoría absoluta (50% + 1).
+    svg << "<line x1=\"" << cx << "\" y1=\"" << (cy - outer_r - 16.0) << "\" x2=\"" << cx << "\" y2=\"" << (cy - inner_r + 10.0)
+        << "\" stroke=\"#B76E22\" stroke-width=\"1.6\" stroke-dasharray=\"5,4\"/>";
+    svg << "<circle cx=\"" << cx << "\" cy=\"" << (cy - outer_r - 18.0) << "\" r=\"4\" fill=\"#B76E22\"/>";
+
+    // Mesa directiva y estrado central de madera y latón.
+    svg << "<rect x=\"" << (cx - 48.0) << "\" y=\"" << (cy - 4.0) << "\" width=\"96\" height=\"16\" rx=\"4\" fill=\"#1F3448\"/>";
+    svg << "<rect x=\"" << (cx - 42.0) << "\" y=\"" << (cy - 8.0) << "\" width=\"84\" height=\"6\" rx=\"2\" fill=\"#B76E22\"/>";
+
+    // Escaños coloreados por bancada con borde nítido.
+    for (size_t i = 0; i < seats.size() && i < seat_colors.size(); ++i) {
+        svg << "<circle cx=\"" << FormatDouble(seats[i].x, 1) << "\" cy=\"" << FormatDouble(seats[i].y, 1)
+            << "\" r=\"" << FormatDouble(seats[i].r, 1) << "\" fill=\"" << EscapeXml(seat_colors[i])
+            << "\" stroke=\"#FFFFFF\" stroke-width=\"1.0\"/>";
+    }
+
+    // Conteo central legible dentro del pozo parlamentario.
+    svg << "<text x=\"" << cx << "\" y=\"" << (cy - 44.0) << "\" text-anchor=\"middle\" "
+        << "font-family=\"sans-serif\" font-size=\"30\" font-weight=\"bold\" fill=\"#1F3448\">"
+        << total_seats << "</text>";
+    svg << "<text x=\"" << cx << "\" y=\"" << (cy - 26.0) << "\" text-anchor=\"middle\" "
+        << "font-family=\"sans-serif\" font-size=\"11\" font-weight=\"bold\" fill=\"#596673\">ESCAÑOS · MAYORÍA "
+        << maj << "</text>";
     svg << "</svg>";
 
     static uint32_t s_hemi_ver = 1;
@@ -235,6 +296,16 @@ void AppController::UpdateHemicycleSvg() {
         m_render_gl->RegisterCustomSvg("hemicycle", svg.str());
     }
     SetImageSrc("pa-hemicycle", "svg://custom/hemicycle?v=" + std::to_string(s_hemi_ver));
+
+    // Leyenda compacta por partido debajo del hemiciclo.
+    std::ostringstream legend;
+    for (const auto& b : bands) {
+        legend << "<div class=\"hemi-chip\">"
+               << "<span class=\"hemi-dot\" style=\"background-color: " << EscapeXml(b.color) << ";\">&#160;</span>"
+               << "<strong>" << EscapeXml(b.acronym) << "</strong> " << b.seats
+               << "</div>";
+    }
+    SetInnerRml("pa-legend-row", legend.str());
     SetText("pa-seat-summary", "Total Cámara Baja: " + std::to_string(total_seats) + " · Mayoría simple: " + std::to_string(maj));
 }
 
@@ -250,12 +321,14 @@ void AppController::RefreshParliamentScreen() {
             std::string title = JsonString(b, "title", "Proyecto de ley");
             std::string stage = BillStageDisplayName(JsonString(b, "stage", "Committee"));
             double support = JsonDouble(b, "projected_yes_pct", 50.0);
+            double clamped = std::clamp(support, 0.0, 100.0);
+            const char* bar_color = clamped >= 50.0 ? "#2E6F4E" : (clamped >= 40.0 ? "#B76E22" : "#9B2C2C");
             bills_rml << "<div class=\"card\">"
-                      << "<div class=\"h3\" style=\"font-size: 17dp;\">" << EscapeXml(title) << "</div>"
+                      << "<div class=\"h3\" style=\"font-size: 19dp;\">" << EscapeXml(title) << "</div>"
                       << "<div class=\"text-sm\">Etapa: " << EscapeXml(stage) << " · Apoyo estimado: " << FormatDouble(support, 1) << "%</div>"
-                      << "<div class=\"vote-bar\"><div class=\"vote-yes\" style=\"width: "
-                      << std::clamp(support, 0.0, 100.0) << "%;\"/></div>"
-                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue\" style=\"font-size: 14dp;\">Forzar avance de votación</button>"
+                      << "<div class=\"vote-bar\"><div class=\"vote-bar-fill\" style=\"width: "
+                      << FormatDouble(clamped, 1) << "%; background-color: " << bar_color << ";\">&#160;</div></div>"
+                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue\" style=\"font-size: 15dp;\">Forzar avance de votación</button>"
                       << "</div>";
             bill_ids.push_back(bid);
         }
@@ -295,10 +368,10 @@ void AppController::RefreshParliamentScreen() {
             int64_t seats = JsonInt(p, "lower_seats", 0);
             std::string hex = JsonString(p, "color_hex", "#596673");
             bool in_coal = p.contains("in_coalition") && p["in_coalition"].is_boolean() && p["in_coalition"].get<bool>();
-            coal_rml << "<div class=\"row\" style=\"border-bottom: 1dp #EBE7DE; padding-bottom: 4dp;\">"
-                     << "<div class=\"fill\" style=\"font-size: 14dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
+            coal_rml << "<div class=\"row\" style=\"border-bottom: 1dp #EBE7DE; padding-bottom: 6dp;\">"
+                     << "<div class=\"fill\" style=\"font-size: 16dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
                      << EscapeXml(pname) << " (" << seats << " dip.)" << (in_coal ? " · Aliado" : "") << "</div>"
-                     << "<button id=\"pa-coal-" << EscapeXml(pid) << "\" class=\"btn-navy-alt\" style=\"font-size: 13dp; padding: 4dp 8dp;\">Negociar</button>"
+                     << "<button id=\"pa-coal-" << EscapeXml(pid) << "\" class=\"btn-navy-alt btn-nowrap\" style=\"font-size: 14dp; padding: 5dp 10dp;\">Negociar</button>"
                      << "</div>";
             coal_ids.push_back(pid);
         }
@@ -355,42 +428,65 @@ void AppController::RefreshLawsScreen() {
 }
 
 void AppController::LoadNewBillCategory(const std::string& category) {
-    m_editing_category = category;
+    if (m_updating_law_form) return;
+    struct FormGuard {
+        bool& flag;
+        explicit FormGuard(bool& f) : flag(f) { flag = true; }
+        ~FormGuard() { flag = false; }
+    } guard(m_updating_law_form);
+
+    m_editing_category = category.empty() ? "economia" : category;
     m_editing_clauses.clear();
-    for (const auto& t : GetBillTemplates(category)) {
+    for (const auto& t : GetBillTemplates(m_editing_category)) {
         m_editing_clauses.push_back({ t.key, t.label, t.value, t.min_value, t.max_value, t.step, t.unit });
     }
-    SetText("lw-cat-lbl", "Nuevo proyecto de ley · Categoría: " + CategoryDisplayName(category));
+    SetText("lw-cat-lbl", "Nuevo proyecto de ley · Categoría: " + CategoryDisplayName(m_editing_category));
     if (auto* sel = dynamic_cast<Rml::ElementFormControlSelect*>(El("lw-cat-opt"))) {
-        sel->SetValue(category);
+        // Evita disparar recursión infinita: en RmlUi 6.2 `SetValue` emite `Change` síncronamente.
+        if (sel->GetValue() != m_editing_category) {
+            sel->SetValue(m_editing_category);
+        }
     }
     RebuildLawClausesUI();
     UpdateLawPreview();
 }
 
 void AppController::OpenReformLaw(const nlohmann::json& law_obj) {
-    m_editing_base_law_id = law_obj.value("id", std::string());
-    m_editing_category = law_obj.value("category", std::string("economia"));
-    SetInputValue("lw-title", "Reforma: " + law_obj.value("title", std::string("Ley")));
-    SetInputValue("lw-summary", law_obj.value("summary", std::string()));
+    m_editing_base_law_id = JsonString(law_obj, "id");
+    std::string cat = JsonString(law_obj, "category", "economia");
+    SetInputValue("lw-title", "Reforma: " + JsonString(law_obj, "title", "Ley"));
+    SetInputValue("lw-summary", JsonString(law_obj, "summary"));
+
+    if (!law_obj.contains("clauses") || !law_obj["clauses"].is_array() || law_obj["clauses"].empty()) {
+        LoadNewBillCategory(cat);
+        return;
+    }
+
+    struct FormGuard {
+        bool& flag;
+        explicit FormGuard(bool& f) : flag(f) { flag = true; }
+        ~FormGuard() { flag = false; }
+    } guard(m_updating_law_form);
+
+    m_editing_category = cat;
     SetText("lw-cat-lbl", "Reforma legislativa · Categoría: " + CategoryDisplayName(m_editing_category));
+    if (auto* sel = dynamic_cast<Rml::ElementFormControlSelect*>(El("lw-cat-opt"))) {
+        if (sel->GetValue() != m_editing_category) {
+            sel->SetValue(m_editing_category);
+        }
+    }
 
     m_editing_clauses.clear();
-    if (law_obj.contains("clauses") && law_obj["clauses"].is_array() && !law_obj["clauses"].empty()) {
-        for (const auto& c : law_obj["clauses"]) {
-            m_editing_clauses.push_back({
-                c.value("key", std::string("clause")),
-                c.value("label", std::string("Parámetro")),
-                c.value("value", 0.0),
-                c.value("min_value", 0.0),
-                c.value("max_value", 100.0),
-                c.value("step", 1.0),
-                c.value("unit", std::string())
-            });
-        }
-    } else {
-        LoadNewBillCategory(m_editing_category);
-        return;
+    for (const auto& c : law_obj["clauses"]) {
+        m_editing_clauses.push_back({
+            JsonString(c, "key", "clause"),
+            JsonString(c, "label", "Parámetro"),
+            JsonDouble(c, "value", 0.0),
+            JsonDouble(c, "min_value", 0.0),
+            JsonDouble(c, "max_value", 100.0),
+            JsonDouble(c, "step", 1.0),
+            JsonString(c, "unit")
+        });
     }
     RebuildLawClausesUI();
     UpdateLawPreview();
@@ -400,13 +496,13 @@ void AppController::RebuildLawClausesUI() {
     std::ostringstream rml;
     for (size_t i = 0; i < m_editing_clauses.size(); ++i) {
         const auto& c = m_editing_clauses[i];
-        rml << "<div class=\"card-alt\" style=\"padding: 8dp; gap: 4dp;\">"
+        rml << "<div class=\"list-item-card\" style=\"background-color: #EBE7DE; padding: 8dp 10dp;\">"
             << "<div class=\"row\">"
-            << "<div class=\"text-body fill\" style=\"font-size: 14dp; font-weight: bold;\">" << EscapeXml(c.label) << "</div>"
-            << "<div id=\"lw-cval-" << i << "\" class=\"text-feedback\" style=\"font-size: 14dp;\">"
+            << "<div class=\"text-body fill\" style=\"font-size: 16dp; font-weight: bold;\">" << EscapeXml(c.label) << "</div>"
+            << "<div id=\"lw-cval-" << i << "\" class=\"text-feedback\" style=\"font-size: 16dp;\">"
             << FormatDouble(c.value, 2) << " " << EscapeXml(c.unit) << "</div>"
             << "</div>"
-            << "<input id=\"lw-crange-" << i << "\" type=\"range\" min=\"" << c.min_value << "\" max=\"" << c.max_value
+            << "<input id=\"lw-crange-" << i << "\" class=\"range\" type=\"range\" min=\"" << c.min_value << "\" max=\"" << c.max_value
             << "\" step=\"" << c.step << "\" value=\"" << c.value << "\"/>"
             << "</div>";
     }
@@ -414,6 +510,7 @@ void AppController::RebuildLawClausesUI() {
 
     for (size_t i = 0; i < m_editing_clauses.size(); ++i) {
         OnChange("lw-crange-" + std::to_string(i), [this, i](Rml::Event&) {
+            if (m_updating_law_form || i >= m_editing_clauses.size()) return;
             double v = std::atof(GetInputValue("lw-crange-" + std::to_string(i)).c_str());
             m_editing_clauses[i].value = v;
             SetText("lw-cval-" + std::to_string(i), FormatDouble(v, 2) + " " + m_editing_clauses[i].unit);
@@ -426,15 +523,23 @@ void AppController::UpdateLawPreview() {
     if (!m_engine) return;
     nlohmann::json arr = nlohmann::json::array();
     for (const auto& c : m_editing_clauses) {
-        arr.push_back({ { "key", c.key }, { "label", c.label }, { "value", c.value }, { "unit", c.unit } });
+        arr.push_back({
+            { "key", c.key },
+            { "label", c.label },
+            { "value", c.value },
+            { "min_value", c.min_value },
+            { "max_value", c.max_value },
+            { "step", c.step },
+            { "unit", c.unit }
+        });
     }
     std::string res = TakeRustString(pulso_preview_law_json(m_engine, m_editing_category.c_str(), arr.dump().c_str()));
     auto j = ParseJsonSafe(res, nlohmann::json::object());
     if (j.is_object() && !j.empty()) {
-        std::string txt = "Fiscal: " + FormatDouble(j.value("fiscal_impact_gdp_pct", 0.0), 2) + "% PIB · " +
-                          "Crecimiento: " + FormatDouble(j.value("growth_impact", 0.0), 2) + " · " +
-                          "Equidad: " + FormatDouble(j.value("equality_impact", 0.0), 2) + " · " +
-                          "Aprobación: " + FormatDouble(j.value("approval_impact", 0.0), 2);
+        std::string txt = "Fiscal: " + FormatDouble(JsonDouble(j, "fiscal_impact_gdp_pct", 0.0), 2) + "% PIB · " +
+                          "Crecimiento: " + FormatDouble(JsonDouble(j, "growth_impact", 0.0), 2) + " · " +
+                          "Equidad: " + FormatDouble(JsonDouble(j, "equality_impact", 0.0), 2) + " · " +
+                          "Aprobación: " + FormatDouble(JsonDouble(j, "approval_impact", 0.0), 2);
         SetText("lw-impact", "Vista previa Lua 5.5.1 — " + txt);
     }
 }

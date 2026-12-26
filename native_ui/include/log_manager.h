@@ -43,6 +43,7 @@ public:
 
     std::vector<LogEntry> Snapshot(int filter_mode = -1) const;
     std::string ExportPlainText(size_t max_entries = 250) const;
+    std::string ExportPlainTextTryLock(size_t max_entries = 80) const;
     uint64_t GetVersion() const;
 
     static const char* LevelName(LogLevel level);

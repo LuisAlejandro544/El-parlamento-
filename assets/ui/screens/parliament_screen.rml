@@ -16,7 +16,8 @@
                 <div class="hemicycle-box">
                     <img id="pa-hemicycle" class="hemicycle-img" src=""/>
                 </div>
-                <div id="pa-seat-summary" class="text-muted"/>
+                <div id="pa-legend-row" class="hemi-legend"/>
+                <div id="pa-seat-summary" class="text-muted text-center"/>
             </div>
 
             <div class="card" style="padding: 12dp;">

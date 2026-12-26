@@ -128,13 +128,33 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
     }
 }
 
-bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int height) {
-    m_width = std::max(1, width);
-    m_height = std::max(1, height);
-    m_dp_ratio = std::max(
+float AppController::FontScaleFactor(const std::string& size_key) {
+    if (size_key == "small") return 0.88f;
+    if (size_key == "large") return 1.12f;
+    return 1.0f;
+}
+
+std::string AppController::FontSizeDisplayName(const std::string& size_key) {
+    if (size_key == "small") return "Pequeño";
+    if (size_key == "large") return "Grande";
+    return "Mediano";
+}
+
+void AppController::ApplyUiScale() {
+    m_base_dp_ratio = std::max(
         0.75f,
         std::min(static_cast<float>(m_width) / 1280.0f, static_cast<float>(m_height) / 720.0f)
     );
+    m_dp_ratio = m_base_dp_ratio * FontScaleFactor(m_font_size);
+    if (m_context) {
+        m_context->SetDimensions(Rml::Vector2i(m_width, m_height));
+        m_context->SetDensityIndependentPixelRatio(m_dp_ratio);
+    }
+}
+
+bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int height) {
+    m_width = std::max(1, width);
+    m_height = std::max(1, height);
 
     if (m_rml_initialized) {
         ClearScreenListeners();
@@ -170,12 +190,12 @@ bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int 
         LogManager::Instance().Log(LogLevel::Error, "RmlUi", "Fallo creando contexto principal RmlUi.");
         return false;
     }
-    m_context->SetDimensions(Rml::Vector2i(m_width, m_height));
-    m_context->SetDensityIndependentPixelRatio(m_dp_ratio);
+    ApplyUiScale();
     return true;
 }
 
 bool AppController::InitGL(int width, int height) {
+    CrashGuard::SetBreadcrumb("InitGL");
     m_using_vulkan = false;
     m_render_ready = false;
 
@@ -209,6 +229,7 @@ bool AppController::InitGL(int width, int height) {
 }
 
 bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
+    CrashGuard::SetBreadcrumb("InitVulkan");
     m_using_vulkan = true;
     m_render_ready = false;
     DestroyVulkan();
@@ -287,15 +308,8 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
 void AppController::Resize(int width, int height) {
     m_width = std::max(1, width);
     m_height = std::max(1, height);
-    m_dp_ratio = std::max(
-        0.75f,
-        std::min(static_cast<float>(m_width) / 1280.0f, static_cast<float>(m_height) / 720.0f)
-    );
     if (m_render_gl) m_render_gl->SetViewport(m_width, m_height);
-    if (m_context) {
-        m_context->SetDimensions(Rml::Vector2i(m_width, m_height));
-        m_context->SetDensityIndependentPixelRatio(m_dp_ratio);
-    }
+    ApplyUiScale();
 }
 
 void AppController::ResizeVulkan(int width, int height) {
@@ -307,15 +321,8 @@ void AppController::ResizeVulkan(int width, int height) {
     }
     m_width = static_cast<int>(m_vk_ctx->GetExtent().width);
     m_height = static_cast<int>(m_vk_ctx->GetExtent().height);
-    m_dp_ratio = std::max(
-        0.75f,
-        std::min(static_cast<float>(m_width) / 1280.0f, static_cast<float>(m_height) / 720.0f)
-    );
     if (m_render_vk) m_render_vk->SetViewport(m_width, m_height);
-    if (m_context) {
-        m_context->SetDimensions(Rml::Vector2i(m_width, m_height));
-        m_context->SetDensityIndependentPixelRatio(m_dp_ratio);
-    }
+    ApplyUiScale();
 }
 
 void AppController::DestroyGL() {
@@ -472,7 +479,13 @@ void AppController::FlushDeferredUiOps() {
 
 void AppController::OnElementClick(Rml::Element* el, std::function<void(Rml::Event&)> fn) {
     if (!el) return;
-    auto listener = std::make_unique<ActionListener>(std::move(fn), &m_event_dispatch_depth);
+    std::string id = el->GetId();
+    auto wrapped = [cb = std::move(fn), id](Rml::Event& ev) {
+        std::string crumb = id.empty() ? "click:elemento" : ("click:" + id);
+        CrashGuard::SetBreadcrumb(crumb.c_str());
+        cb(ev);
+    };
+    auto listener = std::make_unique<ActionListener>(std::move(wrapped), &m_event_dispatch_depth);
     el->AddEventListener(Rml::EventId::Click, listener.get());
     m_screen_listeners.push_back(std::move(listener));
 }
@@ -547,6 +560,8 @@ void AppController::NavigateTo(const std::string& screen_id, bool push_history) 
         if (m_history.size() > 24) m_history.erase(m_history.begin());
     }
     m_current_screen = screen_id;
+    std::string nav_crumb = "screen:" + screen_id;
+    CrashGuard::SetBreadcrumb(nav_crumb.c_str());
 
     ClearScreenListeners();
     m_map_pointer_id = -1;
@@ -849,11 +864,13 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
     if (screen_id == "laws") {
         OnClick("lw-btn-new", [this](Rml::Event&) {
             m_editing_base_law_id.clear();
-            LoadNewBillCategory(GetSelectValue("lw-cat-opt").empty() ? "economia" : GetSelectValue("lw-cat-opt"));
+            std::string cat = GetSelectValue("lw-cat-opt");
+            LoadNewBillCategory(cat.empty() ? "economia" : cat);
         });
         OnChange("lw-cat-opt", [this](Rml::Event&) {
+            if (m_updating_law_form) return;
             std::string cat = GetSelectValue("lw-cat-opt");
-            if (!cat.empty()) {
+            if (!cat.empty() && cat != m_editing_category) {
                 m_editing_base_law_id.clear();
                 LoadNewBillCategory(cat);
             }
@@ -887,26 +904,36 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             int val = std::atoi(GetSelectValue("st-fps-opt").c_str());
             if (val == 30 || val == 60 || val == 120) m_selected_fps = val;
         });
+        OnChange("st-font-opt", [this](Rml::Event&) {
+            std::string f = GetSelectValue("st-font-opt");
+            if (f == "small" || f == "medium" || f == "large") m_selected_font_size = f;
+        });
         OnClick("st-btn-apply", [this](Rml::Event&) {
             bool need_restart = (m_selected_renderer != m_preferred_renderer) ||
                                 (m_selected_vk_validation != m_vulkan_validation);
             m_preferred_renderer = m_selected_renderer;
             m_vulkan_validation = m_selected_vk_validation;
             m_fps_limit = m_selected_fps;
+            m_font_size = m_selected_font_size;
             SaveGraphicsPrefs();
+            ApplyUiScale();
             if (m_fps_cb) m_fps_cb(m_fps_limit);
             LogManager::Instance().Log(
                 LogLevel::Info,
                 "Settings",
                 "Preferencias guardadas: renderer=" + m_preferred_renderer +
                 ", vk_validation=" + (m_vulkan_validation ? "true" : "false") +
-                ", fps=" + std::to_string(m_fps_limit)
+                ", fps=" + std::to_string(m_fps_limit) +
+                ", font_size=" + m_font_size
             );
             if (need_restart && m_restart_cb) {
                 SetText("st-status", "Aplicando backend gráfico (" + m_preferred_renderer + ")...");
                 m_restart_cb();
             } else {
-                SetText("st-status", "Preferencia guardada: límite " + std::to_string(m_fps_limit) + " FPS.");
+                SetText(
+                    "st-status",
+                    "Guardado: " + std::to_string(m_fps_limit) + " FPS · Letra: " + FontSizeDisplayName(m_font_size) + "."
+                );
                 RefreshSettingsScreen();
             }
         });
@@ -983,6 +1010,8 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
 }
 
 void AppController::RefreshActiveScreen() {
+    std::string crumb = "refresh:" + m_current_screen;
+    CrashGuard::SetBreadcrumb(crumb.c_str());
     if (m_current_screen == "title") RefreshTitleScreen();
     else if (m_current_screen == "new_game") RefreshNewGameScreen();
     else if (m_current_screen == "world_map") RefreshWorldMapScreen();

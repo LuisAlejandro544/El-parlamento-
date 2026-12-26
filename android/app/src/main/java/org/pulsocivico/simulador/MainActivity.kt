@@ -4,8 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.os.Process
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -30,6 +32,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.system.exitProcess
 
 /*
  * Actividad principal horizontal de Pulso Cívico (sin Godot y sin WebView).
@@ -52,7 +55,18 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile
     private var targetFps: Int = 60
+
+    @Volatile
+    private var activeRendererName: String = "gles3"
     private val fatalLaunched = AtomicBoolean(false)
+    private var freezeWatchdog: FreezeWatchdog? = null
+
+    override fun attachBaseContext(newBase: Context) {
+        // Mantiene la escala de fuente del sistema fija en 1.0 para evitar colisiones con el diseño.
+        val fixedConfig = Configuration(newBase.resources.configuration)
+        fixedConfig.fontScale = 1.0f
+        super.attachBaseContext(newBase.createConfigurationContext(fixedConfig))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,15 +110,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         val renderer = NativeBridge.nativeGetPreferredRenderer()
+        activeRendererName = renderer
+        val watchdog = FreezeWatchdog(
+            rendererProvider = { activeRendererName },
+            onFreezeDetected = { title, details -> handleFreezeDetected(title, details) }
+        )
+        freezeWatchdog = watchdog
+        watchdog.start()
+
         if (renderer == "vulkan") {
             NativeBridge.nativeLog(1, "MainActivity", "Arrancando superficie Vulkan 1.1...")
-            val view = PulsoVulkanSurfaceView(this) { targetFps }
+            val view = PulsoVulkanSurfaceView(this, { targetFps }, { watchdog.onRenderFrameBeat() })
             vulkanView = view
             activeSurfaceView = view
             setContentView(view)
         } else {
             NativeBridge.nativeLog(1, "MainActivity", "Arrancando superficie OpenGL ES 3.0...")
-            val view = PulsoGlSurfaceView(this) { targetFps }
+            val view = PulsoGlSurfaceView(this, { targetFps }, { watchdog.onRenderFrameBeat() })
             glView = view
             activeSurfaceView = view
             setContentView(view)
@@ -122,15 +144,19 @@ class MainActivity : AppCompatActivity() {
         hideSystemBars()
         glView?.onResume()
         vulkanView?.onHostResume()
+        freezeWatchdog?.onHostResume()
     }
 
     override fun onPause() {
+        freezeWatchdog?.onHostPause()
         glView?.onPause()
         vulkanView?.onHostPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        freezeWatchdog?.stop()
+        freezeWatchdog = null
         vulkanView?.stopRenderThread()
         NativeBridge.onKeyboardVisibilityListener = null
         NativeBridge.onFpsLimitListener = null
@@ -141,6 +167,27 @@ class MainActivity : AppCompatActivity() {
             NativeBridge.nativeShutdown()
         }
         super.onDestroy()
+    }
+
+    private fun handleFreezeDetected(title: String, details: String) {
+        if (!fatalLaunched.compareAndSet(false, true)) return
+        try {
+            File(filesDir, "last_crash.log").writeText("$title\n\n$details", Charsets.UTF_8)
+        } catch (_: Throwable) {
+            // Continúa para mostrar igualmente la pantalla de error aislada (:crash).
+        }
+        val intent = Intent(this, CrashReportActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+            )
+            putExtra(CrashReportActivity.EXTRA_TITLE, title)
+            putExtra(CrashReportActivity.EXTRA_DETAILS, details)
+        }
+        startActivity(intent)
+        Process.killProcess(Process.myPid())
+        exitProcess(11)
     }
 
     private fun openCrashScreen(title: String, details: String) {
@@ -272,7 +319,8 @@ class MainActivity : AppCompatActivity() {
      */
     private class PulsoGlSurfaceView(
         context: Context,
-        private val fpsProvider: () -> Int
+        private val fpsProvider: () -> Int,
+        private val frameBeat: () -> Unit
     ) : GLSurfaceView(context), GLSurfaceView.Renderer {
 
         private val input = PulsoInputHelper(this)
@@ -310,6 +358,7 @@ class MainActivity : AppCompatActivity() {
             lastFrameNanos = now
 
             NativeBridge.nativeRenderFrame(dt)
+            frameBeat()
 
             val targetMs = (1000L / fpsProvider().coerceIn(30, 120)).coerceAtLeast(8L)
             val elapsedMs = (System.nanoTime() - now) / 1_000_000L
@@ -325,7 +374,8 @@ class MainActivity : AppCompatActivity() {
      */
     private class PulsoVulkanSurfaceView(
         context: Context,
-        private val fpsProvider: () -> Int
+        private val fpsProvider: () -> Int,
+        private val frameBeat: () -> Unit
     ) : SurfaceView(context), SurfaceHolder.Callback {
 
         private val input = PulsoInputHelper(this)
@@ -413,6 +463,7 @@ class MainActivity : AppCompatActivity() {
                     lastFrameNanos = now
 
                     NativeBridge.nativeRenderVulkanFrame(dt)
+                    frameBeat()
 
                     val targetMs = (1000L / fpsProvider().coerceIn(30, 120)).coerceAtLeast(8L)
                     val elapsedMs = (System.nanoTime() - now) / 1_000_000L

@@ -100,6 +100,21 @@ std::string LogManager::ExportPlainText(size_t max_entries) const {
     return oss.str();
 }
 
+std::string LogManager::ExportPlainTextTryLock(size_t max_entries) const {
+    if (!m_mutex.try_lock()) {
+        return "(Buffer de logs ocupado en el momento del congelamiento)";
+    }
+    std::ostringstream oss;
+    size_t start = m_entries.size() > max_entries ? m_entries.size() - max_entries : 0;
+    for (size_t i = start; i < m_entries.size(); ++i) {
+        const auto& e = m_entries[i];
+        oss << "[" << e.timestamp << "] [" << LevelName(e.level) << "] [" << e.tag << "] "
+            << e.message << "\n";
+    }
+    m_mutex.unlock();
+    return oss.str();
+}
+
 uint64_t LogManager::GetVersion() const {
     std::lock_guard<std::mutex> lock(m_mutex);
     return m_version;

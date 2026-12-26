@@ -29,9 +29,9 @@
                     <input id="lw-supermaj" type="checkbox"/>
                     <div class="text-body" style="font-size: 15dp;">Requiere mayoría calificada (2/3)</div>
                 </div>
-                <div id="lw-impact" class="text-body" style="font-size: 15dp;">Vista previa Lua 5.5.1</div>
-                <button id="lw-btn-submit" class="btn-green" style="height: 44dp; font-size: 18dp;">Enviar al Parlamento</button>
-                <div id="lw-feedback" class="text-feedback" style="font-size: 15dp;"/>
+                <div id="lw-impact" class="card-alt text-body" style="padding: 8dp 10dp;">Vista previa Lua 5.5.1</div>
+                <button id="lw-btn-submit" class="btn-green" style="height: 46dp; font-size: 18dp;">Enviar al Parlamento</button>
+                <div id="lw-feedback" class="text-feedback"/>
             </div>
         </div>
     </div>

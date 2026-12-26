@@ -187,6 +187,12 @@ void AppController::LoadGraphicsPrefs() {
         m_fps_limit = fps;
         m_selected_fps = fps;
     }
+
+    std::string fsize = j.value("font_size", std::string("medium"));
+    if (fsize != "small" && fsize != "medium" && fsize != "large") fsize = "medium";
+    m_font_size = fsize;
+    m_selected_font_size = fsize;
+
     if (m_fps_cb) m_fps_cb(m_fps_limit);
 }
 
@@ -194,7 +200,8 @@ void AppController::SaveGraphicsPrefs() {
     nlohmann::json j = {
         { "renderer", m_preferred_renderer },
         { "vulkan_validation", m_vulkan_validation },
-        { "fps_limit", m_fps_limit }
+        { "fps_limit", m_fps_limit },
+        { "font_size", m_font_size }
     };
     WriteDiskFile(m_files_dir + "/graphics_settings.json", j.dump(2));
 }

@@ -195,6 +195,15 @@ Java_org_pulsocivico_simulador_NativeBridge_nativeConsumeLastCrash(JNIEnv* env, 
     return env->NewStringUTF(report.c_str());
 }
 
+// Instantánea sin bloquear `g_state_mutex` para que `FreezeWatchdog` pueda leerla ante un deadlock.
+extern "C" JNIEXPORT jstring JNICALL
+Java_org_pulsocivico_simulador_NativeBridge_nativeGetDiagnosticSnapshot(JNIEnv* env, jclass /*clazz*/) {
+    std::string out = "Última acción nativa: " + CrashGuard::GetBreadcrumb() +
+                      "\n\n--- Últimos registros ---\n" +
+                      LogManager::Instance().ExportPlainTextTryLock(80);
+    return env->NewStringUTF(out.c_str());
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_pulsocivico_simulador_NativeBridge_nativeLog(
     JNIEnv* env,

@@ -8,6 +8,7 @@
 
 #include "crash_guard.h"
 
+#include <atomic>
 #include <csignal>
 #include <cstring>
 #include <fcntl.h>
@@ -18,6 +19,8 @@
 namespace {
 
 char g_crash_path[512] = { 0 };
+std::atomic<uint64_t> g_crumb_seq{ 0 };
+char g_crumb_buf[160] = "inicio";
 struct sigaction g_prev_segv {};
 struct sigaction g_prev_abrt {};
 struct sigaction g_prev_bus {};
@@ -61,6 +64,9 @@ void HandleFatalSignal(int sig, siginfo_t* info, void* /*ctx*/) {
                 buf[pos] = '\0';
                 WriteAll(fd, buf);
             }
+            WriteAll(fd, "Última acción nativa: ");
+            WriteAll(fd, g_crumb_buf);
+            WriteAll(fd, "\n");
             WriteAll(fd, "Reabre la aplicación para ver y copiar los detalles o cambiar a OpenGL ES 3.0.\n");
             ::close(fd);
         }
@@ -110,6 +116,30 @@ std::string ConsumeLastCrashReport(const std::string& files_dir) {
     ifs.close();
     ::unlink(path.c_str());
     return oss.str();
+}
+
+void SetBreadcrumb(const char* text) {
+    if (!text) return;
+    g_crumb_seq.fetch_add(1, std::memory_order_acq_rel);
+    size_t i = 0;
+    for (; i + 1 < sizeof(g_crumb_buf) && text[i] != '\0'; ++i) {
+        g_crumb_buf[i] = text[i];
+    }
+    g_crumb_buf[i] = '\0';
+    g_crumb_seq.fetch_add(1, std::memory_order_release);
+}
+
+std::string GetBreadcrumb() {
+    char snap[sizeof(g_crumb_buf)];
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        uint64_t s1 = g_crumb_seq.load(std::memory_order_acquire);
+        if ((s1 & 1ULL) != 0ULL) continue;
+        std::memcpy(snap, g_crumb_buf, sizeof(snap));
+        snap[sizeof(snap) - 1] = '\0';
+        uint64_t s2 = g_crumb_seq.load(std::memory_order_acquire);
+        if (s1 == s2) return std::string(snap);
+    }
+    return "no disponible (hilo actualizando)";
 }
 
 } // namespace CrashGuard

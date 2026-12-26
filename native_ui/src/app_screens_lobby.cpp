@@ -124,17 +124,16 @@ void AppController::RebuildPartySetupPartiesList() {
             bool selected = (pid == m_setup_selected_party_id);
 
             rml << "<div id=\"ps-party-card-" << EscapeXml(pid) << "\" class=\""
-                << (selected ? "card card-blue-border" : "card-paper")
-                << "\" style=\"margin-bottom: 6dp; padding: 8dp;\">"
+                << (selected ? "list-item-card-selected" : "list-item-card") << "\">"
                 << "<div class=\"row\" style=\"gap: 10dp;\">"
-                << "<img class=\"avatar-sm\" style=\"width: 44dp; height: 44dp;\" src=\"svg://logo/" << UrlEncodeHash(hex) << "/64\"/>"
+                << "<img class=\"avatar-sm\" style=\"width: 44dp; height: 44dp; flex-shrink: 0;\" src=\"svg://logo/" << UrlEncodeHash(hex) << "/64\"/>"
                 << "<div class=\"col fill\" style=\"gap: 2dp;\">"
-                << "<div style=\"font-size: 16dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
+                << "<div style=\"font-size: 17dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
                 << EscapeXml(name) << " (" << EscapeXml(acronym) << ")</div>"
                 << "<div class=\"text-sm\">Apoyo " << FormatDouble(support, 1) << "% · " << seats << " dip.</div>"
                 << "</div>"
                 << "<button id=\"ps-pick-party-" << EscapeXml(pid) << "\" class=\""
-                << (selected ? "btn-blue" : "btn-navy-alt") << "\" style=\"font-size: 14dp; padding: 6dp 10dp;\">"
+                << (selected ? "btn-blue btn-nowrap" : "btn-navy-alt btn-nowrap") << "\" style=\"font-size: 15dp; padding: 6dp 12dp;\">"
                 << (selected ? "Elegido" : "Elegir") << "</button>"
                 << "</div></div>";
             party_ids.push_back(pid);
@@ -188,14 +187,15 @@ void AppController::RebuildPartySetupMembersList() {
         uint64_t seed = JsonU64(m, "seed", static_cast<uint64_t>(idx + 1));
         double sal = JsonDouble(m, "monthly_salary", 55000.0);
 
-        rml << "<div class=\"card-paper\" style=\"padding: 8dp; margin-bottom: 6dp;\">"
-            << "<div class=\"row\" style=\"gap: 10dp;\">"
+        rml << "<div class=\"list-item-card\">"
+            << "<div class=\"row\" style=\"gap: 12dp;\">"
             << "<img class=\"avatar-sm\" src=\"svg://portrait/" << seed << "/" << EscapeXml(gender) << "/" << age << "/" << UrlEncodeHash(party_hex) << "/80\"/>"
-            << "<div class=\"col fill\" style=\"gap: 2dp;\">"
-            << "<div style=\"font-size: 16dp; font-weight: bold;\">" << EscapeXml(mname) << "</div>"
-            << "<div class=\"text-sm\">" << EscapeXml(role) << " · " << age << " años · " << EscapeXml(occ) << " · " << FormatMoney(sal) << "/mes</div>"
+            << "<div class=\"col fill\" style=\"gap: 3dp;\">"
+            << "<div style=\"font-size: 18dp; font-weight: bold; color: #1E2730;\">" << EscapeXml(mname) << "</div>"
+            << "<div class=\"text-sm\">" << EscapeXml(role) << " · " << age << " años · " << EscapeXml(occ) << "</div>"
+            << "<div class=\"text-sm\" style=\"color: #235382; font-weight: bold;\">Sueldo: " << FormatMoney(sal) << "/mes</div>"
             << "</div>"
-            << "<button id=\"ps-pick-mem-" << idx << "\" class=\"btn-green\" style=\"font-size: 14dp; padding: 6dp 10dp;\">Elegir</button>"
+            << "<button id=\"ps-pick-mem-" << idx << "\" class=\"btn-green btn-nowrap\" style=\"font-size: 15dp; padding: 8dp 14dp;\">Elegir</button>"
             << "</div></div>";
         member_ids.push_back(mid);
         ++idx;
@@ -352,9 +352,17 @@ void AppController::RefreshSettingsScreen() {
     m_selected_fps = m_fps_limit;
     m_selected_renderer = m_preferred_renderer;
     m_selected_vk_validation = m_vulkan_validation;
+    m_selected_font_size = m_font_size;
 
     if (auto* sel = dynamic_cast<Rml::ElementFormControlSelect*>(El("st-fps-opt"))) {
-        sel->SetValue(std::to_string(m_fps_limit));
+        if (sel->GetValue() != std::to_string(m_fps_limit)) {
+            sel->SetValue(std::to_string(m_fps_limit));
+        }
+    }
+    if (auto* fsel = dynamic_cast<Rml::ElementFormControlSelect*>(El("st-font-opt"))) {
+        if (fsel->GetValue() != m_font_size) {
+            fsel->SetValue(m_font_size);
+        }
     }
     SetCheckboxChecked("st-vk-val-chk", m_vulkan_validation);
     SetButtonClass("st-btn-vulkan", "btn-blue", "btn-alt", m_selected_renderer == "vulkan");
@@ -364,7 +372,10 @@ void AppController::RefreshSettingsScreen() {
         ? ("Vulkan 1.1 (" + (m_vk_ctx ? m_vk_ctx->GetGpuName() : std::string("GPU")) +
            ((m_vk_ctx && m_vk_ctx->IsValidationActive()) ? ", Khronos ON)" : ", Khronos OFF)"))
         : "OpenGL ES 3.0 (Rust glow + RmlUi 6.2)";
-    SetText("st-active-lbl", "Activo ahora: " + active_desc + " · Límite " + std::to_string(m_fps_limit) + " FPS");
+    SetText(
+        "st-active-lbl",
+        "Activo ahora: " + active_desc + " · " + std::to_string(m_fps_limit) + " FPS · Letra: " + FontSizeDisplayName(m_font_size)
+    );
 }
 
 void AppController::RefreshConsoleScreen() {
