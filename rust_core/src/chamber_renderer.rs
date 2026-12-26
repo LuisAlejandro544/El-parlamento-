@@ -227,8 +227,9 @@ void main() {
 
         pub unsafe fn load_room_glb(&mut self, layout_key: &str, bytes: &[u8]) -> Result<usize, String> {
             let (batches, nodes) = load_chamber_glb_batches(bytes)?;
+            let mut old = std::mem::take(&mut self.room_batches);
             unsafe {
-                self.clear_vec(&mut self.room_batches);
+                self.clear_vec(&mut old);
                 self.room_batches = self.upload_batches(&batches);
             }
             self.loaded_layout = layout_key.to_string();
@@ -240,16 +241,18 @@ void main() {
             let fallback_key = format!("fallback:{layout_key}");
             if self.loaded_layout != layout_key && self.loaded_layout != fallback_key {
                 let fallback = logic.build_fallback_room_batches();
+                let mut old = std::mem::take(&mut self.room_batches);
                 unsafe {
-                    self.clear_vec(&mut self.room_batches);
+                    self.clear_vec(&mut old);
                     self.room_batches = self.upload_batches(&fallback);
                 }
                 self.loaded_layout = fallback_key;
             }
             if self.uploaded_seat_rev != logic.geometry_revision {
                 let batches = logic.build_seat_batches();
+                let mut old = std::mem::take(&mut self.seat_batches);
                 unsafe {
-                    self.clear_vec(&mut self.seat_batches);
+                    self.clear_vec(&mut old);
                     self.seat_batches = self.upload_batches(&batches);
                 }
                 self.uploaded_seat_rev = logic.geometry_revision;
@@ -257,9 +260,11 @@ void main() {
         }
 
         pub unsafe fn destroy(&mut self) {
+            let mut old_r = std::mem::take(&mut self.room_batches);
+            let mut old_s = std::mem::take(&mut self.seat_batches);
             unsafe {
-                self.clear_vec(&mut self.room_batches);
-                self.clear_vec(&mut self.seat_batches);
+                self.clear_vec(&mut old_r);
+                self.clear_vec(&mut old_s);
                 self.gl.delete_program(self.program);
             }
         }
