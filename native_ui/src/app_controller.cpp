@@ -36,8 +36,19 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <type_traits>
 
 namespace {
+
+// Convierte handles Vulkan (puntero en 64 bits o uint64_t en 32 bits) sin error en armeabi-v7a.
+template <typename T>
+inline uint64_t VkHandleToU64(T handle) {
+    if constexpr (std::is_pointer_v<T>) {
+        return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(handle));
+    } else {
+        return static_cast<uint64_t>(handle);
+    }
+}
 
 constexpr const char* kPartySwatches[7] = {
     "#2B6E5B", "#234C8A", "#9B2C2C", "#B76E22", "#5B3E7A", "#2D6A9F", "#47593F"
@@ -389,7 +400,7 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetInstance())),
             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetPhysicalDevice())),
             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetDevice())),
-            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetRenderPass())),
+            VkHandleToU64(m_vk_ctx->GetRenderPass()),
             kSpvMapGlbVert,
             kSpvMapGlbVertSize,
             kSpvMapGlbFrag,
