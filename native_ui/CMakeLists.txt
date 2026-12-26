@@ -45,7 +45,29 @@ if(DEFINED ENV{ANDROID_NDK_ROOT})
     )
 endif()
 
-find_program(GLSLC_EXECUTABLE NAMES glslc HINTS ${GLSLC_CANDIDATES})
+if(DEFINED ANDROID_NDK)
+    list(APPEND GLSLC_CANDIDATES
+        "${ANDROID_NDK}/shader-tools/linux-x86_64/glslc"
+        "${ANDROID_NDK}/shader-tools/darwin-x86_64/glslc"
+        "${ANDROID_NDK}/shader-tools/windows-x86_64/glslc.exe"
+    )
+endif()
+
+set(GLSLC_EXECUTABLE "")
+foreach(CANDIDATE IN LISTS GLSLC_CANDIDATES)
+    if(EXISTS "${CANDIDATE}")
+        set(GLSLC_EXECUTABLE "${CANDIDATE}")
+        break()
+    endif()
+endforeach()
+
+if(NOT GLSLC_EXECUTABLE)
+    find_program(GLSLC_EXECUTABLE
+        NAMES glslc
+        HINTS ${GLSLC_CANDIDATES}
+        NO_CMAKE_FIND_ROOT_PATH
+    )
+endif()
 if(NOT GLSLC_EXECUTABLE)
     message(FATAL_ERROR "No se encontró glslc en el Android NDK ni en PATH (requerido para shaders Vulkan 1.1).")
 endif()
