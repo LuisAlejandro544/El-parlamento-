@@ -25,8 +25,10 @@
 │               ├── strings.xml      # Nombre de la app
 │               └── themes.xml       # Tema horizontal sin ActionBar
 ├── assets/                          # Recursos empaquetados dentro del APK (vía sourceSets)
-│   ├── data/map/                    # Regenerado en CI (.glb y JSONs ignorados por git)
-│   │   └── playable/                # MEX.json, ARG.json, COL.json
+│   ├── data/
+│   │   ├── map/                     # Regenerado en CI (.glb y JSONs ignorados por git)
+│   │   │   └── playable/            # MEX.json, ARG.json, COL.json
+│   │   └── parliament/              # Regenerado en CI (4 salas .glb, deputy_parts.glb y JSONs)
 │   ├── lua_scripts/                 # Scripts Lua 5.5.1 embebidos y sobrescribibles por mods
 │   │   ├── ai_strategy.lua
 │   │   ├── events.lua
@@ -38,13 +40,15 @@
 │       ├── shell.rml                # Barra superior, #content-host y barra inferior
 │       ├── rcss/
 │       │   └── theme.rcss           # Paleta exacta ThemePalette y clases horizontales
-│       └── screens/                 # 10 pantallas separadas en .rml
+│       └── screens/                 # 12 pantallas separadas en .rml
+│           ├── loading_screen.rml   # Pantalla de carga progresiva por etapas
 │           ├── title_screen.rml
 │           ├── new_game_screen.rml
 │           ├── world_map_screen.rml
 │           ├── party_setup_screen.rml
 │           ├── party_screen.rml
-│           ├── parliament_screen.rml
+│           ├── parliament_screen.rml # Sala parlamentaria 3D con diputados low-poly y asistencia
+│           ├── candidates_screen.rml # Selección manual o automática de candidatos a diputados
 │           ├── laws_screen.rml
 │           ├── presidency_screen.rml
 │           ├── settings_screen.rml  # Selector GLES3/Vulkan 1.1, Khronos API 26+, FPS, mods
@@ -66,7 +70,7 @@
 │   │   ├── rml_render_vk11.h        # RenderInterface Vulkan 1.1 + rasterización svg://
 │   │   ├── rml_system_android.h     # SystemInterface (reloj, LogManager, callback IME)
 │   │   ├── rml_file_android.h       # FileInterface (prioriza mods/ui/ sobre AAssetManager)
-│   │   ├── app_controller.h         # Controlador dual GLES3/Vulkan, 10 pantallas y estado UI
+│   │   ├── app_controller.h         # Controlador dual GLES3/Vulkan, 12 pantallas y estado UI
 │   │   └── app_internal.h           # Helpers inline compartidos (handles VK 32/64, E/S, JSON)
 │   └── src/
 │       ├── log_manager.cpp
@@ -79,7 +83,7 @@
 │       ├── app_controller.cpp       # Ciclo de vida, backends GLES3/VK11, shell y diferimiento
 │       ├── app_fonts_storage.cpp    # Fuentes PulsoSans/Roboto, carga .glb, guardado y helpers DOM
 │       ├── app_screens_lobby.cpp    # Título, nuevo juego, setup de partido, ajustes y consola
-│       ├── app_screens_game.cpp     # Mapa, partido, parlamento, leyes y presidencia
+│       ├── app_screens_game.cpp     # Mapa, partido, parlamento 3D, candidatos, leyes y presidencia
 │       └── jni_bridge.cpp           # Cola thread-safe UI <-> hilo gráfico y callbacks JVM
 ├── rust_core/                       # Motor de simulación y mapa 3D en Rust 1.101.0
 │   ├── Cargo.toml                   # Sin gdext; mlua(lua55), glam, gltf, glow, ash 0.38, serde, rand
@@ -92,30 +96,39 @@
 │       │   ├── engine.rs            # Ciclo de vida, simulación, partidos, leyes y Lua 5.5.1
 │       │   ├── svg.rs               # Retratos SVG, miniaturas, logos y nombres aleatorios
 │       │   ├── map_gl.rs            # Mapa compartido (cámara/picking) y backend GLES 3.0
-│       │   └── map_vk.rs            # Backend mapa 3D Vulkan 1.1 (ash 0.38)
+│       │   ├── map_vk.rs            # Backend mapa 3D Vulkan 1.1 (ash 0.38)
+│       │   └── chamber.rs           # Sala parlamentaria 3D (GLES 3.0 + Vulkan 1.1 + picking)
+│       ├── chamber_common.rs        # Escaños reales, 4 layouts, muñecos 3D low-poly y lotes cuantizados
+│       ├── chamber_renderer.rs      # Backend GLES 3.0 (`glow`) del Parlamento 3D
+│       ├── chamber_renderer_vk.rs   # Backend Vulkan 1.1 (`ash 0.38`) del Parlamento 3D
 │       ├── map_cache.rs             # Caché binaria std (PCGM/PCGP/PCGB) de .glb, picking y shaders
 │       ├── map_common.rs            # Cámara, raycast/picking, parser .glb y cálculo de overlays
 │       ├── map_renderer.rs          # Backend GLES 3.0 (`glow`) + caché binaria de shaders y .glb
 │       ├── map_renderer_vk.rs       # Backend Vulkan 1.1 (`ash 0.38`, VkPipelineCache y caché .glb)
-│       ├── models.rs                # Entidades del simulador político
+│       ├── models.rs                # Entidades del simulador político (incluye government_type/chamber_layout)
 │       ├── simulation/              # Motor de simulación modularizado por subsistema
 │       │   ├── mod.rs               # PoliticalSimulation, reloj en tiempo real, tick y resumen
 │       │   ├── setup.rs             # Indicadores, partidos, legisladores y leyes iniciales
 │       │   ├── parties.rs           # Relaciones ideológicas, selección y fundación de partidos
 │       │   ├── campaigns.rs         # IA CPU, campañas, discursos, coaliciones y elecciones
 │       │   ├── legislation.rs       # Trámite de leyes, votación nominal y veto presidencial
+│       │   ├── elections.rs         # Selección manual/automática de candidatos a diputados
 │       │   └── persistence.rs       # Serialización y carga JSON de partidas
+│       ├── character_appearance.rs  # Apariencia determinista compartida entre SVG y diputados 3D
 │       ├── electoral.rs             # Sistemas electorales MEX/ARG/COL
 │       ├── lua_bridge.rs            # Puente mlua + carga desde assets/lua_scripts/ o mods
 │       ├── name_gen.rs              # Generador de nombres realistas por país
-│       ├── svg_portrait.rs          # Generador de logos, avatares mini y retratos SVG
-│       └── tests.rs                 # Pruebas unitarias (incluye picking/cámara del mapa)
-├── tools/                           # Utilidades Python para cartografía, shaders y limpieza
+│       ├── svg_portrait.rs          # Generador de logos, avatares mini y retratos SVG enriquecidos
+│       └── tests.rs                 # Pruebas unitarias (incluye paridad 2D/3D y candidatos)
+├── tools/                           # Utilidades Python para cartografía, parlamento 3D, shaders y limpieza
 │   ├── compile_shaders_header.py    # Convierte .spv de glslc en cabecera C++ generated_spv.h
 │   ├── generate_map_assets.py       # Descarga Natural Earth y orquesta JSON + GLB
 │   ├── build_world_map.py           # Genera JSONs compactos en assets/data/map/
 │   ├── build_world_glb.py           # Extruye mallas 3D en world_political_map.glb
-│   ├── clean_heavy_assets.py        # Borra artefactos pesados regenerables
+│   ├── generate_parliament_assets.py # Orquesta generación de las 4 salas y deputy_parts.glb
+│   ├── build_parliament_glb.py      # Construye mallas CHAMBER_* con numpy + trimesh
+│   ├── build_deputy_glb.py          # Construye piezas modulares DEPUTY_* low-poly con numpy + trimesh
+│   ├── clean_heavy_assets.py        # Borra artefactos pesados regenerables (mapa y parlamento)
 │   └── requirements.txt             # shapely, trimesh, mapbox-earcut, numpy
 ├── src/                             # Vista previa web mínima del entorno (no es la app Android)
 ├── README.md                        # Guía general, compilación y licencias

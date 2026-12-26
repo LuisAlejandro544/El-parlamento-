@@ -8,9 +8,9 @@
 #   sean XML bien formado.
 # - Job 2 (`build_android_apk`): compila Rust (`libpulso_civico_core.so`, GLES3 + Vulkan 1.1)
 #   para ambas arquitecturas con `cargo-ndk`, descarga las **Khronos Vulkan Validation Layers**
-#   oficiales (`Apache-2.0`), genera el mapa 3D `.glb` + JSONs en `assets/data/map/`, compila
-#   shaders GLSL 450 -> SPIR-V con `glslc` + C++ (`RmlUi 6.2`) mediante CMake y empaqueta ambos
-#   APKs release con Gradle 8.11.1 para Uptodown / tiendas de APK.
+#   oficiales (`Apache-2.0`), genera el mapa 3D `.glb` + salas parlamentarias 3D `.glb` en
+#   `assets/data/{map,parliament}/`, compila shaders GLSL 450 -> SPIR-V con `glslc` + C++
+#   (`RmlUi 6.2`) mediante CMake y empaqueta ambos APKs release con Gradle 8.11.1 para Uptodown / tiendas de APK.
 
 name: Compilar y Testear Pulso Cívico (Rust 1.101 + Lua 5.5 + RmlUi 6.2 + Vulkan 1.1)
 
@@ -51,7 +51,7 @@ jobs:
 
       - name: Validar scripts Python y archivos RML (XML)
         run: |
-          python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/clean_heavy_assets.py tools/compile_shaders_header.py
+          python3 -m py_compile tools/build_world_map.py tools/build_world_glb.py tools/generate_map_assets.py tools/build_parliament_glb.py tools/build_deputy_glb.py tools/generate_parliament_assets.py tools/clean_heavy_assets.py tools/compile_shaders_header.py
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           files = [pathlib.Path("assets/ui/shell.rml")] + sorted(pathlib.Path("assets/ui/screens").glob("*.rml"))
@@ -180,16 +180,29 @@ jobs:
         working-directory: rust_core
         run: cargo clean
 
-      - name: Generar mapa 3D (.glb) y JSONs de países si faltan en el repo
+      - name: Generar mapa 3D (.glb), salas parlamentarias (.glb) y JSONs si faltan en el repo
         run: |
+          NEED_MAP=0
+          NEED_CHAMBER=0
           if [ ! -f assets/data/map/world_political_map.glb ] || [ ! -f assets/data/map/playable/MEX.json ]; then
+            NEED_MAP=1
+          fi
+          if [ ! -f assets/data/parliament/parliament_semicircle.glb ] || [ ! -f assets/data/parliament/parliament_benches.glb ] || [ ! -f assets/data/parliament/parliament_tiered_rows.glb ] || [ ! -f assets/data/parliament/parliament_council.glb ] || [ ! -f assets/data/parliament/deputy_parts.glb ]; then
+            NEED_CHAMBER=1
+          fi
+          if [ "${NEED_MAP}" -eq 1 ] || [ "${NEED_CHAMBER}" -eq 1 ]; then
             python3 -m venv /tmp/geo_venv
             /tmp/geo_venv/bin/pip install --upgrade pip
             /tmp/geo_venv/bin/pip install -r tools/requirements.txt
-            /tmp/geo_venv/bin/python tools/generate_map_assets.py --skip-if-present --no-world-states
+            if [ "${NEED_MAP}" -eq 1 ]; then
+              /tmp/geo_venv/bin/python tools/generate_map_assets.py --skip-if-present --no-world-states
+            fi
+            if [ "${NEED_CHAMBER}" -eq 1 ]; then
+              /tmp/geo_venv/bin/python tools/generate_parliament_assets.py --skip-if-present
+            fi
             rm -rf /tmp/geo_venv
           else
-            echo "Los archivos .glb y .json de países ya existen en el repositorio."
+            echo "Los archivos .glb y .json de mapa y parlamento ya existen en el repositorio."
           fi
 
       - name: Preparar firma keystore para APKs release

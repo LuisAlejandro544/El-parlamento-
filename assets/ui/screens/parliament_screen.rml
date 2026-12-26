@@ -1,29 +1,93 @@
-<div id="screen-parliament" class="screen-pad">
-    <div class="row-stretch">
-        <!-- Columna izquierda: Proyectos en trámite y votación nominal -->
-        <div class="scroll-y col-half">
-            <div class="scroll-card card">
-                <div class="h3 mb-6">Resoluciones y Proyectos en Trámite</div>
-                <div id="pa-bills-list" class="scroll-card-body"/>
+<div id="screen-parliament" class="col fill" style="gap: 0;">
+    <!-- Barra superior compacta del salón legislativo 3D -->
+    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp;">
+        <button id="pa-btn-house" class="btn-navy-alt btn-sm btn-nowrap">Cámara: Baja</button>
+        <button id="pa-btn-layout" class="btn-blue btn-sm btn-nowrap">Sala: Hemiciclo</button>
+        <button id="pa-btn-tilt" class="btn-ochre btn-sm btn-nowrap" style="min-width: 56dp;">3D</button>
+        <button id="pa-btn-reset" class="btn-alt btn-sm btn-nowrap">Centrar</button>
+        <button id="pa-btn-candidates" class="btn-navy-alt btn-sm btn-nowrap">Candidatos</button>
+        <div id="pa-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Arrastra para rotar el salón 3D · Toca una curul para ver diputado y voto</div>
+        <button id="pa-btn-zin" class="btn-navy btn-icon">+</button>
+        <button id="pa-btn-zout" class="btn-navy btn-icon">−</button>
+    </div>
+
+    <!-- Panel izquierdo de resolución/votación + Sala 3D + Inspector de curul -->
+    <div class="row-stretch" style="gap: 0;">
+        <!-- Panel izquierdo desplazable: resolución activa, asistencia, votos, proyectos y coaliciones -->
+        <div class="side-panel-left">
+            <div class="scroll-y">
+                <!-- Resumen de la resolución y quórum de sesión -->
+                <div class="card card-navy-border" style="padding: 10dp;">
+                    <div class="row mb-4">
+                        <div class="h3 fill">Resolución en Pleno</div>
+                    </div>
+                    <div id="pa-chamber-badge" class="text-card-title mb-4" style="color: #235382;">Cámara Baja</div>
+                    <div id="pa-bill-title-active" class="text-body mb-6">Sesión ordinaria (sin votación activa)</div>
+
+                    <div class="list-divider-row">
+                        <div class="text-sm fill">Asistencia</div>
+                        <div id="pa-presence-summary" class="text-body flex-shrink-0" style="font-weight: bold; color: #1F3448;">0/0</div>
+                    </div>
+                    <div class="list-divider-row">
+                        <div class="text-sm fill">Mayoría requerida</div>
+                        <div id="pa-majority-summary" class="text-body flex-shrink-0" style="font-weight: bold; color: #B76E22;">1</div>
+                    </div>
+
+                    <div class="mt-6">
+                        <div class="vote-row vote-yes mb-4">
+                            <div class="fill">A favor</div>
+                            <div id="pa-vote-yes-count" class="flex-shrink-0">0</div>
+                        </div>
+                        <div class="vote-bar"><div id="pa-vote-yes-bar" class="vote-yes" style="width: 0%;"/></div>
+
+                        <div class="vote-row vote-abstain mb-4">
+                            <div class="fill">Abstención</div>
+                            <div id="pa-vote-abstain-count" class="flex-shrink-0">0</div>
+                        </div>
+                        <div class="vote-bar"><div id="pa-vote-abstain-bar" class="vote-abstain" style="width: 0%;"/></div>
+
+                        <div class="vote-row vote-no mb-4">
+                            <div class="fill">En contra</div>
+                            <div id="pa-vote-no-count" class="flex-shrink-0">0</div>
+                        </div>
+                        <div class="vote-bar"><div id="pa-vote-no-bar" class="vote-no" style="width: 0%;"/></div>
+                    </div>
+                </div>
+
+                <!-- Proyectos en trámite -->
+                <div class="card" style="padding: 10dp;">
+                    <div class="h3 mb-6">Proyectos en Trámite</div>
+                    <div id="pa-bills-list" class="scroll-card-body"/>
+                </div>
+
+                <!-- Leyenda compacta de bancadas (sin SVG) -->
+                <div class="card" style="padding: 10dp;">
+                    <div class="h3 mb-4">Bancadas en la Cámara</div>
+                    <div id="pa-legend-row" class="hemi-legend"/>
+                    <div id="pa-seat-summary" class="text-muted text-center"/>
+                </div>
+
+                <!-- Coaliciones -->
+                <div class="card" style="padding: 10dp;">
+                    <div class="h3 mb-6">Alianzas y Coaliciones</div>
+                    <div id="pa-coalitions-list" class="scroll-card-body"/>
+                </div>
+
+                <div id="pa-status" class="text-feedback mt-4 mb-4"/>
             </div>
-            <div id="pa-status" class="text-feedback mt-4"/>
         </div>
 
-        <!-- Columna derecha: Hemiciclo vectorial + Alianzas y bancadas -->
-        <div class="scroll-y col-half">
-            <div class="scroll-card card" style="padding: 10dp 12dp;">
-                <div class="h3 mb-4">Composición Parlamentaria</div>
-                <div class="hemicycle-box">
-                    <img id="pa-hemicycle" class="hemicycle-img" src=""/>
-                </div>
-                <div id="pa-legend-row" class="hemi-legend"/>
-                <div id="pa-seat-summary" class="text-muted text-center"/>
-            </div>
+        <!-- Área 3D transparente donde Rust (GLES 3.0 / Vulkan 1.1) dibuja el salón parlamentario -->
+        <div id="chamber-viewport-slot" class="map-canvas-slot"/>
 
-            <div class="scroll-card card" style="padding: 10dp 12dp;">
-                <div class="h3 mb-6">Alianzas y Bancadas</div>
-                <div id="pa-coalitions-list" class="scroll-card-body"/>
+        <!-- Panel inspector de curul seleccionada -->
+        <div id="pa-seat-panel" class="side-panel-right hidden">
+            <div class="row">
+                <div id="pa-seat-title" class="h3 fill">Curul</div>
+                <button id="pa-seat-close" class="btn-alt btn-sm" style="min-width: 36dp; padding: 4dp 8dp;">X</button>
             </div>
+            <div id="pa-seat-body" class="scroll-y text-body"/>
+            <div class="text-sm mt-4" style="color: #596673;">Muñeco 3D low-poly sincronizado 1:1 con el retrato SVG del legislador.</div>
         </div>
     </div>
 </div>

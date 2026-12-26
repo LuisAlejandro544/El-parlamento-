@@ -55,9 +55,9 @@ void AppController::StartCountryAndOpenSetup(const std::string& country_id) {
     auto start_ok = std::make_shared<bool>(false);
     std::vector<LoadingStep> steps = {
         {
-            "Creando sistema electoral de " + cname,
-            "Generando distritos, partidos y bancadas...",
-            28,
+            "Creando país y sistema electoral de " + cname,
+            "Configurando distritos, indicadores y partidos...",
+            20,
             [this, country_id, country_json, start_ok]() {
                 int64_t seed = static_cast<int64_t>(std::time(nullptr));
                 if (!pulso_start_country(m_engine, country_id.c_str(), country_json.c_str(), seed)) {
@@ -74,16 +74,27 @@ void AppController::StartCountryAndOpenSetup(const std::string& country_id) {
             }
         },
         {
-            "Sincronizando leyes e IA en Lua 5.5.1",
-            "Preparando resumen inicial de " + cname,
-            62,
+            "Generando personas y bancadas iniciales",
+            "Creando dirigentes, legisladores y candidatos de " + cname + "...",
+            46,
             [this, start_ok]() {
-                if (*start_ok) RefreshSummaryCache();
+                if (!*start_ok) return;
+                RefreshSummaryCache();
+                (void)TakeRustString(pulso_get_deputy_slate_json(m_engine));
             }
         },
         {
-            "Cargando partidos y retratos",
-            "Montando pantalla de configuración...",
+            "Preparando diputados 3D low-poly",
+            "Cargando piezas modulares del Parlamento 3D...",
+            70,
+            [this, start_ok]() {
+                if (!*start_ok) return;
+                EnsureDeputyGlbLoaded(m_using_vulkan);
+            }
+        },
+        {
+            "Cargando partidos y retratos SVG",
+            "Montando pantalla de selección de partido...",
             90,
             [this, start_ok, cname]() {
                 if (*start_ok) {
@@ -93,12 +104,57 @@ void AppController::StartCountryAndOpenSetup(const std::string& country_id) {
                     SetText("ng-status", "No se pudo iniciar la simulación de " + cname + ". Revisa la Consola de Logs.");
                 }
             }
+        },
+        {
+            "Nueva partida lista",
+            "Elige un partido existente o funda el tuyo...",
+            100,
+            nullptr
         }
     };
     BeginLoading(
         "NUEVA PARTIDA · " + cname,
-        "Preparando simulación política por etapas",
+        "Generando personas, partidos y parlamento 3D",
         "Consejo: podrás elegir un partido existente o fundar uno nuevo con 1 o 2 ideologías.",
+        std::move(steps)
+    );
+}
+
+void AppController::EnterNewGameWorld(const std::string& tip) {
+    m_in_game = true;
+    std::vector<LoadingStep> steps = {
+        {
+            "Generando candidatos de tu partido",
+            "Sincronizando bancada, dirigentes y lista electoral...",
+            35,
+            [this]() {
+                RefreshSummaryCache();
+                if (m_engine) {
+                    (void)TakeRustString(pulso_get_deputy_slate_json(m_engine));
+                }
+            }
+        },
+        {
+            "Preparando mapa político 3D",
+            "Sincronizando estados, apoyo y fronteras...",
+            72,
+            [this]() {
+                MountScreenTemplate("world_map", true);
+            }
+        },
+        {
+            "Entrando a la partida",
+            "Actualizando barras, noticias y calendario...",
+            100,
+            [this]() {
+                RefreshActiveScreen();
+            }
+        }
+    };
+    BeginLoading(
+        "ENTRANDO A LA PARTIDA",
+        "Terminando generación de personas y mundo",
+        tip,
         std::move(steps)
     );
 }
@@ -253,15 +309,7 @@ void AppController::RebuildPartySetupMembersList() {
                 SetText("ps-feedback", res.substr(4));
                 return;
             }
-            m_in_game = true;
-            RefreshSummaryCache();
-            NavigateWithLoading(
-                "world_map",
-                true,
-                "ENTRANDO AL MAPA",
-                "Preparando mapa político 3D",
-                "Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña."
-            );
+            EnterNewGameWorld("Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña.");
         });
     }
 }
@@ -345,15 +393,7 @@ void AppController::ConfirmCustomMember() {
         SetText("ps-feedback", res.substr(4));
         return;
     }
-    m_in_game = true;
-    RefreshSummaryCache();
-    NavigateWithLoading(
-        "world_map",
-        true,
-        "ENTRANDO AL MAPA",
-        "Preparando mapa político 3D",
-        "Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña."
-    );
+    EnterNewGameWorld("Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña.");
 }
 
 void AppController::FoundCustomParty() {
@@ -393,15 +433,7 @@ void AppController::FoundCustomParty() {
         SetText("ps-feedback", res.substr(4));
         return;
     }
-    m_in_game = true;
-    RefreshSummaryCache();
-    NavigateWithLoading(
-        "world_map",
-        true,
-        "ENTRANDO AL MAPA",
-        "Preparando mapa político 3D",
-        "Consejo: puedes usar la barra inferior para cambiar entre Mapa, Partido, Congreso y Leyes."
-    );
+    EnterNewGameWorld("Consejo: puedes usar la barra inferior para cambiar entre Mapa, Partido, Congreso y Leyes.");
 }
 
 void AppController::RefreshSettingsScreen() {

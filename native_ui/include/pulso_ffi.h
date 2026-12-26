@@ -2,7 +2,7 @@
 #define PULSO_FFI_H
 
 /*
- * Cabecera C ABI sincronizada con `rust_core/src/ffi.rs`.
+ * Cabecera C ABI sincronizada con `rust_core/src/ffi/` (`engine`, `svg`, `map_gl`, `map_vk`, `chamber`).
  * Todas las cadenas devueltas (`char*`) deben liberarse con `pulso_free_string()`.
  */
 
@@ -51,6 +51,13 @@ char* pulso_force_advance_bill(PulsoEngine* engine, const char* bill_id);
 char* pulso_presidential_decision(PulsoEngine* engine, const char* bill_id, bool sign);
 int64_t pulso_reload_lua_scripts(PulsoEngine* engine, const char* dir_path);
 
+/* Candidatos a diputados (elección parlamentaria manual o automática) */
+char* pulso_get_deputy_slate_json(PulsoEngine* engine);
+char* pulso_set_deputy_slate_mode(PulsoEngine* engine, const char* mode);
+char* pulso_toggle_deputy_candidate(PulsoEngine* engine, int64_t candidate_id);
+char* pulso_auto_fill_deputy_slate(PulsoEngine* engine, bool replace_all);
+char* pulso_clear_deputy_slate(PulsoEngine* engine);
+
 /* Generadores SVG y nombres */
 char* pulso_generate_portrait_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
 char* pulso_generate_mini_person_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);
@@ -96,6 +103,36 @@ char* pulso_map_init_vk(
 char* pulso_map_load_glb_vk(PulsoEngine* engine, const uint8_t* bytes, size_t len);
 void pulso_map_render_vk(PulsoEngine* engine, uint64_t cmd_raw, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
 void pulso_map_destroy_vk(PulsoEngine* engine);
+
+/* Parlamento 3D en Rust (OpenGL ES 3.0 y Vulkan 1.1 / ash 0.38) */
+bool pulso_chamber_init_gl(PulsoEngine* engine);
+char* pulso_chamber_init_vk(
+    PulsoEngine* engine,
+    const void* get_instance_proc_addr,
+    uint64_t instance_raw,
+    uint64_t phys_raw,
+    uint64_t device_raw,
+    uint64_t render_pass_raw,
+    uint64_t pipeline_cache_raw,
+    const uint8_t* vert_spv,
+    size_t vert_len,
+    const uint8_t* frag_spv,
+    size_t frag_len
+);
+char* pulso_chamber_load_glb(PulsoEngine* engine, const char* layout_key, const uint8_t* bytes, size_t len);
+char* pulso_chamber_load_glb_vk(PulsoEngine* engine, const char* layout_key, const uint8_t* bytes, size_t len);
+char* pulso_chamber_load_deputy_glb(PulsoEngine* engine, const uint8_t* bytes, size_t len);
+char* pulso_chamber_load_deputy_glb_vk(PulsoEngine* engine, const uint8_t* bytes, size_t len);
+char* pulso_chamber_sync_state(PulsoEngine* engine, const char* chamber_kind, const char* bill_id);
+char* pulso_chamber_set_layout(PulsoEngine* engine, const char* layout_key);
+void pulso_chamber_focus_default(PulsoEngine* engine);
+bool pulso_chamber_toggle_tilt(PulsoEngine* engine);
+void pulso_chamber_zoom_by(PulsoEngine* engine, float factor);
+void pulso_chamber_orbit(PulsoEngine* engine, float dx, float dy);
+char* pulso_chamber_pick_json(PulsoEngine* engine, float px, float py, float vp_w, float vp_h);
+void pulso_chamber_render(PulsoEngine* engine, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
+void pulso_chamber_render_vk(PulsoEngine* engine, uint64_t cmd_raw, int32_t vp_x, int32_t vp_y, int32_t vp_w, int32_t vp_h);
+void pulso_chamber_destroy_vk(PulsoEngine* engine);
 
 #ifdef __cplusplus
 }

@@ -1,6 +1,6 @@
 # Pulso Cívico
 
-Simulador político y legislativo horizontal para Android (32 y 64 bits) construido con **arquitectura nativa a medida sin Godot y sin WebView**: núcleo de simulación y renderizado 3D `.glb` en **Rust 1.101.0 + Lua 5.5.1** con doble backend **OpenGL ES 3.0 (`glow`)** y **Vulkan 1.1 (`ash 0.38`)**, interfaz **RmlUi 6.2 (C++ / `.rml` + `.rcss`)**, **Khronos Vulkan Validation Layers** (`Apache-2.0`, API 26+), **Consola de Logs** integrada, pantalla de **recuperación ante errores** y contenedor mínimo en **Kotlin + Android Gradle** (`minSdk = 24`, `targetSdk = 36`).
+Simulador político y legislativo horizontal para Android (32 y 64 bits) construido con **arquitectura nativa a medida sin Godot y sin WebView**: núcleo de simulación, mapa mundial 3D y **sala parlamentaria 3D** `.glb` en **Rust 1.101.0 + Lua 5.5.1** con doble backend **OpenGL ES 3.0 (`glow`)** y **Vulkan 1.1 (`ash 0.38`)**, interfaz **RmlUi 6.2 (C++ / `.rml` + `.rcss`)**, **Khronos Vulkan Validation Layers** (`Apache-2.0`, API 26+), **Consola de Logs** integrada, pantalla de **recuperación ante errores** y contenedor mínimo en **Kotlin + Android Gradle** (`minSdk = 24`, `targetSdk = 36`).
 
 ## Por qué este stack
 
@@ -17,6 +17,8 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
   - **Mapa 3D y polígonos en binario de Rust** (`map_cache/*.bin`, invalidados por hash FNV-1a 64-bit del origen).
   - **Binarios de shaders GLES 3.0** (`gles_shaders/*.bin`, vía `glProgramBinary` cuando el driver reporta formatos soportados).
 - **Tipografía fija y configurable:** ignora la escala de fuente del sistema (`fontScale = 1.0f`) y permite elegir tamaño *Pequeño / Mediano / Grande* desde Ajustes.
+- **Parlamento 3D por tipo de gobierno con diputados low-poly:** modela todos los escaños reales (`lower_house_seats` / `upper_house_seats`) con asistencia diaria (`presentes/total`, p. ej. `68/70` muestra 2 sillas vacías), voto nominal y **muñecos 3D low-poly sentados** generados con `tools/build_deputy_glb.py` que coinciden 1:1 con el retrato `.svg` enriquecido de cada legislador en 4 salas (`semicircle`, `benches`, `tiered_rows`, `council`).
+- **Elección parlamentaria de candidatos:** nueva pantalla dedicada (`candidates_screen.rml`) accesible desde Congreso -> *Candidatos* para elegir tu lista de diputados **manualmente** o en modo **automático**; los ganadores ocupan curules reales con su misma apariencia 3D.
 - **Sin WebView:** la interfaz `.rml`/`.rcss` se dibuja directamente en GPU con RmlUi 6.2 + LunaSVG + FreeType, evitando el consumo térmico y de batería de Chromium/WebView en móviles.
 - **Modding nativo sin recompilar el APK:**
   - **Interfaz:** `<filesDir>/mods/ui/` sobrescribe cualquier `.rml`, `.rcss` o fuente base.
@@ -38,7 +40,7 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
 El flujo `.github/workflows/build_and_test.yml` compila y prueba todo automáticamente al hacer push o ejecutar `workflow_dispatch`:
 
 1. **`rust_unit_tests`:** `cargo check` -> `cargo test` -> validación Python (`tools/*.py`, incluido `compile_shaders_header.py`) y XML de todos los `.rml` -> `cargo clean`.
-2. **`build_android_apk`:** verifica `glslc` del NDK, compila `libpulso_civico_core.so` (GLES3 + Vulkan 1.1) para `arm64-v8a` y `armeabi-v7a`, descarga `libVkLayer_khronos_validation.so` oficial (`KhronosGroup/Vulkan-ValidationLayers`), genera `assets/data/map/world_political_map.glb` + JSONs si faltan, compila shaders GLSL 450 -> SPIR-V -> C++ (`libpulso_native_ui.so`) y empaqueta dos APKs separados para Uptodown/tiendas de terceros:
+2. **`build_android_apk`:** verifica `glslc` del NDK, compila `libpulso_civico_core.so` (GLES3 + Vulkan 1.1) para `arm64-v8a` y `armeabi-v7a`, descarga `libVkLayer_khronos_validation.so` oficial (`KhronosGroup/Vulkan-ValidationLayers`), genera `assets/data/map/world_political_map.glb`, las 4 salas `assets/data/parliament/parliament_*.glb` y las piezas modulares `deputy_parts.glb` si faltan, compila shaders GLSL 450 -> SPIR-V -> C++ (`libpulso_native_ui.so`) y empaqueta dos APKs separados para Uptodown/tiendas de terceros:
    - `pulso_civico_arm64-v8a.apk` (64 bits)
    - `pulso_civico_armeabi-v7a.apk` (32 bits)
 
@@ -56,9 +58,10 @@ cp target/aarch64-linux-android/release/libpulso_civico_core.so ../android/app/s
 cp target/armv7-linux-androideabi/release/libpulso_civico_core.so ../android/app/src/main/jniLibs/armeabi-v7a/
 cargo clean && cd ..
 
-# 3. Generar mapa 3D .glb y JSONs de países jugables (MEX, ARG, COL)
+# 3. Generar mapa 3D .glb, JSONs de países jugables (MEX, ARG, COL) y salas parlamentarias 3D .glb
 python3 -m pip install -r tools/requirements.txt
 python3 tools/generate_map_assets.py --skip-if-present --no-world-states
+python3 tools/generate_parliament_assets.py --skip-if-present
 
 # 4. (Opcional) Colocar libVkLayer_khronos_validation.so en android/app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/
 
@@ -80,13 +83,14 @@ gradle --no-daemon :app:assembleArm64Release :app:assembleArm32Release
 ```text
 assets/
   data/map/          # Mapas .glb y JSON regenerables (excluidos de git)
+  data/parliament/   # Salas parlamentarias 3D + deputy_parts.glb regenerables (excluidos de git)
   lua_scripts/       # Scripts Lua 5.5.1 embebidos y moddeables
-  svg_parts/         # Referencia de generación vectorial SVG
-  ui/                # Shell, estilos RCSS y 10 pantallas RML (incluye Consola de Logs)
-rust_core/           # Simulación política, Lua 5.5.1, SVG, .glb (GLES3 + Vulkan 1.1) y C ABI
+  svg_parts/         # Referencia de retratos SVG enriquecidos sincronizados 1:1 con diputados 3D
+  ui/                # Shell, estilos RCSS y 12 pantallas RML (incluye Candidatos, carga y Consola)
+rust_core/           # Simulación política, Lua 5.5.1, apariencia compartida 2D/3D, SVG, mapa y parlamento 3D
 native_ui/           # RmlUi 6.2 (GLES3 + Vulkan 1.1), shaders GLSL 450, LogManager, CrashGuard y JNI
 android/             # Contenedor Kotlin horizontal, PulsoApplication, FreezeWatchdog, CrashReportActivity y Gradle
-tools/               # Generadores Python de mapa 3D (.glb), cabecera SPIR-V y limpieza
+tools/               # Generadores Python de mapa 3D, salas y diputados low-poly (.glb), SPIR-V y limpieza
 .github/workflows/   # CI/CD en la nube para pruebas, Khronos Validation Layers y 2 APKs
 ```
 

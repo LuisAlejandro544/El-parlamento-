@@ -6,7 +6,7 @@
  *   desde búferes persistentes (`m_font_buffers`) para evitar memoria liberada o texto invisible.
  * - Carga `.glb` y JSON del mapa hacia Rust (GLES 3.0 o Vulkan 1.1).
  * - Administra guardado/carga de preferencias y partidas, lectura de assets Android y
- *   utilidades DOM/formato reutilizadas por las 10 pantallas `.rml`.
+ *   utilidades DOM/formato reutilizadas por las 12 pantallas `.rml`.
  */
 
 #include "app_controller.h"
@@ -183,6 +183,76 @@ bool AppController::LoadMapAssetsIntoRust(bool for_vulkan) {
     return ok;
 }
 
+bool AppController::EnsureChamberGlbLoaded(const std::string& layout_key, bool for_vulkan) {
+    if (!m_engine || !m_asset_mgr || layout_key.empty()) return false;
+    if (for_vulkan && !m_chamber_vk_initialized) return false;
+    if (!for_vulkan && !m_chamber_gl_initialized) return false;
+
+    std::string& loaded_ref = for_vulkan ? m_chamber_loaded_layout_vk : m_chamber_loaded_layout_gl;
+    if (loaded_ref == layout_key || loaded_ref == ("missing:" + layout_key)) {
+        return loaded_ref == layout_key;
+    }
+
+    std::string rel = "data/parliament/parliament_" + layout_key + ".glb";
+    std::vector<uint8_t> glb = ReadAssetBytes(rel);
+    if (glb.empty()) {
+        loaded_ref = "missing:" + layout_key;
+        LogManager::Instance().Log(
+            LogLevel::Warn,
+            "ChamberLoader",
+            "No se encontró " + rel + "; usando geometría arquitectónica de respaldo en Rust."
+        );
+        return false;
+    }
+
+    std::string res = for_vulkan
+        ? TakeRustString(pulso_chamber_load_glb_vk(m_engine, layout_key.c_str(), glb.data(), glb.size()))
+        : TakeRustString(pulso_chamber_load_glb(m_engine, layout_key.c_str(), glb.data(), glb.size()));
+    bool ok = res.rfind("ERR:", 0) != 0;
+    LogManager::Instance().Log(
+        ok ? (for_vulkan ? LogLevel::Vulkan : LogLevel::Info) : LogLevel::Warn,
+        "ChamberLoader",
+        res
+    );
+    loaded_ref = ok ? layout_key : ("missing:" + layout_key);
+    return ok;
+}
+
+bool AppController::EnsureDeputyGlbLoaded(bool for_vulkan) {
+    if (!m_engine || !m_asset_mgr) return false;
+    if (for_vulkan && !m_chamber_vk_initialized) return false;
+    if (!for_vulkan && !m_chamber_gl_initialized) return false;
+
+    std::string& state_ref = for_vulkan ? m_deputy_glb_state_vk : m_deputy_glb_state_gl;
+    if (state_ref == "loaded" || state_ref == "missing") {
+        return state_ref == "loaded";
+    }
+
+    const std::string rel = "data/parliament/deputy_parts.glb";
+    std::vector<uint8_t> glb = ReadAssetBytes(rel);
+    if (glb.empty()) {
+        state_ref = "missing";
+        LogManager::Instance().Log(
+            LogLevel::Warn,
+            "ChamberLoader",
+            "No se encontró " + rel + "; usando piezas low-poly procedurales integradas en Rust."
+        );
+        return false;
+    }
+
+    std::string res = for_vulkan
+        ? TakeRustString(pulso_chamber_load_deputy_glb_vk(m_engine, glb.data(), glb.size()))
+        : TakeRustString(pulso_chamber_load_deputy_glb(m_engine, glb.data(), glb.size()));
+    bool ok = res.rfind("ERR:", 0) != 0;
+    LogManager::Instance().Log(
+        ok ? (for_vulkan ? LogLevel::Vulkan : LogLevel::Info) : LogLevel::Warn,
+        "ChamberLoader",
+        res
+    );
+    state_ref = ok ? "loaded" : "missing";
+    return ok;
+}
+
 void AppController::LoadGraphicsPrefs() {
     std::string raw = ReadDiskFile(m_files_dir + "/graphics_settings.json");
     auto j = ParseJsonSafe(raw, nlohmann::json::object());
@@ -306,6 +376,11 @@ void AppController::SetInnerRml(const std::string& id, const std::string& rml) {
 void AppController::SetVisible(const std::string& id, bool visible) {
     if (auto* el = El(id)) {
         el->SetClass("hidden", !visible);
+        if (!visible) {
+            el->SetProperty("display", "none");
+        } else {
+            el->RemoveProperty("display");
+        }
     }
 }
 

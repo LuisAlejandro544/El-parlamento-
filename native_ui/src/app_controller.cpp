@@ -5,12 +5,12 @@
  * - Administra ambos backends gráficos reales seleccionables desde Ajustes:
  *     1) OpenGL ES 3.0 (`RmlRenderGLES3` + Rust `glow`)
  *     2) Vulkan 1.1 (`VulkanContext` + `RmlRenderVK11` + Rust `ash 0.38` + Khronos Validation)
- * - Gestiona el shell RmlUi, navegación segura entre las 10 pantallas `.rml`, diferimiento de
+ * - Gestiona el shell RmlUi, navegación segura entre las 12 pantallas `.rml`, diferimiento de
  *   eventos (`RetireListeners` / `FlushDeferredUiOps`), ciclo de render y entrada táctil/teclado.
  * - La lógica específica se delega en:
  *     - `app_fonts_storage.cpp`: fuentes, carga `.glb`, guardado/carga y helpers DOM.
  *     - `app_screens_lobby.cpp`: título, nuevo juego, setup de partido, ajustes y consola.
- *     - `app_screens_game.cpp`: mapa, partido, parlamento, leyes y presidencia.
+ *     - `app_screens_game.cpp`: mapa, partido, parlamento 3D, candidatos, leyes y presidencia.
  */
 
 #include "app_controller.h"
@@ -241,6 +241,12 @@ bool AppController::InitGL(int width, int height) {
         } else {
             m_map_assets_gl_loaded = false;
         }
+        m_chamber_gl_initialized = pulso_chamber_init_gl(m_engine);
+        m_chamber_loaded_layout_gl.clear();
+        m_deputy_glb_state_gl.clear();
+        if (!m_chamber_gl_initialized) {
+            LogManager::Instance().Log(LogLevel::Warn, "Controller", "pulso_chamber_init_gl devolvió false; la sala 3D podría no renderizar.");
+        }
     }
 
     m_render_ready = true;
@@ -314,6 +320,31 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
             DestroyVulkan();
             return false;
         }
+
+        std::string ch_res = TakeRustString(pulso_chamber_init_vk(
+            m_engine,
+            reinterpret_cast<const void*>(m_vk_ctx->GetInstanceProcAddrFn()),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetInstance())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetPhysicalDevice())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetDevice())),
+            VkHandleToU64(m_vk_ctx->GetRenderPass()),
+            VkHandleToU64(m_vk_ctx->GetPipelineCache()),
+            kSpvMapGlbVert,
+            kSpvMapGlbVertSize,
+            kSpvMapGlbFrag,
+            kSpvMapGlbFragSize
+        ));
+        if (ch_res == "OK") {
+            m_chamber_vk_initialized = true;
+            m_chamber_loaded_layout_vk.clear();
+            m_deputy_glb_state_vk.clear();
+        } else {
+            m_chamber_vk_initialized = false;
+            LogManager::Instance().Log(LogLevel::Error, "RustVK", "Fallo inicializando parlamento 3D Vulkan: " + ch_res);
+            ReportFatalError("Error inicializando parlamento 3D en Rust (Vulkan 1.1)", ch_res);
+            DestroyVulkan();
+            return false;
+        }
     }
 
     m_render_ready = true;
@@ -354,6 +385,9 @@ void AppController::DestroyGL() {
     }
     m_map_gl_initialized = false;
     m_map_assets_gl_loaded = false;
+    m_chamber_gl_initialized = false;
+    m_chamber_loaded_layout_gl.clear();
+    m_deputy_glb_state_gl.clear();
     if (m_render_gl) {
         m_render_gl->DestroyGL();
     }
@@ -365,6 +399,9 @@ void AppController::DestroyVulkan() {
     }
     m_map_vk_initialized = false;
     m_map_assets_vk_loaded = false;
+    m_chamber_vk_initialized = false;
+    m_chamber_loaded_layout_vk.clear();
+    m_deputy_glb_state_vk.clear();
     if (m_vk_ctx && m_vk_ctx->IsReady()) {
         m_vk_ctx->WaitIdle();
     }
@@ -385,6 +422,7 @@ void AppController::DestroyVulkan() {
         m_font_buffers.clear();
     }
     if (m_engine) {
+        pulso_chamber_destroy_vk(m_engine);
         pulso_map_destroy_vk(m_engine);
     }
     if (m_render_vk) {
@@ -414,6 +452,7 @@ void AppController::Shutdown() {
     m_retired_listeners.clear();
     m_font_buffers.clear();
     if (m_engine) {
+        pulso_chamber_destroy_vk(m_engine);
         pulso_map_destroy_vk(m_engine);
     }
     if (m_render_vk) {
@@ -513,6 +552,8 @@ void AppController::BeginLoading(
     m_loading_cooldown = 0.03f;
     m_map_pointer_id = -1;
     m_map_dragging = false;
+    m_chamber_pointer_id = -1;
+    m_chamber_dragging = false;
 
     SetVisible("loading-overlay", true);
     if (!m_loading_steps.empty()) {
@@ -562,28 +603,28 @@ void AppController::QueueStartupLoading(bool for_vulkan) {
     std::vector<LoadingStep> steps;
 
     steps.push_back({
-        "Preparando motor gráfico (" + backend_label + ")",
-        "Cargando cachés y recursos base...",
+        "Iniciando motor gráfico (" + backend_label + ")",
+        "Preparando contexto, fuentes y cachés locales...",
         15,
         nullptr
     });
 
     if (m_engine && ((for_vulkan && m_map_vk_initialized) || (!for_vulkan && m_map_gl_initialized))) {
         steps.push_back({
-            "Cargando mapa mundial 3D (.glb)",
-            "Construyendo mallas y polígonos de países",
+            "Cargando caché del mapa 3D (.glb)",
+            "Construyendo mallas base de continentes y países",
             36,
             [this, for_vulkan]() { LoadMapGlbStage(for_vulkan); }
         });
         steps.push_back({
             "Cargando fronteras mundiales",
-            "Preparando detección táctil de países",
+            "Preparando índice táctil del mapa",
             58,
             [this]() { LoadMapWorldCountriesStage(); }
         });
         steps.push_back({
-            "Cargando México, Argentina y Colombia",
-            "Integrando divisiones estatales y padrón",
+            "Cargando caché de países jugables",
+            "Límites de México, Argentina y Colombia (sin generar personas)",
             76,
             [this]() {
                 for (const char* cid : kPlayableIds) {
@@ -606,7 +647,7 @@ void AppController::QueueStartupLoading(bool for_vulkan) {
 
     steps.push_back({
         "Preparando menú principal",
-        "Últimos ajustes de interfaz y tipografía",
+        "Montando interfaz y aplicando tipografía",
         96,
         [this, target_screen]() {
             MountScreenTemplate(target_screen, false);
@@ -614,10 +655,17 @@ void AppController::QueueStartupLoading(bool for_vulkan) {
         }
     });
 
+    steps.push_back({
+        "Motor y cachés listos",
+        "Abriendo menú principal...",
+        100,
+        nullptr
+    });
+
     BeginLoading(
         "PULSO CÍVICO",
-        "Iniciando en etapas para cuidar la temperatura",
-        "Consejo: las cachés locales hacen que los siguientes arranques sean más rápidos.",
+        "Iniciando motor y cachés locales",
+        "Consejo: las personas, partidos y candidatos se generan al iniciar una nueva partida.",
         std::move(steps)
     );
 }
@@ -775,8 +823,8 @@ void AppController::BindShellEvents() {
                     tab_id,
                     true,
                     "CONGRESO",
-                    "Construyendo hemiciclo parlamentario",
-                    "Consejo: negocia coaliciones para asegurar la mayoría simple o calificada."
+                    "Construyendo sala parlamentaria 3D",
+                    "Consejo: arrastra para rotar el salón y toca una curul para ver asistencia y voto."
                 );
             } else if (tab_id == "laws") {
                 NavigateWithLoading(
@@ -822,6 +870,8 @@ void AppController::MountScreenTemplate(const std::string& screen_id, bool push_
     ClearScreenListeners();
     m_map_pointer_id = -1;
     m_map_dragging = false;
+    m_chamber_pointer_id = -1;
+    m_chamber_dragging = false;
 
     std::string rel = ScreenFilePath(screen_id);
     std::string rml_body;
@@ -874,6 +924,7 @@ void AppController::UpdateChromeBars() {
         (m_current_screen == "world_map" ||
          m_current_screen == "party" ||
          m_current_screen == "parliament" ||
+         m_current_screen == "candidates" ||
          m_current_screen == "laws" ||
          m_current_screen == "presidency");
     SetVisible("top-bar", show_bars);
@@ -882,7 +933,9 @@ void AppController::UpdateChromeBars() {
     const char* tabs[6] = { "world_map", "party", "parliament", "laws", "presidency", "settings" };
     for (const char* tab : tabs) {
         std::string tab_id(tab);
-        SetButtonClass("nav-" + tab_id, "btn-tab btn-ochre", "btn-tab btn-navy-alt", m_current_screen == tab_id);
+        bool active = (m_current_screen == tab_id) ||
+                      (tab_id == "parliament" && m_current_screen == "candidates");
+        SetButtonClass("nav-" + tab_id, "btn-tab btn-ochre", "btn-tab btn-navy-alt", active);
     }
     UpdateTopBarStats();
 }
@@ -1168,6 +1221,94 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
         return;
     }
 
+    if (screen_id == "parliament") {
+        OnClick("pa-btn-house", [this](Rml::Event&) {
+            m_chamber_kind = (m_chamber_kind == "upper") ? "lower" : "upper";
+            m_chamber_selected_seat = -1;
+            RefreshParliamentScreen();
+        });
+        OnClick("pa-btn-layout", [this](Rml::Event&) {
+            static const char* kLayouts[4] = { "semicircle", "benches", "tiered_rows", "council" };
+            int idx = 0;
+            for (int i = 0; i < 4; ++i) {
+                if (m_chamber_current_layout == kLayouts[i]) {
+                    idx = (i + 1) % 4;
+                    break;
+                }
+            }
+            m_chamber_layout_override = kLayouts[idx];
+            m_chamber_selected_seat = -1;
+            if (m_engine) {
+                TakeRustString(pulso_chamber_set_layout(m_engine, m_chamber_layout_override.c_str()));
+            }
+            RefreshParliamentScreen();
+        });
+        OnClick("pa-btn-tilt", [this](Rml::Event&) {
+            if (!m_engine) return;
+            bool tilted = pulso_chamber_toggle_tilt(m_engine);
+            SetText("pa-btn-tilt", tilted ? "3D" : "Cenital");
+        });
+        OnClick("pa-btn-reset", [this](Rml::Event&) {
+            if (m_engine) pulso_chamber_focus_default(m_engine);
+        });
+        OnClick("pa-btn-zin", [this](Rml::Event&) {
+            if (m_engine) pulso_chamber_zoom_by(m_engine, 1.24f);
+        });
+        OnClick("pa-btn-zout", [this](Rml::Event&) {
+            if (m_engine) pulso_chamber_zoom_by(m_engine, 0.80f);
+        });
+        OnClick("pa-btn-candidates", [this](Rml::Event&) {
+            NavigateTo("candidates", true);
+        });
+        OnClick("pa-seat-close", [this](Rml::Event&) {
+            m_chamber_selected_seat = -1;
+            SetVisible("pa-seat-panel", false);
+        });
+        return;
+    }
+
+    if (screen_id == "candidates") {
+        OnClick("ca-btn-back", [this](Rml::Event&) {
+            NavigateTo("parliament", false);
+        });
+        OnClick("ca-btn-auto-mode", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_set_deputy_slate_mode(m_engine, "auto"));
+            if (res.rfind("ERR:", 0) == 0) SetText("ca-status", res.substr(4));
+            else SetText("ca-status", "Modo automático activado: el juego completa tu lista.");
+            RefreshCandidatesScreen();
+        });
+        OnClick("ca-btn-manual-mode", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_set_deputy_slate_mode(m_engine, "manual"));
+            if (res.rfind("ERR:", 0) == 0) SetText("ca-status", res.substr(4));
+            else SetText("ca-status", "Modo manual activado: marca tus candidatos uno por uno.");
+            RefreshCandidatesScreen();
+        });
+        OnClick("ca-btn-autofill", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_auto_fill_deputy_slate(m_engine, true));
+            if (res.rfind("ERR:", 0) == 0) SetText("ca-status", res.substr(4));
+            else SetText("ca-status", "Lista completa elegida automáticamente según perfil.");
+            RefreshCandidatesScreen();
+        });
+        OnClick("ca-btn-fill-missing", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_auto_fill_deputy_slate(m_engine, false));
+            if (res.rfind("ERR:", 0) == 0) SetText("ca-status", res.substr(4));
+            else SetText("ca-status", "Espacios restantes completados automáticamente.");
+            RefreshCandidatesScreen();
+        });
+        OnClick("ca-btn-clear", [this](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_clear_deputy_slate(m_engine));
+            if (res.rfind("ERR:", 0) == 0) SetText("ca-status", res.substr(4));
+            else SetText("ca-status", "Selección limpiada. Elige manualmente o pulsa Auto.");
+            RefreshCandidatesScreen();
+        });
+        return;
+    }
+
     if (screen_id == "laws") {
         OnClick("lw-btn-new", [this](Rml::Event&) {
             m_editing_base_law_id.clear();
@@ -1325,6 +1466,7 @@ void AppController::RefreshActiveScreen() {
     else if (m_current_screen == "party_setup") RefreshPartySetupScreen();
     else if (m_current_screen == "party") RefreshPartyScreen();
     else if (m_current_screen == "parliament") RefreshParliamentScreen();
+    else if (m_current_screen == "candidates") RefreshCandidatesScreen();
     else if (m_current_screen == "laws") RefreshLawsScreen();
     else if (m_current_screen == "presidency") RefreshPresidencyScreen();
     else if (m_current_screen == "settings") RefreshSettingsScreen();
@@ -1352,6 +1494,31 @@ AppController::MapRect AppController::GetMapViewportRect() const {
 bool AppController::IsPointInMapSlot(float x, float y) const {
     if (m_loading_active) return false;
     MapRect r = GetMapViewportRect();
+    if (!r.valid) return false;
+    return x >= r.x && x <= (r.x + r.w) && y >= r.y && y <= (r.y + r.h);
+}
+
+AppController::MapRect AppController::GetChamberViewportRect() const {
+    MapRect rect;
+    if (m_current_screen != "parliament") return rect;
+    Rml::Element* slot = El("chamber-viewport-slot");
+    if (!slot) return rect;
+
+    Rml::Vector2f offset = slot->GetAbsoluteOffset(Rml::BoxArea::Border);
+    Rml::Vector2f size = slot->GetBox().GetSize(Rml::BoxArea::Border);
+    if (size.x < 16.0f || size.y < 16.0f) return rect;
+
+    rect.x = static_cast<int>(std::round(offset.x));
+    rect.y = static_cast<int>(std::round(offset.y));
+    rect.w = static_cast<int>(std::round(size.x));
+    rect.h = static_cast<int>(std::round(size.y));
+    rect.valid = true;
+    return rect;
+}
+
+bool AppController::IsPointInChamberSlot(float x, float y) const {
+    if (m_loading_active) return false;
+    MapRect r = GetChamberViewportRect();
     if (!r.valid) return false;
     return x >= r.x && x <= (r.x + r.w) && y >= r.y && y <= (r.y + r.h);
 }
@@ -1392,6 +1559,22 @@ void AppController::RenderMapLayerVulkan(VkCommandBuffer cmd) {
     pulso_map_render_vk(m_engine, cmd_raw, r.x, r.y, r.w, r.h);
 }
 
+void AppController::RenderChamberLayerGL() {
+    if (m_loading_active || !m_engine || !m_chamber_gl_initialized) return;
+    MapRect r = GetChamberViewportRect();
+    if (!r.valid) return;
+    int gl_y = m_height - r.y - r.h;
+    pulso_chamber_render(m_engine, r.x, gl_y, r.w, r.h);
+}
+
+void AppController::RenderChamberLayerVulkan(VkCommandBuffer cmd) {
+    if (m_loading_active || !m_engine || !m_chamber_vk_initialized || cmd == VK_NULL_HANDLE) return;
+    MapRect r = GetChamberViewportRect();
+    if (!r.valid) return;
+    uint64_t cmd_raw = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(cmd));
+    pulso_chamber_render_vk(m_engine, cmd_raw, r.x, r.y, r.w, r.h);
+}
+
 void AppController::RenderFrame(float delta_sec) {
     if (!m_render_ready || m_using_vulkan || !m_context) return;
 
@@ -1406,6 +1589,7 @@ void AppController::RenderFrame(float delta_sec) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     RenderMapLayerGL();
+    RenderChamberLayerGL();
 
     m_render_gl->BeginFrame();
     m_context->Render();
@@ -1431,6 +1615,7 @@ void AppController::RenderFrameVulkan(float delta_sec) {
     }
 
     RenderMapLayerVulkan(cmd);
+    RenderChamberLayerVulkan(cmd);
 
     m_render_vk->BeginFrame(cmd);
     m_context->Render();
@@ -1455,6 +1640,16 @@ void AppController::OnTouchDown(int pointer_id, float x, float y) {
         return;
     }
 
+    if (IsPointInChamberSlot(x, y) && m_chamber_pointer_id == -1) {
+        m_chamber_pointer_id = pointer_id;
+        m_chamber_down_x = x;
+        m_chamber_down_y = y;
+        m_chamber_last_x = x;
+        m_chamber_last_y = y;
+        m_chamber_dragging = false;
+        return;
+    }
+
     Rml::TouchList list;
     list.push_back(Rml::Touch{ static_cast<Rml::TouchId>(pointer_id), Rml::Vector2f(x, y) });
     m_context->ProcessTouchStart(list, 0);
@@ -1474,6 +1669,20 @@ void AppController::OnTouchMove(int pointer_id, float x, float y) {
         }
         if (m_map_dragging && m_engine) {
             pulso_map_pan(m_engine, dx, dy);
+        }
+        return;
+    }
+
+    if (pointer_id == m_chamber_pointer_id) {
+        float dx = x - m_chamber_last_x;
+        float dy = y - m_chamber_last_y;
+        m_chamber_last_x = x;
+        m_chamber_last_y = y;
+        if (std::hypot(x - m_chamber_down_x, y - m_chamber_down_y) > 8.0f) {
+            m_chamber_dragging = true;
+        }
+        if (m_chamber_dragging && m_engine) {
+            pulso_chamber_orbit(m_engine, dx, dy);
         }
         return;
     }
@@ -1503,6 +1712,22 @@ void AppController::OnTouchUp(int pointer_id, float x, float y) {
         return;
     }
 
+    if (pointer_id == m_chamber_pointer_id) {
+        if (!m_chamber_dragging && m_engine) {
+            MapRect r = GetChamberViewportRect();
+            if (r.valid) {
+                float local_x = x - static_cast<float>(r.x);
+                float local_y = y - static_cast<float>(r.y);
+                std::string raw = TakeRustString(pulso_chamber_pick_json(m_engine, local_x, local_y, static_cast<float>(r.w), static_cast<float>(r.h)));
+                auto pick = ParseJsonSafe(raw, nlohmann::json::object());
+                UpdateChamberSeatInspector(pick);
+            }
+        }
+        m_chamber_pointer_id = -1;
+        m_chamber_dragging = false;
+        return;
+    }
+
     Rml::TouchList list;
     list.push_back(Rml::Touch{ static_cast<Rml::TouchId>(pointer_id), Rml::Vector2f(x, y) });
     m_context->ProcessTouchEnd(list, 0);
@@ -1511,8 +1736,14 @@ void AppController::OnTouchUp(int pointer_id, float x, float y) {
 
 void AppController::OnPinchZoom(float scale_factor, float focus_x, float focus_y) {
     if (!m_engine || m_loading_active || scale_factor <= 0.01f) return;
-    if (!IsPointInMapSlot(focus_x, focus_y)) return;
-    pulso_map_zoom_by(m_engine, 1.0f / scale_factor);
+    if (IsPointInMapSlot(focus_x, focus_y)) {
+        pulso_map_zoom_by(m_engine, 1.0f / scale_factor);
+        return;
+    }
+    if (IsPointInChamberSlot(focus_x, focus_y)) {
+        pulso_chamber_zoom_by(m_engine, scale_factor);
+        return;
+    }
 }
 
 void AppController::OnTextInput(const std::string& utf8_text) {
@@ -1536,6 +1767,15 @@ bool AppController::OnBackPressed() {
     if (m_current_screen == "world_map" && !m_selected_state_id.empty()) {
         m_selected_state_id.clear();
         SetVisible("wm-info-panel", false);
+        return true;
+    }
+    if (m_current_screen == "parliament" && m_chamber_selected_seat >= 0) {
+        m_chamber_selected_seat = -1;
+        SetVisible("pa-seat-panel", false);
+        return true;
+    }
+    if (m_current_screen == "candidates") {
+        NavigateTo("parliament", false);
         return true;
     }
     if (!m_history.empty()) {

@@ -1,0 +1,45 @@
+<div id="screen-candidates" class="col fill" style="gap: 0;">
+    <!-- Barra superior de selección de candidatos a diputados -->
+    <div class="row" style="background-color: #FFFFFF; border-bottom: 1dp #CFC9BC; padding: 6dp 10dp; gap: 8dp;">
+        <button id="ca-btn-back" class="btn-alt btn-sm btn-nowrap">Volver al Pleno</button>
+        <div id="ca-election-banner" class="fill text-sm" style="color: #1F3448; font-weight: bold; white-space: nowrap; overflow: hidden;">Selección de candidatos a diputados</div>
+        <div id="ca-mode-label" class="text-sm flex-shrink-0" style="font-weight: bold; color: #235382;">Modo: Automático</div>
+        <div id="ca-quota-summary" class="text-sm flex-shrink-0" style="font-weight: bold; color: #B76E22;">0 / 0 candidatos</div>
+    </div>
+
+    <div class="row-stretch screen-pad">
+        <!-- Columna izquierda: modo manual o automático y acciones rápidas -->
+        <div class="side-panel-left">
+            <div class="scroll-y">
+                <div class="card card-navy-border" style="padding: 10dp;">
+                    <div class="h3 mb-6">Modo de Selección</div>
+                    <div class="row mb-6">
+                        <button id="ca-btn-auto-mode" class="btn-green btn-sm fill">Automático</button>
+                        <button id="ca-btn-manual-mode" class="btn-navy-alt btn-sm fill">Manual</button>
+                    </div>
+                    <div class="text-sm mb-6" style="color: #596673;">
+                        Elige manualmente a tus aspirantes o deja que el juego seleccione los mejores perfiles por carisma, lealtad y afinidad ideológica.
+                    </div>
+                    <button id="ca-btn-autofill" class="btn-blue btn-sm btn-block mb-4">Elegir todos (Auto)</button>
+                    <button id="ca-btn-fill-missing" class="btn-ochre btn-sm btn-block mb-4">Completar faltantes</button>
+                    <button id="ca-btn-clear" class="btn-alt btn-sm btn-block">Limpiar lista</button>
+                </div>
+
+                <div class="card" style="padding: 10dp;">
+                    <div class="h3 mb-4">Coherencia 2D / 3D</div>
+                    <div class="text-sm" style="color: #596673;">
+                        Cada retrato SVG mostrado a la derecha corresponde 1:1 con el muñeco 3D low-poly que ocupará su curul en el Parlamento si gana el escaño.
+                    </div>
+                </div>
+
+                <div id="ca-status" class="text-feedback mt-4"/>
+            </div>
+        </div>
+
+        <!-- Columna derecha: padrón desplazable de candidatos con retratos SVG enriquecidos -->
+        <div class="card fill col" style="padding: 10dp; gap: 6dp;">
+            <div class="h3">Aspirantes a Diputados</div>
+            <div id="ca-candidates-list" class="scroll-y fill"/>
+        </div>
+    </div>
+</div>

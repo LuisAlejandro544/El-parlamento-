@@ -8,8 +8,8 @@
  * - Soporta ambos motores gráficos reales seleccionables desde Ajustes:
  *     1) OpenGL ES 3.0 (`RmlRenderGLES3` + Rust `glow`)
  *     2) Vulkan 1.1 (`VulkanContext` + `RmlRenderVK11` + Rust `ash 0.38` + Khronos Validation)
- * - Coordina las 10 pantallas `.rml` (las 9 del juego + `console_screen.rml` de logs),
- *   guardado/carga JSON, mods Lua/UI en caliente y reporte seguro de errores fatales.
+ * - Coordina las 12 pantallas `.rml` (10 del juego + `loading_screen.rml` + `console_screen.rml`),
+ *   guardado/carga JSON, mods Lua/UI en caliente, mapa 3D, parlamento 3D y selección de candidatos.
  */
 
 #include "pulso_ffi.h"
@@ -176,6 +176,7 @@ private:
     void RefreshPartySetupScreen();
     void RefreshPartyScreen();
     void RefreshParliamentScreen();
+    void RefreshCandidatesScreen();
     void RefreshLawsScreen();
     void RefreshPresidencyScreen();
     void RefreshSettingsScreen();
@@ -192,19 +193,27 @@ private:
     void ConfirmCustomMember();
     void FoundCustomParty();
     void StartCountryAndOpenSetup(const std::string& country_id);
+    void EnterNewGameWorld(const std::string& tip);
     void LoadNewBillCategory(const std::string& category);
     void OpenReformLaw(const nlohmann::json& law_obj);
     void RebuildLawClausesUI();
     void UpdateLawPreview();
     void SubmitCurrentBill();
     void UpdateWorldMapInspector(const nlohmann::json& pick_obj);
-    void UpdateHemicycleSvg();
+    void SyncChamberFromEngine();
+    void UpdateChamberSeatInspector(const nlohmann::json& pick_obj);
 
-    // Mapa 3D
+    // Mapa 3D y Parlamento 3D
     MapRect GetMapViewportRect() const;
     bool IsPointInMapSlot(float x, float y) const;
     void RenderMapLayerGL();
     void RenderMapLayerVulkan(VkCommandBuffer cmd);
+    bool EnsureChamberGlbLoaded(const std::string& layout_key, bool for_vulkan);
+    bool EnsureDeputyGlbLoaded(bool for_vulkan);
+    MapRect GetChamberViewportRect() const;
+    bool IsPointInChamberSlot(float x, float y) const;
+    void RenderChamberLayerGL();
+    void RenderChamberLayerVulkan(VkCommandBuffer cmd);
 
     // Persistencia y utilidades
     void LoadGraphicsPrefs();
@@ -249,6 +258,12 @@ private:
     bool m_map_assets_vk_loaded = false;
     bool m_map_gl_initialized = false;
     bool m_map_vk_initialized = false;
+    bool m_chamber_gl_initialized = false;
+    bool m_chamber_vk_initialized = false;
+    std::string m_chamber_loaded_layout_gl;
+    std::string m_chamber_loaded_layout_vk;
+    std::string m_deputy_glb_state_gl;
+    std::string m_deputy_glb_state_vk;
     bool m_in_game = false;
     bool m_paused = true;
     float m_speed = 1.0f;
@@ -315,6 +330,19 @@ private:
     float m_map_last_x = 0.0f;
     float m_map_last_y = 0.0f;
     bool m_map_dragging = false;
+
+    // Estado y gestos del Parlamento 3D
+    std::string m_chamber_kind = "lower";
+    std::string m_chamber_layout_override;
+    std::string m_chamber_current_layout = "semicircle";
+    std::string m_chamber_selected_bill_id;
+    int m_chamber_selected_seat = -1;
+    int m_chamber_pointer_id = -1;
+    float m_chamber_down_x = 0.0f;
+    float m_chamber_down_y = 0.0f;
+    float m_chamber_last_x = 0.0f;
+    float m_chamber_last_y = 0.0f;
+    bool m_chamber_dragging = false;
 
     // Estado de la pantalla de carga por etapas (evita picos de CPU/calor en móvil)
     bool m_loading_active = false;

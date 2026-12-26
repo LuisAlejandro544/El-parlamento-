@@ -11,9 +11,12 @@ Plan evolutivo posterior a la migración completa desde Godot hacia **Rust 1.101
 - [x] Añadir pantalla aislada de **recuperación ante fallos** (`CrashReportActivity` + `PulsoApplication` + `CrashGuard`) con error copiable y cambio de 1 toque a OpenGL ES 3.0.
 - [x] Detectar congelamientos del hilo gráfico (`FreezeWatchdog` + snapshot diagnóstico sin lock) y fijar la escala tipográfica (`fontScale = 1.0f`) con selector en Ajustes (*Pequeño / Mediano / Grande*).
 - [x] Implementar caché nativa regenerable en `<cacheDir>`: `VkPipelineCache` validada por GPU/UUID, caché binaria en Rust de mallas `.glb` y polígonos de picking (`PCGM`/`PCGP`) y binarios de shaders GLES 3.0 (`PCGB` vía `glProgramBinary`).
-- [x] Portar las 9 pantallas horizontales + Consola y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
+- [x] Implementar **sala parlamentaria 3D** con Python (`numpy` + `trimesh`, 4 layouts por tipo de gobierno), todos los escaños reales, asistencia (`presentes/total`), voto nominal y picking táctil en GLES 3.0 y Vulkan 1.1.
+- [x] Crear **muñecos 3D low-poly** procedurales (`tools/build_deputy_glb.py` + `character_appearance.rs`) sentados en el Parlamento 3D y sincronizados 1:1 con los **retratos `.svg` enriquecidos** (LunaSVG 3.2.1).
+- [x] Añadir **selección manual o automática de candidatos a diputados** (`simulation/elections.rs` + `candidates_screen.rml`) cuyos elegidos asumen curules reales con la misma apariencia 3D.
+- [x] Portar las 12 pantallas horizontales (`loading_screen.rml` + 10 del juego + Consola) y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
 - [x] Integrar CMake (`RmlUi`, `FreeType`, `LunaSVG`, `nlohmann/json`, `glslc` SPIR-V) y `cargo-ndk` en Gradle para APKs separados `arm64-v8a` y `armeabi-v7a`.
-- [ ] Validar en la primera corrida real de GitHub Actions y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`.
+- [ ] Validar en la primera corrida real de GitHub Actions (incluyendo `parliament_*.glb` y `deputy_parts.glb` con `numpy`/`trimesh`) y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`.
 - [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, persistencia de cachés en `<cacheDir>`, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.
 
 ## Fase 2 — Experiencia de usuario y persistencia avanzada
@@ -26,7 +29,8 @@ Plan evolutivo posterior a la migración completa desde Godot hacia **Rust 1.101
 - [ ] Exportar e inspeccionar reportes de validación Khronos desde archivo en `<filesDir>/logs/` para sesiones largas.
 - [ ] Capa mundial de divisiones administrativas (`WORLDSTATE_*`) opcional según gama del dispositivo.
 - [ ] Etiquetas de países/estados proyectadas en pantalla y bordes fronterizos suavizados con anti-aliasing por shader.
-- [ ] Animación suave de cámara al enfocar países y estados seleccionados.
+- [ ] Animación suave de cámara al enfocar países, estados y curules parlamentarias seleccionadas.
+- [ ] Añadir expresiones faciales/animación sutil de debate y votación en los muñecos 3D low-poly del Parlamento.
 
 ## Fase 4 — Expansión de contenido y comunidad (Mods)
 - [ ] Añadir más países jugables de Latinoamérica (Chile, Perú, Brasil, Uruguay) mediante nuevos JSON en `assets/data/map/playable/`.

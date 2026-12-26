@@ -448,9 +448,7 @@ scrollbarhorizontal sliderarrowinc {
     flex-shrink: 0;
 }
 
-.hidden {
-    display: none;
-}
+/* Nota: `.hidden` se define al final del archivo para ganar la cascada sobre `.loading-overlay`, paneles y botones. */
 
 /* Columnas proporcionales para pantallas de 2 paneles */
 .col-parties-list {
@@ -1135,4 +1133,9 @@ input.range sliderarrowinc {
     font-size: 13dp;
     color: #596673;
     text-align: center;
+}
+
+/* Regla utilitaria al final para garantizar prioridad en la cascada RCSS de RmlUi 6.2. */
+.hidden {
+    display: none;
 }

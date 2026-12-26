@@ -16,6 +16,13 @@ gráficos vectoriales SVG:
    de partido, barra superior, coaliciones y barras de votación parlamentaria
    (**A favor / Abstención / En contra**).
 
-Godot 4.8 rasteriza cada SVG en memoria con `Image.load_svg_from_string()` y lo
-guarda en la caché LRU compartida de `GameBridge` como `ImageTexture`,
-funcionando igual en **OpenGL ES 3.0** y **Vulkan 1.1**.
+En la arquitectura nativa actual, `RmlRenderGLES3` y `RmlRenderVK11` rasterizan
+cada recurso `svg://` en memoria mediante **LunaSVG 3.2.1** dentro de
+**RmlUi 6.2**, funcionando igual en **OpenGL ES 3.0** y **Vulkan 1.1**.
+
+> Nota: cada personaje comparte apariencia determinista desde
+> `rust_core/src/character_appearance.rs`: el retrato SVG enriquecido
+> (LunaSVG 3.2.1, usado p. ej. en `candidates_screen.rml`) se sincroniza 1:1
+> con su muñeco **3D low-poly** sentado en la sala 3D del Parlamento
+> (`parliament_screen.rml`, piezas generadas por `tools/build_deputy_glb.py` y
+> ensambladas en `rust_core/src/chamber_common.rs`).

@@ -1,36 +1,21 @@
-//! Generador procedural de retratos políticos en formato SVG.
+//! Generador procedural enriquecido de retratos políticos y logos en formato SVG.
 //!
 //! Propósito y lógica:
-//! - Ensambla capas SVG modulares (fondo institucional, hombros/traje/blusa, corbata o
-//!   cuello, orejas, rostro, tono de piel, nariz, boca, ojos, cejas, cabello trasero/frontal,
-//!   barba/bigote opcional y gafas opcionales) de forma 100% determinista desde `seed`.
-//! - El SVG resultante es XML limpio compatible con `Image.load_svg_from_string()` de Godot 4.8
-//!   y funciona de manera idéntica en OpenGL ES 3.0 y Vulkan 1.1.
+//! - Consume `CharacterAppearance` (`character_appearance.rs`) para garantizar que cada
+//!   retrato 2D (`build_portrait_svg` y `build_mini_person_svg`) coincida exactamente con su
+//!   versión 3D low-poly sentada en la sala parlamentaria (piel, cabello, traje, barba,
+//!   gafas y color de bancada).
+//! - Emplea capas SVG 1.1 enriquecidas (gradientes lineales/radiales, solapas, sombreado de
+//!   cuello/rostro, brillo ocular, mechas/luces de cabello, pañuelo de bolsillo, aretes y
+//!   variaciones de gafas/barba) 100% compatibles con **LunaSVG 3.2.1** dentro de **RmlUi 6.2**
+//!   tanto en OpenGL ES 3.0 como en Vulkan 1.1 (sin filtros SVG pesados).
 
+use crate::character_appearance::{
+    sanitize_hex, shift_hex_brightness, BeardStyle, CharacterAppearance, GlassesStyle,
+};
 use crate::models::GenderPresentation;
-use crate::name_gen::DetRng;
 
-const SKIN_TONES: &[&str] = &[
-    "#F3D2B8", "#E8BE9E", "#D9A47F", "#C48A62", "#A9714B", "#8B5738", "#6C4028",
-];
-
-const HAIR_COLORS: &[&str] = &[
-    "#1C1A19", "#2D221B", "#463123", "#64442C", "#7D5A3B", "#5B5D63", "#8B8E94",
-];
-
-const SUIT_COLORS: &[&str] = &[
-    "#213142", "#2C3A47", "#3B3C42", "#47373A", "#2F4036", "#394657", "#4D483E",
-];
-
-const SHIRT_COLORS: &[&str] = &[
-    "#F4F3EE", "#E6EEF5", "#EFE8DE", "#E8EFEA",
-];
-
-const BG_TINTS: &[&str] = &[
-    "#EAE6DC", "#E3E8EE", "#E6EAE3", "#EFE8E2", "#E5E6EB",
-];
-
-/// Construye un retrato SVG cuadrado (`size` x `size`) determinista para cualquier persona.
+/// Construye un retrato SVG cuadrado (`size` x `size`) enriquecido y determinista.
 pub fn build_portrait_svg(
     seed: u64,
     gender: GenderPresentation,
@@ -38,241 +23,331 @@ pub fn build_portrait_svg(
     accent_color_hex: &str,
     size: u32,
 ) -> String {
-    let mut rng = DetRng::new(seed ^ 0xCAFE_BABE_DEAD_BEEF);
-    let accent = sanitize_hex(accent_color_hex);
+    let ap = CharacterAppearance::from_params(seed, gender, age, accent_color_hex);
+    let bg_dark = shift_hex_brightness(&ap.bg_hex, -18);
+    let accent_dark = shift_hex_brightness(&ap.accent_hex, -30);
+    let suit_hi = shift_hex_brightness(&ap.suit_hex, 18);
+    let shirt_shadow = shift_hex_brightness(&ap.shirt_hex, -18);
+    let skin_hi = shift_hex_brightness(&ap.skin_hex, 12);
 
-    let bg = rng.pick(BG_TINTS);
-    let skin = rng.pick(SKIN_TONES);
-    let mut hair = rng.pick(HAIR_COLORS);
-    // Mayor probabilidad de canas en políticos mayores de 54 años
-    if age >= 54 && rng.next_f32() < 0.65 {
-        hair = if rng.next_f32() < 0.55 { "#7A7D84" } else { "#5B5D63" };
-    }
-    let suit = rng.pick(SUIT_COLORS);
-    let shirt = rng.pick(SHIRT_COLORS);
-    let eye_color = if rng.next_f32() < 0.78 { "#2E251E" } else { "#3D5566" };
-
-    // Parámetros anatómicos sutiles
-    let head_rx = rng.range_f32(23.5, 27.0);
-    let head_ry = rng.range_f32(28.5, 32.5);
-    let eye_y = rng.range_f32(47.0, 50.0);
-    let eye_sep = rng.range_f32(9.2, 11.2);
-    let brow_thick = rng.range_f32(1.8, 2.8);
-    let brow_tilt = rng.range_f32(-1.4, 1.4);
-    let hair_style = rng.next_usize(5);
-    let has_glasses = rng.next_f32() < (if age >= 42 { 0.45 } else { 0.22 });
-    let has_tie = match gender {
-        GenderPresentation::Masculine => rng.next_f32() < 0.85,
-        GenderPresentation::Neutral => rng.next_f32() < 0.45,
-        GenderPresentation::Feminine => false,
-    };
-    let has_beard = matches!(gender, GenderPresentation::Masculine) && rng.next_f32() < 0.34;
-    let smile_curve = rng.range_f32(0.8, 4.2);
-
-    let back_hair_svg = match (gender, hair_style) {
-        (GenderPresentation::Feminine, 0..=2) => format!(
-            r#"<path d="M22,42 C20,20 34,12 50,12 C66,12 80,20 78,42 L80,74 C76,79 68,81 62,78 L38,78 C32,81 24,79 20,74 Z" fill="{hair}"/>"#
+    let back_hair_svg = match (ap.gender, ap.hair_style) {
+        (GenderPresentation::Feminine, 0..=1) => format!(
+            r#"<path d="M21,42 C18,18 33,10 50,10 C67,10 82,18 79,42 L82,78 C77,84 68,85 62,81 L38,81 C32,85 23,84 18,78 Z" fill="{h}"/><path d="M24,46 C22,60 22,72 25,80 L30,78 C28,69 27,57 28,46 Z" fill="{hi}" fill-opacity="0.22"/><path d="M76,46 C78,60 78,72 75,80 L70,78 C72,69 73,57 72,46 Z" fill="{hi}" fill-opacity="0.22"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
+        ),
+        (GenderPresentation::Feminine, 2) => format!(
+            r#"<circle cx="50" cy="13" r="8.8" fill="{h}"/><circle cx="48" cy="11" r="4.4" fill="{hi}" fill-opacity="0.26"/><path d="M25,44 C24,22 36,13 50,13 C64,13 76,22 75,44 L73,63 L27,63 Z" fill="{h}"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
+        ),
+        (GenderPresentation::Feminine, 3..=4) => format!(
+            r#"<path d="M22,43 C20,21 34,12 50,12 C66,12 80,21 78,43 L77,68 C73,72 67,73 63,70 L37,70 C33,73 27,72 23,68 Z" fill="{h}"/>"#,
+            h = ap.hair_hex
         ),
         (GenderPresentation::Neutral, 0..=1) => format!(
-            r#"<path d="M23,44 C22,22 35,14 50,14 C65,14 78,22 77,44 L76,66 L24,66 Z" fill="{hair}"/>"#
+            r#"<path d="M23,44 C22,22 35,13 50,13 C65,13 78,22 77,44 L76,66 C71,69 66,69 62,67 L38,67 C34,69 29,69 24,66 Z" fill="{h}"/>"#,
+            h = ap.hair_hex
         ),
         _ => String::new(),
     };
 
-    let front_hair_svg = match (gender, hair_style) {
+    let front_hair_svg = match (ap.gender, ap.hair_style) {
         (GenderPresentation::Feminine, 0) => format!(
-            r#"<path d="M24,42 C24,22 36,15 50,15 C64,15 76,22 76,42 C72,30 62,27 52,27 C41,27 32,32 24,42 Z" fill="{hair}"/>"#
+            r#"<path d="M24,43 C24,21 36,13 50,13 C64,13 76,21 76,43 C72,29 61,25 51,26 C40,26 32,32 24,43 Z" fill="{h}"/><path d="M32,25 C38,18 47,16 57,18 C50,21 41,23 32,25 Z" fill="{hi}" fill-opacity="0.34"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
         (GenderPresentation::Feminine, 1) => format!(
-            r#"<path d="M24,43 C23,23 36,14 50,15 C65,14 77,23 76,43 C68,31 58,28 50,24 C42,29 31,32 24,43 Z" fill="{hair}"/>"#
+            r#"<path d="M24,44 C23,22 36,13 50,14 C65,13 77,22 76,44 C68,31 58,27 49,23 C41,28 31,32 24,44 Z" fill="{h}"/><path d="M40,21 C47,16 58,17 65,23 C57,22 48,22 40,21 Z" fill="{hi}" fill-opacity="0.34"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
         (GenderPresentation::Feminine, 2) => format!(
-            r#"<path d="M23,44 C24,22 37,14 50,14 C63,14 76,22 77,44 C70,29 58,25 46,27 C36,28 28,35 23,44 Z" fill="{hair}"/><circle cx="50" cy="14" r="7" fill="{hair}"/>"#
+            r#"<path d="M24,43 C24,21 36,13 50,13 C64,13 76,21 76,43 C70,29 58,24 46,26 C36,28 29,34 24,43 Z" fill="{h}"/><path d="M34,24 C42,17 55,16 64,22 C54,22 43,23 34,24 Z" fill="{hi}" fill-opacity="0.32"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
-        (GenderPresentation::Feminine, 3) => format!(
-            r#"<path d="M25,44 C23,22 36,14 50,14 C64,14 77,22 75,44 C69,32 60,28 49,28 C38,28 31,34 25,44 Z" fill="{hair}"/><ellipse cx="26" cy="52" rx="5" ry="12" fill="{hair}"/><ellipse cx="74" cy="52" rx="5" ry="12" fill="{hair}"/>"#
+        (GenderPresentation::Feminine, 3..=4) => format!(
+            r#"<path d="M24,44 C23,21 36,13 50,13 C64,13 77,21 76,44 C69,31 59,27 49,27 C38,27 30,33 24,44 Z" fill="{h}"/><ellipse cx="26" cy="54" rx="5.0" ry="12.5" fill="{h}"/><ellipse cx="74" cy="54" rx="5.0" ry="12.5" fill="{h}"/><path d="M35,23 C44,17 56,17 65,22 C56,22 44,23 35,23 Z" fill="{hi}" fill-opacity="0.32"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
         (GenderPresentation::Feminine, _) => format!(
-            r#"<path d="M24,41 C26,20 38,14 50,14 C63,14 75,21 76,42 C68,30 57,26 45,28 C35,29 29,34 24,41 Z" fill="{hair}"/>"#
+            r#"<path d="M24,42 C25,20 37,13 50,13 C63,13 75,20 76,43 C68,29 57,25 45,27 C35,29 29,34 24,42 Z" fill="{h}"/><path d="M33,24 C42,17 56,17 66,23 C55,22 43,23 33,24 Z" fill="{hi}" fill-opacity="0.32"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
-        (_, 0) => format!(
-            r#"<path d="M25,44 C25,24 36,17 50,17 C64,17 75,24 75,44 C72,33 63,29 50,28 C37,29 28,34 25,44 Z" fill="{hair}"/>"#
+        (_, 3) if ap.age >= 47 => format!(
+            r#"<path d="M25,47 C23,35 27,27 34,25 C31,34 29,40 28,47 Z M75,47 C77,35 73,27 66,25 C69,34 71,40 72,47 Z" fill="{h}"/><path d="M38,22 Q50,18 62,22" fill="none" stroke="{sk_hi}" stroke-opacity="0.36" stroke-width="2.2" stroke-linecap="round"/>"#,
+            h = ap.hair_hex,
+            sk_hi = skin_hi
         ),
-        (_, 1) => format!(
-            r#"<path d="M25,43 C24,21 37,15 51,15 C66,15 76,23 75,43 C69,30 57,26 44,29 C35,31 29,35 25,43 Z" fill="{hair}"/>"#
+        (_, 1 | 4 | 6) => format!(
+            r#"<path d="M25,43 C24,20 37,14 52,14 C66,15 76,23 75,43 C69,29 56,25 43,28 C34,30 29,35 25,43 Z" fill="{h}"/><path d="M33,23 C42,17 55,17 64,23 C54,22 43,22 33,23 Z" fill="{hi}" fill-opacity="0.30"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
         (_, 2) => format!(
-            r#"<path d="M26,45 C25,27 36,19 50,19 C64,19 75,27 74,45 C72,36 65,30 50,29 C35,30 28,36 26,45 Z" fill="{hair}"/>"#
+            r#"<path d="M26,45 C25,25 36,17 50,17 C64,17 75,25 74,45 C72,35 64,29 50,28 C36,29 28,35 26,45 Z" fill="{h}"/><path d="M36,24 C44,19 56,19 64,24 C55,23 45,23 36,24 Z" fill="{hi}" fill-opacity="0.28"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
-        (_, 3) if age >= 48 => format!(
-            r#"<path d="M25,46 C24,35 28,28 33,26 C30,34 29,40 28,46 Z M75,46 C76,35 72,28 67,26 C70,34 71,40 72,46 Z" fill="{hair}"/>"#
-        ),
-        (_, _) => format!(
-            r#"<path d="M25,43 C26,22 39,16 53,16 C66,17 75,25 75,43 C70,31 62,27 49,26 C37,26 30,32 25,43 Z" fill="{hair}"/>"#
+        _ => format!(
+            r#"<path d="M25,44 C25,23 36,16 50,16 C64,16 75,23 75,44 C71,32 62,27 50,26 C38,27 29,32 25,44 Z" fill="{h}"/><path d="M34,25 C43,19 57,19 65,25 C55,23 44,23 34,25 Z" fill="{hi}" fill-opacity="0.30"/>"#,
+            h = ap.hair_hex,
+            hi = ap.hair_highlight_hex
         ),
     };
 
-    let beard_svg = if has_beard {
+    let beard_svg = match ap.beard {
+        BeardStyle::Full => format!(
+            r#"<path d="M28.5,55 C29.5,73 39,81 50,81 C61,81 70.5,73 71.5,55 C69,63 62,67.5 50,67.5 C38,67.5 31,63 28.5,55 Z" fill="{h}" fill-opacity="0.78"/><path d="M40,62 Q50,58.5 60,62 Q56.5,66 50,65 Q43.5,66 40,62 Z" fill="{h}" fill-opacity="0.88"/>"#,
+            h = ap.hair_hex
+        ),
+        BeardStyle::Goatee => format!(
+            r#"<path d="M42,67 C42.5,75.5 46,79 50,79 C54,79 57.5,75.5 58,67 C55.5,69.2 52.5,70 50,70 C47.5,70 44.5,69.2 42,67 Z" fill="{h}" fill-opacity="0.80"/><path d="M41.5,62 Q50,59.2 58.5,62 Q55.5,65 50,64.2 Q44.5,65 41.5,62 Z" fill="{h}" fill-opacity="0.82"/>"#,
+            h = ap.hair_hex
+        ),
+        BeardStyle::Stubble => format!(
+            r#"<path d="M30,57 C31.5,71 40,78 50,78 C60,78 68.5,71 70,57 C67,65 60,69.5 50,69.5 C40,69.5 33,65 30,57 Z" fill="{h}" fill-opacity="0.28"/>"#,
+            h = ap.hair_hex
+        ),
+        BeardStyle::None => String::new(),
+    };
+
+    let lx = 50.0 - ap.eye_sep;
+    let rx = 50.0 + ap.eye_sep;
+    let gy = ap.eye_y - 4.8;
+
+    let glasses_svg = match ap.glasses {
+        GlassesStyle::Rect => {
+            let glx = lx - 6.6;
+            let grx = rx - 6.6;
+            let bx1 = lx + 6.6;
+            let bx2 = rx - 6.6;
+            format!(
+                r##"<g fill="#DCE8F2" fill-opacity="0.18" stroke="#252B33" stroke-width="1.65"><rect x="{glx:.1}" y="{gy:.1}" width="13.2" height="9.4" rx="2.4"/><rect x="{grx:.1}" y="{gy:.1}" width="13.2" height="9.4" rx="2.4"/></g><line x1="{bx1:.1}" y1="{ey:.1}" x2="{bx2:.1}" y2="{ey:.1}" stroke="#252B33" stroke-width="1.6"/><line x1="{tl:.1}" y1="{ey:.1}" x2="{glx:.1}" y2="{ey:.1}" stroke="#252B33" stroke-width="1.3"/><line x1="{gr_end:.1}" y1="{ey:.1}" x2="{tr:.1}" y2="{ey:.1}" stroke="#252B33" stroke-width="1.3"/>"##,
+                ey = ap.eye_y,
+                tl = 50.0 - ap.head_rx,
+                gr_end = grx + 13.2,
+                tr = 50.0 + ap.head_rx
+            )
+        }
+        GlassesStyle::Round => {
+            let bx1 = lx + 5.8;
+            let bx2 = rx - 5.8;
+            format!(
+                r##"<g fill="#DCE8F2" fill-opacity="0.16" stroke="#3B352F" stroke-width="1.5"><circle cx="{lx:.1}" cy="{ey:.1}" r="5.9"/><circle cx="{rx:.1}" cy="{ey:.1}" r="5.9"/></g><path d="M{bx1:.1},{ey:.1} Q50,{by:.1} {bx2:.1},{ey:.1}" fill="none" stroke="#3B352F" stroke-width="1.5"/>"##,
+                ey = ap.eye_y,
+                by = ap.eye_y - 2.0
+            )
+        }
+        GlassesStyle::HalfRim => {
+            let glx = lx - 6.6;
+            let grx = rx - 6.6;
+            let bx1 = lx + 6.6;
+            let bx2 = rx - 6.6;
+            format!(
+                r##"<g fill="#DCE8F2" fill-opacity="0.14"><rect x="{glx:.1}" y="{gy:.1}" width="13.2" height="8.8" rx="2.0"/><rect x="{grx:.1}" y="{gy:.1}" width="13.2" height="8.8" rx="2.0"/></g><path d="M{glx:.1},{top_y:.1} L{gl_end:.1},{top_y:.1} M{grx:.1},{top_y:.1} L{gr_end:.1},{top_y:.1} M{bx1:.1},{ey:.1} L{bx2:.1},{ey:.1}" stroke="#1F2933" stroke-width="2.1" stroke-linecap="round"/>"##,
+                top_y = gy + 0.4,
+                gl_end = glx + 13.2,
+                gr_end = grx + 13.2,
+                ey = ap.eye_y
+            )
+        }
+        GlassesStyle::None => String::new(),
+    };
+
+    let tie_or_pin_svg = if ap.has_tie {
+        let pocket = if ap.has_pocket_square {
+            format!(
+                r#"<polygon points="65,86 73,83 75,89 65,91" fill="{ac}" fill-opacity="0.92"/>"#,
+                ac = ap.accent_hex
+            )
+        } else {
+            String::new()
+        };
         format!(
-            r#"<path d="M29,56 C30,72 39,80 50,80 C61,80 70,72 71,56 C69,63 62,67 50,67 C38,67 31,63 29,56 Z" fill="{hair}" fill-opacity="0.72"/><path d="M41,62 Q50,59 59,62 Q56,66 50,65 Q44,66 41,62 Z" fill="{hair}" fill-opacity="0.82"/>"#
+            r#"<polygon points="46.2,80 53.8,80 52.8,100 47.2,100" fill="{ac}"/><polygon points="46.2,80 50,80 49.4,100 47.2,100" fill="#FFFFFF" fill-opacity="0.16"/><polygon points="44.8,76 55.2,76 53.2,82.5 46.8,82.5" fill="{ad}"/>{pocket}"#,
+            ac = ap.accent_hex,
+            ad = accent_dark,
+            pocket = pocket
+        )
+    } else {
+        format!(
+            r##"<path d="M39,77 Q50,86 61,77 L58.5,83.5 Q50,92 41.5,83.5 Z" fill="{sh}"/><circle cx="35.5" cy="87.5" r="2.9" fill="{ac}" stroke="#FFFFFF" stroke-width="0.75"/><circle cx="34.8" cy="86.8" r="0.9" fill="#FFFFFF" fill-opacity="0.5"/>"##,
+            sh = ap.shirt_hex,
+            ac = ap.accent_hex
+        )
+    };
+
+    let earrings_svg = if ap.has_earrings {
+        format!(
+            r##"<circle cx="{el:.1}" cy="57.2" r="1.7" fill="#D4B05B" stroke="#FFFFFF" stroke-width="0.4"/><circle cx="{er:.1}" cy="57.2" r="1.7" fill="#D4B05B" stroke="#FFFFFF" stroke-width="0.4"/>"##,
+            el = 50.0 - ap.head_rx - 0.5,
+            er = 50.0 + ap.head_rx + 0.5
         )
     } else {
         String::new()
     };
 
-    let glasses_svg = if has_glasses {
-        let lx = 50.0 - eye_sep - 6.5;
-        let rx = 50.0 + eye_sep - 6.5;
-        let gy = eye_y - 4.8;
-        let bx1 = 50.0 - eye_sep + 6.5;
-        let bx2 = 50.0 + eye_sep - 6.5;
+    let blush_svg = if ap.has_blush {
         format!(
-            r##"<g fill="none" stroke="#2B3038" stroke-width="1.6"><rect x="{lx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><rect x="{rx:.1}" y="{gy:.1}" width="13" height="9.2" rx="2.5"/><line x1="{bx1:.1}" y1="{eye_y:.1}" x2="{bx2:.1}" y2="{eye_y:.1}"/></g>"##
+            r#"<ellipse cx="{bl:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/><ellipse cx="{br:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/>"#,
+            bl = 50.0 - ap.eye_sep - 2.0,
+            br = 50.0 + ap.eye_sep + 2.0
         )
     } else {
         String::new()
     };
 
-    let tie_or_pin_svg = if has_tie {
-        format!(
-            r#"<polygon points="46.5,79 53.5,79 52.5,100 47.5,100" fill="{accent}"/><polygon points="45,76 55,76 53,82 47,82" fill="{accent}"/>"#
-        )
-    } else {
-        format!(
-            r##"<path d="M40,78 Q50,86 60,78 L58,83 Q50,91 42,83 Z" fill="{shirt}"/><circle cx="36" cy="87" r="2.6" fill="{accent}" stroke="#FFFFFF" stroke-width="0.6"/>"##
-        )
-    };
-
-    let wrinkle_svg = if age >= 50 {
-        r##"<path d="M37,39 Q50,37 63,39" fill="none" stroke="#5E402B" stroke-opacity="0.22" stroke-width="1.1"/>"##
+    let wrinkle_svg = if ap.has_wrinkles {
+        r##"<path d="M37,39 Q50,36.8 63,39" fill="none" stroke="#5E402B" stroke-opacity="0.22" stroke-width="1.05" stroke-linecap="round"/><path d="M40,42 Q50,40.5 60,42" fill="none" stroke="#5E402B" stroke-opacity="0.14" stroke-width="0.85" stroke-linecap="round"/>"##
     } else {
         ""
     };
 
-    let lx = 50.0 - eye_sep;
-    let rx = 50.0 + eye_sep;
-    let brow_y = eye_y - 6.5;
+    let brow_y = ap.eye_y - 6.6;
     let mouth_y = 65.5;
-    let mouth_ctrl = mouth_y + smile_curve;
+    let mouth_ctrl = mouth_y + ap.smile_curve;
 
     format!(
         concat!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
-            r##"<rect width="100" height="100" rx="14" fill="{bg}"/>"##,
-            r##"<rect x="0" y="92" width="100" height="8" fill="{accent}" fill-opacity="0.88"/>"##,
-            r##"<circle cx="50" cy="48" r="38" fill="#FFFFFF" fill-opacity="0.45"/>"##,
+            r##"<defs>"##,
+            r##"<linearGradient id="bgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{bg}"/><stop offset="100%" stop-color="{bg_dark}"/></linearGradient>"##,
+            r##"<radialGradient id="haloG" cx="0.5" cy="0.44" r="0.42"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/></radialGradient>"##,
+            r##"<linearGradient id="suitG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="{suit_hi}"/><stop offset="55%" stop-color="{suit}"/><stop offset="100%" stop-color="{suit_sh}"/></linearGradient>"##,
+            r##"<linearGradient id="faceG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{skin_hi}"/><stop offset="65%" stop-color="{skin}"/><stop offset="100%" stop-color="{skin_sh}"/></linearGradient>"##,
+            r##"</defs>"##,
+            r##"<rect width="100" height="100" rx="14" fill="url(#bgG)"/>"##,
+            r##"<circle cx="50" cy="46" r="42" fill="url(#haloG)"/>"##,
+            r##"<rect x="0" y="91" width="100" height="9" fill="{accent}"/>"##,
+            r##"<rect x="0" y="91" width="100" height="2" fill="#FFFFFF" fill-opacity="0.28"/>"##,
             "{back_hair}",
-            r##"<path d="M12,100 C14,82 28,74 50,74 C72,74 86,82 88,100 Z" fill="{suit}"/>"##,
-            r##"<polygon points="36,76 64,76 58,100 42,100" fill="{shirt}"/>"##,
-            r##"<polygon points="32,76 46,98 37,100 26,82" fill="#1C2833" fill-opacity="0.35"/>"##,
-            r##"<polygon points="68,76 54,98 63,100 74,82" fill="#1C2833" fill-opacity="0.35"/>"##,
+            r##"<path d="M11,100 C13,81 27,73 50,73 C73,73 87,81 89,100 Z" fill="url(#suitG)"/>"##,
+            r##"<path d="M18,99 C20,86 28,78 39,76 L35,100 Z" fill="#FFFFFF" fill-opacity="0.08"/>"##,
+            r##"<polygon points="35.5,75 64.5,75 58,100 42,100" fill="{shirt}"/>"##,
+            r##"<polygon points="44,75 56,75 52,86 48,86" fill="{shirt_sh}"/>"##,
+            r##"<polygon points="31,75 45.5,99 36,100 25,82" fill="{suit_sh}"/>"##,
+            r##"<polygon points="69,75 54.5,99 64,100 75,82" fill="{suit_sh}"/>"##,
+            r##"<path d="M35.5,75 L46.5,82 L41,85 L32,76 Z" fill="#FFFFFF" fill-opacity="0.72"/>"##,
+            r##"<path d="M64.5,75 L53.5,82 L59,85 L68,76 Z" fill="#FFFFFF" fill-opacity="0.72"/>"##,
             "{tie_or_pin}",
-            r##"<rect x="42.5" y="64" width="15" height="16" rx="4" fill="{skin}"/>"##,
-            r##"<ellipse cx="42.5" cy="70" rx="10" ry="6" fill="#000000" fill-opacity="0.06"/>"##,
-            r##"<ellipse cx="{ear_lx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"##,
-            r##"<ellipse cx="{ear_rx:.1}" cy="51" rx="4.2" ry="6.4" fill="{skin}"/>"##,
-            r##"<ellipse cx="50" cy="48.5" rx="{head_rx:.1}" ry="{head_ry:.1}" fill="{skin}"/>"##,
+            r##"<rect x="42.2" y="63.5" width="15.6" height="15.5" rx="4.5" fill="{skin}"/>"##,
+            r##"<path d="M42.2,69 C45,74 55,74 57.8,69 L57.8,74 C55,77.5 45,77.5 42.2,74 Z" fill="{skin_sh}" fill-opacity="0.55"/>"##,
+            r##"<ellipse cx="{ear_lx:.1}" cy="51.2" rx="4.1" ry="6.2" fill="{skin}"/>"##,
+            r##"<ellipse cx="{ear_rx:.1}" cy="51.2" rx="4.1" ry="6.2" fill="{skin}"/>"##,
+            "{earrings}",
+            r##"<ellipse cx="50" cy="48.5" rx="{head_rx:.1}" ry="{head_ry:.1}" fill="url(#faceG)"/>"##,
+            "{blush}",
             "{wrinkles}",
             "{beard}",
-            r##"<path d="M50,48 L48.2,57.5 L52.0,57.5" fill="none" stroke="#4D3322" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>"##,
-            r##"<ellipse cx="{lx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"##,
-            r##"<ellipse cx="{rx:.1}" cy="{eye_y:.1}" rx="3.0" ry="2.2" fill="#FFFFFF"/>"##,
-            r##"<circle cx="{lx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"##,
-            r##"<circle cx="{rx:.1}" cy="{eye_y:.1}" r="1.7" fill="{eye_color}"/>"##,
+            r##"<path d="M50,47.5 L48.2,57.2 L52.0,57.2" fill="none" stroke="{skin_sh}" stroke-opacity="0.75" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>"##,
+            r##"<ellipse cx="50" cy="57.6" rx="2.7" ry="1.1" fill="{skin_sh}" fill-opacity="0.28"/>"##,
+            r##"<ellipse cx="{lx:.1}" cy="{eye_y:.1}" rx="3.2" ry="2.2" fill="#FFFFFF"/>"##,
+            r##"<ellipse cx="{rx:.1}" cy="{eye_y:.1}" rx="3.2" ry="2.2" fill="#FFFFFF"/>"##,
+            r##"<circle cx="{lx:.1}" cy="{eye_y:.1}" r="1.8" fill="{eye_color}"/>"##,
+            r##"<circle cx="{rx:.1}" cy="{eye_y:.1}" r="1.8" fill="{eye_color}"/>"##,
+            r##"<circle cx="{lx:.1}" cy="{eye_y:.1}" r="0.85" fill="#111111"/>"##,
+            r##"<circle cx="{rx:.1}" cy="{eye_y:.1}" r="0.85" fill="#111111"/>"##,
+            r##"<circle cx="{l_glint:.1}" cy="{glint_y:.1}" r="0.62" fill="#FFFFFF"/>"##,
+            r##"<circle cx="{r_glint:.1}" cy="{glint_y:.1}" r="0.62" fill="#FFFFFF"/>"##,
+            r##"<path d="M{lid_l1:.1},{lid_y:.1} Q{lx:.1},{lid_top:.1} {lid_l2:.1},{lid_y:.1}" fill="none" stroke="#2A201B" stroke-width="0.95" stroke-linecap="round"/>"##,
+            r##"<path d="M{lid_r1:.1},{lid_y:.1} Q{rx:.1},{lid_top:.1} {lid_r2:.1},{lid_y:.1}" fill="none" stroke="#2A201B" stroke-width="0.95" stroke-linecap="round"/>"##,
             r##"<line x1="{lbx1:.1}" y1="{lby1:.1}" x2="{lbx2:.1}" y2="{lby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"##,
             r##"<line x1="{rbx1:.1}" y1="{rby1:.1}" x2="{rbx2:.1}" y2="{rby2:.1}" stroke="{hair}" stroke-width="{brow_thick:.1}" stroke-linecap="round"/>"##,
-            r##"<path d="M42.5,{mouth_y:.1} Q50,{mouth_ctrl:.1} 57.5,{mouth_y:.1}" fill="none" stroke="#6E3B35" stroke-width="2.0" stroke-linecap="round"/>"##,
+            r##"<path d="M42.6,{mouth_y:.1} Q50,{mouth_ctrl:.1} 57.4,{mouth_y:.1}" fill="none" stroke="{lip}" stroke-width="2.05" stroke-linecap="round"/>"##,
+            r##"<path d="M46.5,{lip_low:.1} Q50,{lip_low_c:.1} 53.5,{lip_low:.1}" fill="none" stroke="{lip}" stroke-opacity="0.34" stroke-width="1.0" stroke-linecap="round"/>"##,
             "{front_hair}",
             "{glasses}",
             r##"</svg>"##
         ),
         size = size,
-        bg = bg,
-        accent = accent,
+        bg = ap.bg_hex,
+        bg_dark = bg_dark,
+        accent = ap.accent_hex,
         back_hair = back_hair_svg,
-        suit = suit,
-        shirt = shirt,
+        suit_hi = suit_hi,
+        suit = ap.suit_hex,
+        suit_sh = ap.suit_shadow_hex,
+        shirt = ap.shirt_hex,
+        shirt_sh = shirt_shadow,
         tie_or_pin = tie_or_pin_svg,
-        skin = skin,
-        ear_lx = 50.0 - head_rx,
-        ear_rx = 50.0 + head_rx,
-        head_rx = head_rx,
-        head_ry = head_ry,
+        skin_hi = skin_hi,
+        skin = ap.skin_hex,
+        skin_sh = ap.skin_shadow_hex,
+        ear_lx = 50.0 - ap.head_rx,
+        ear_rx = 50.0 + ap.head_rx,
+        earrings = earrings_svg,
+        head_rx = ap.head_rx,
+        head_ry = ap.head_ry,
+        blush = blush_svg,
         wrinkles = wrinkle_svg,
         beard = beard_svg,
         lx = lx,
         rx = rx,
-        eye_y = eye_y,
-        eye_color = eye_color,
-        hair = hair,
+        eye_y = ap.eye_y,
+        eye_color = ap.eye_hex,
+        l_glint = lx - 0.55,
+        r_glint = rx - 0.55,
+        glint_y = ap.eye_y - 0.65,
+        lid_l1 = lx - 3.3,
+        lid_l2 = lx + 3.3,
+        lid_r1 = rx - 3.3,
+        lid_r2 = rx + 3.3,
+        lid_y = ap.eye_y - 0.6,
+        lid_top = ap.eye_y - 3.1,
+        hair = ap.hair_hex,
         lbx1 = lx - 5.2,
-        lby1 = brow_y + brow_tilt * 0.4,
+        lby1 = brow_y + ap.brow_tilt * 0.4,
         lbx2 = lx + 4.8,
-        lby2 = brow_y - brow_tilt * 0.4,
+        lby2 = brow_y - ap.brow_tilt * 0.4,
         rbx1 = rx - 4.8,
-        rby1 = brow_y - brow_tilt * 0.4,
+        rby1 = brow_y - ap.brow_tilt * 0.4,
         rbx2 = rx + 5.2,
-        rby2 = brow_y + brow_tilt * 0.4,
-        brow_thick = brow_thick,
+        rby2 = brow_y + ap.brow_tilt * 0.4,
+        brow_thick = ap.brow_thick,
         mouth_y = mouth_y,
         mouth_ctrl = mouth_ctrl,
+        lip = ap.lip_hex,
+        lip_low = mouth_y + 2.6,
+        lip_low_c = mouth_y + ap.smile_curve * 0.55 + 3.2,
         front_hair = front_hair_svg,
         glasses = glasses_svg,
     )
 }
 
-fn sanitize_hex(raw: &str) -> String {
-    let trimmed = raw.trim();
-    if (trimmed.len() == 7 || trimmed.len() == 4)
-        && trimmed.starts_with('#')
-        && trimmed[1..].chars().all(|c| c.is_ascii_hexdigit())
-    {
-        trimmed.to_string()
-    } else {
-        "#2B5B84".to_string()
-    }
-}
-
-/// Oscurece o aclara un color hexadecimal `#RRGGBB` para dar profundidad a las siluetas.
-fn shift_hex_brightness(hex: &str, delta: i32) -> String {
-    let clean = sanitize_hex(hex);
-    if clean.len() != 7 {
-        return clean;
-    }
-    let r = i32::from_str_radix(&clean[1..3], 16).unwrap_or(80);
-    let g = i32::from_str_radix(&clean[3..5], 16).unwrap_or(100);
-    let b = i32::from_str_radix(&clean[5..7], 16).unwrap_or(120);
-    let clamp = |v: i32| v.clamp(0, 255) as u8;
-    format!("#{:02X}{:02X}{:02X}", clamp(r + delta), clamp(g + delta), clamp(b + delta))
-}
-
-/// Genera el logotipo SVG de un partido político como silueta de grupo de personas (3 figuras),
-/// inspirado en la iconografía parlamentaria de referencia enviada por el usuario.
+/// Genera el logotipo SVG de un partido político como silueta de grupo de personas (3 figuras)
+/// con sombreado de profundidad y contorno nítido.
 pub fn build_party_logo_svg(party_color_hex: &str, size: u32) -> String {
     let base = sanitize_hex(party_color_hex);
-    let side = shift_hex_brightness(&base, -32);
-    let outline = shift_hex_brightness(&base, -56);
+    let light = shift_hex_brightness(&base, 26);
+    let side = shift_hex_brightness(&base, -30);
+    let outline = shift_hex_brightness(&base, -58);
     format!(
         concat!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
+            r##"<defs><linearGradient id="plG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{light}"/><stop offset="100%" stop-color="{base}"/></linearGradient></defs>"##,
             r##"<circle cx="24" cy="39" r="10.5" fill="{side}" stroke="{outline}" stroke-width="2"/>"##,
             r##"<path d="M6,82 C7,62 14,52 24,52 C34,52 41,62 42,82 Z" fill="{side}" stroke="{outline}" stroke-width="2" stroke-linejoin="round"/>"##,
             r##"<circle cx="76" cy="39" r="10.5" fill="{side}" stroke="{outline}" stroke-width="2"/>"##,
             r##"<path d="M58,82 C59,62 66,52 76,52 C86,52 93,62 94,82 Z" fill="{side}" stroke="{outline}" stroke-width="2" stroke-linejoin="round"/>"##,
-            r##"<circle cx="50" cy="31" r="13.5" fill="{base}" stroke="{outline}" stroke-width="2.4"/>"##,
-            r##"<path d="M25,86 C26,61 36,48 50,48 C64,48 74,61 75,86 Z" fill="{base}" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>"##,
-            r##"<ellipse cx="46" cy="26" rx="4.5" ry="2.8" fill="#FFFFFF" fill-opacity="0.22"/>"##,
+            r##"<circle cx="50" cy="31" r="13.5" fill="url(#plG)" stroke="{outline}" stroke-width="2.4"/>"##,
+            r##"<path d="M25,86 C26,61 36,48 50,48 C64,48 74,61 75,86 Z" fill="url(#plG)" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>"##,
+            r##"<ellipse cx="46" cy="25" rx="4.8" ry="2.8" fill="#FFFFFF" fill-opacity="0.28"/>"##,
             r##"</svg>"##
         ),
         size = size,
+        light = light,
         base = base,
         side = side,
         outline = outline,
     )
 }
 
-/// Genera un icono SVG plano/minimalista de busto de persona (estilo referencia compacta)
-/// ideal para listas de miembros, votaciones y escaños del parlamento en formato horizontal.
+/// Genera un icono SVG compacto de busto de persona sincronizado con `CharacterAppearance`.
 pub fn build_mini_person_svg(
     seed: u64,
     gender: GenderPresentation,
@@ -280,52 +355,80 @@ pub fn build_mini_person_svg(
     accent_color_hex: &str,
     size: u32,
 ) -> String {
-    let mut rng = DetRng::new(seed ^ 0x1357_2468_ABCD_EF01);
-    let accent = sanitize_hex(accent_color_hex);
-    let skin = rng.pick(SKIN_TONES);
-    let mut hair = rng.pick(HAIR_COLORS);
-    if age >= 55 && rng.next_f32() < 0.65 {
-        hair = "#7A7D84";
-    }
-    let suit = rng.pick(SUIT_COLORS);
-    let hair_back = if matches!(gender, GenderPresentation::Feminine) {
-        format!(r#"<path d="M26,44 C24,22 36,14 50,14 C64,14 76,22 74,44 L75,68 L25,68 Z" fill="{hair}"/>"#)
-    } else {
-        String::new()
+    let ap = CharacterAppearance::from_params(seed, gender, age, accent_color_hex);
+    let hair_back = match ap.gender {
+        GenderPresentation::Feminine => format!(
+            r#"<path d="M25,44 C23,21 35,13 50,13 C65,13 77,21 75,44 L76,69 L24,69 Z" fill="{}"/>"#,
+            ap.hair_hex
+        ),
+        _ => String::new(),
     };
-    let hair_top = if matches!(gender, GenderPresentation::Feminine) {
-        format!(r#"<path d="M28,41 C28,22 38,16 50,16 C62,16 72,22 72,41 C66,28 56,26 50,24 C42,27 33,30 28,41 Z" fill="{hair}"/>"#)
-    } else {
-        format!(r#"<path d="M29,40 C29,23 39,17 50,17 C61,17 71,23 71,40 C67,29 59,26 50,26 C41,26 33,29 29,40 Z" fill="{hair}"/>"#)
+    let hair_top = match ap.gender {
+        GenderPresentation::Feminine => format!(
+            r#"<path d="M28,41 C28,22 38,15 50,15 C62,15 72,22 72,41 C66,28 56,25 50,23 C42,26 33,29 28,41 Z" fill="{}"/>"#,
+            ap.hair_hex
+        ),
+        _ => format!(
+            r#"<path d="M29,40 C29,23 39,17 50,17 C61,17 71,23 71,40 C67,29 59,26 50,26 C41,26 33,29 29,40 Z" fill="{}"/>"#,
+            ap.hair_hex
+        ),
     };
-    let tie = if matches!(gender, GenderPresentation::Feminine) {
-        format!(r#"<circle cx="38" cy="83" r="3.4" fill="{accent}"/>"#)
+    let beard = match ap.beard {
+        BeardStyle::Full | BeardStyle::Goatee => format!(
+            r#"<path d="M35,51 C37,62 43,66 50,66 C57,66 63,62 65,51 C61,58 56,60 50,60 C44,60 39,58 35,51 Z" fill="{}" fill-opacity="0.72"/>"#,
+            ap.hair_hex
+        ),
+        _ => String::new(),
+    };
+    let glasses = if ap.glasses != GlassesStyle::None {
+        r##"<g fill="none" stroke="#252B33" stroke-width="1.8"><rect x="35" y="40" width="11" height="7.5" rx="2"/><rect x="54" y="40" width="11" height="7.5" rx="2"/><line x1="46" y1="43.5" x2="54" y2="43.5"/></g>"##
     } else {
-        format!(r#"<polygon points="46,72 54,72 52,96 48,96" fill="{accent}"/>"#)
+        ""
+    };
+    let tie = if ap.has_tie {
+        format!(
+            r#"<polygon points="46,72 54,72 52.5,96 47.5,96" fill="{}"/>"#,
+            ap.accent_hex
+        )
+    } else {
+        format!(
+            r#"<circle cx="38" cy="83" r="3.4" fill="{}"/>"#,
+            ap.accent_hex
+        )
     };
     format!(
         concat!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 100 100">"##,
-            r##"<rect width="100" height="100" rx="16" fill="#E8E4DA"/>"##,
+            r##"<rect width="100" height="100" rx="16" fill="{bg}"/>"##,
             r##"<rect x="0" y="90" width="100" height="10" rx="4" fill="{accent}"/>"##,
             "{hair_back}",
             r##"<path d="M16,96 C18,75 30,66 50,66 C70,66 82,75 84,96 Z" fill="{suit}"/>"##,
-            r##"<polygon points="40,68 60,68 55,96 45,96" fill="#F4F3EE"/>"##,
+            r##"<polygon points="40,68 60,68 55,96 45,96" fill="{shirt}"/>"##,
             "{tie}",
             r##"<rect x="43" y="56" width="14" height="14" rx="4" fill="{skin}"/>"##,
             r##"<ellipse cx="50" cy="43" rx="21" ry="24" fill="{skin}"/>"##,
+            "{beard}",
             "{hair_top}",
-            r##"<circle cx="42" cy="44" r="2.2" fill="#2A2420"/>"##,
-            r##"<circle cx="58" cy="44" r="2.2" fill="#2A2420"/>"##,
-            r##"<path d="M44,54 Q50,58 56,54" fill="none" stroke="#6E3B35" stroke-width="2" stroke-linecap="round"/>"##,
+            r##"<circle cx="42" cy="44" r="2.2" fill="{eye}"/>"##,
+            r##"<circle cx="58" cy="44" r="2.2" fill="{eye}"/>"##,
+            r##"<circle cx="41.3" cy="43.3" r="0.7" fill="#FFFFFF"/>"##,
+            r##"<circle cx="57.3" cy="43.3" r="0.7" fill="#FFFFFF"/>"##,
+            "{glasses}",
+            r##"<path d="M44,54 Q50,58 56,54" fill="none" stroke="{lip}" stroke-width="2" stroke-linecap="round"/>"##,
             r##"</svg>"##
         ),
         size = size,
-        accent = accent,
+        bg = ap.bg_hex,
+        accent = ap.accent_hex,
         hair_back = hair_back,
-        suit = suit,
+        suit = ap.suit_hex,
+        shirt = ap.shirt_hex,
         tie = tie,
-        skin = skin,
+        skin = ap.skin_hex,
+        beard = beard,
         hair_top = hair_top,
+        eye = ap.eye_hex,
+        glasses = glasses,
+        lip = ap.lip_hex,
     )
 }

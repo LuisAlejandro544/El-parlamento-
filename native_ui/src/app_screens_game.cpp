@@ -5,7 +5,8 @@
  * - Implementa el refresco y la lógica de dominio para:
  *     - `world_map_screen.rml` (inspector territorial)
  *     - `party_screen.rml` (relaciones, campañas y discursos)
- *     - `parliament_screen.rml` (hemiciclo SVG, votaciones y coaliciones)
+ *     - `parliament_screen.rml` (sala parlamentaria 3D con diputados low-poly, votaciones y coaliciones)
+ *     - `candidates_screen.rml` (selección manual o automática de candidatos a diputados)
  *     - `laws_screen.rml` (editor de proyectos y vista previa Lua 5.5.1)
  *     - `presidency_screen.rml` (despacho presidencial, macroeconomía y boletines)
  */
@@ -165,153 +166,148 @@ void AppController::RefreshPartyScreen() {
     SetInnerRml("py-campaigns-list", camp_rml.str().empty() ? "<div class=\"text-sm\">Sin campañas agendadas aún.</div>" : camp_rml.str());
 }
 
-void AppController::UpdateHemicycleSvg() {
-    if (m_using_vulkan && !m_render_vk) return;
-    if (!m_using_vulkan && !m_render_gl) return;
+void AppController::SyncChamberFromEngine() {
+    if (!m_engine) return;
+    std::string raw = TakeRustString(
+        pulso_chamber_sync_state(m_engine, m_chamber_kind.c_str(), m_chamber_selected_bill_id.c_str())
+    );
+    auto j = ParseJsonSafe(raw, nlohmann::json::object());
+    if (!j.is_object() || j.empty()) return;
 
-    struct PartyBand {
-        std::string acronym;
-        std::string color;
-        int seats = 0;
-    };
+    std::string layout_key = JsonString(j, "layout", "semicircle");
+    std::string layout_label = JsonString(j, "layout_label", "Hemiciclo");
+    std::string chamber_kind = JsonString(j, "chamber_kind", m_chamber_kind);
+    std::string chamber_name = JsonString(j, "chamber_name", chamber_kind == "upper" ? "Senado" : "Cámara Baja");
+    int64_t total_seats = std::max<int64_t>(0, JsonInt(j, "total_seats", 0));
+    int64_t present_seats = std::max<int64_t>(0, JsonInt(j, "present_seats", 0));
+    int64_t absent_seats = std::max<int64_t>(0, JsonInt(j, "absent_seats", 0));
+    int64_t majority_req = std::max<int64_t>(1, JsonInt(j, "majority_required", (total_seats / 2) + 1));
+    int64_t votes_yes = std::max<int64_t>(0, JsonInt(j, "votes_yes", 0));
+    int64_t votes_no = std::max<int64_t>(0, JsonInt(j, "votes_no", 0));
+    int64_t votes_abstain = std::max<int64_t>(0, JsonInt(j, "votes_abstain", 0));
+    std::string bill_id = JsonString(j, "active_bill_id");
+    std::string bill_title = JsonString(j, "active_bill_title");
 
-    int total_seats = 0;
-    std::vector<PartyBand> bands;
-    std::vector<std::string> seat_colors;
+    m_chamber_kind = (chamber_kind == "upper") ? "upper" : "lower";
+    m_chamber_current_layout = layout_key;
+    if (!bill_id.empty()) {
+        m_chamber_selected_bill_id = bill_id;
+    }
+
+    EnsureChamberGlbLoaded(layout_key, m_using_vulkan);
+    EnsureDeputyGlbLoaded(m_using_vulkan);
+
+    SetText("pa-btn-house", m_chamber_kind == "upper" ? "Cámara: Alta" : "Cámara: Baja");
+    SetText("pa-btn-layout", "Sala: " + layout_label);
+    SetText("pa-chamber-badge", chamber_name);
+    SetText(
+        "pa-presence-summary",
+        std::to_string(present_seats) + "/" + std::to_string(total_seats) +
+        (absent_seats > 0 ? (" (" + std::to_string(absent_seats) + " aus.)") : "")
+    );
+    SetText("pa-majority-summary", std::to_string(majority_req));
+    SetText("pa-bill-title-active", bill_title.empty() ? "Sesión ordinaria (sin votación activa)" : bill_title);
+
+    SetText("pa-vote-yes-count", std::to_string(votes_yes));
+    SetText("pa-vote-abstain-count", std::to_string(votes_abstain));
+    SetText("pa-vote-no-count", std::to_string(votes_no));
+
+    double denom = std::max<double>(1.0, static_cast<double>(votes_yes + votes_abstain + votes_no));
+    double yes_pct = (votes_yes + votes_abstain + votes_no) > 0 ? (100.0 * votes_yes / denom) : 0.0;
+    double abs_pct = (votes_yes + votes_abstain + votes_no) > 0 ? (100.0 * votes_abstain / denom) : 0.0;
+    double no_pct = (votes_yes + votes_abstain + votes_no) > 0 ? (100.0 * votes_no / denom) : 0.0;
+    if (auto* el = El("pa-vote-yes-bar")) {
+        el->SetAttribute("style", "width: " + FormatDouble(std::clamp(yes_pct, 0.0, 100.0), 1) + "%;");
+    }
+    if (auto* el = El("pa-vote-abstain-bar")) {
+        el->SetAttribute("style", "width: " + FormatDouble(std::clamp(abs_pct, 0.0, 100.0), 1) + "%;");
+    }
+    if (auto* el = El("pa-vote-no-bar")) {
+        el->SetAttribute("style", "width: " + FormatDouble(std::clamp(no_pct, 0.0, 100.0), 1) + "%;");
+    }
+
+    // Leyenda compacta por partido para la cámara activa (sin SVG).
+    std::ostringstream legend;
+    const char* seat_field = (m_chamber_kind == "upper") ? "upper_seats" : "lower_seats";
     if (m_summary.contains("parties") && m_summary["parties"].is_array()) {
         for (const auto& p : m_summary["parties"]) {
-            int n = std::max(0, static_cast<int>(JsonInt(p, "lower_seats", 0)));
+            int64_t n = std::max<int64_t>(0, JsonInt(p, seat_field, 0));
             if (n <= 0) continue;
             std::string hex = JsonString(p, "color_hex", "#596673");
             std::string ac = JsonString(p, "acronym", JsonString(p, "id", "?"));
-            bands.push_back({ ac, hex, n });
-            total_seats += n;
-            for (int i = 0; i < n; ++i) seat_colors.push_back(hex);
+            legend << "<div class=\"hemi-chip\">"
+                   << "<span class=\"hemi-dot\" style=\"background-color: " << EscapeXml(hex) << ";\">&#160;</span>"
+                   << "<strong>" << EscapeXml(ac) << "</strong> " << n
+                   << "</div>";
         }
-    }
-    if (total_seats <= 0) return;
-
-    const int maj = (total_seats / 2) + 1;
-    const int width = 560;
-    const int height = 290;
-    const double cx = width * 0.5;
-    const double cy = height - 24.0;
-    const int rows = 6;
-    const double inner_r = 92.0;
-    const double outer_r = 236.0;
-    const double row_step = (outer_r - inner_r) / (rows - 1);
-
-    // Distribuye curules por anillo proporcionalmente al perímetro de cada arco.
-    std::vector<int> row_caps(rows, 0);
-    double sum_r = 0.0;
-    for (int r = 0; r < rows; ++r) sum_r += inner_r + r * row_step;
-    int assigned = 0;
-    for (int r = 0; r < rows; ++r) {
-        double rad = inner_r + r * row_step;
-        row_caps[r] = (r == rows - 1)
-            ? std::max(1, total_seats - assigned)
-            : std::max(1, static_cast<int>(std::round(total_seats * (rad / sum_r))));
-        assigned += row_caps[r];
-    }
-
-    // Orden angular izquierda→derecha para agrupar bancadas en cuñas limpias.
-    struct SeatPos {
-        double angle;
-        double x;
-        double y;
-        double r;
-    };
-    std::vector<SeatPos> seats;
-    seats.reserve(static_cast<size_t>(total_seats));
-    int created = 0;
-    for (int r = 0; r < rows; ++r) {
-        double rad = inner_r + r * row_step;
-        int count = row_caps[r];
-        double dot_r = std::max(3.6, std::min(7.2, (kPi * rad / std::max(1, count)) * 0.36));
-        for (int i = 0; i < count && created < total_seats; ++i, ++created) {
-            double t = (count == 1) ? 0.5 : static_cast<double>(i) / static_cast<double>(count - 1);
-            double angle = kPi * (0.985 - 0.97 * t);
-            double x = cx + std::cos(angle) * rad;
-            double y = cy - std::sin(angle) * rad;
-            seats.push_back({ angle, x, y, dot_r });
-        }
-    }
-    std::sort(seats.begin(), seats.end(), [](const SeatPos& a, const SeatPos& b) {
-        return a.angle > b.angle;
-    });
-
-    auto arc_path = [cx, cy](double rad) {
-        std::ostringstream d;
-        d << "M " << FormatDouble(cx - rad, 1) << " " << FormatDouble(cy, 1)
-          << " A " << FormatDouble(rad, 1) << " " << FormatDouble(rad, 1) << " 0 0 1 "
-          << FormatDouble(cx + rad, 1) << " " << FormatDouble(cy, 1);
-        return d.str();
-    };
-
-    std::ostringstream svg;
-    svg << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\"" << height
-        << "\" viewBox=\"0 0 " << width << " " << height << "\">";
-
-    // Gradas arquitectónicas del salón legislativo (paleta institucional cálida).
-    svg << "<path d=\"" << arc_path(outer_r + 18.0) << " Z\" fill=\"#EFECE4\" stroke=\"#CFC9BC\" stroke-width=\"2\"/>";
-    svg << "<path d=\"" << arc_path((outer_r + inner_r) * 0.56) << " Z\" fill=\"#F5F2EB\" stroke=\"#DFD8C9\" stroke-width=\"1.2\"/>";
-    svg << "<path d=\"" << arc_path(inner_r - 14.0) << " Z\" fill=\"#FAF8F3\" stroke=\"#B76E22\" stroke-width=\"1.6\"/>";
-
-    // Líneas sutiles de escalonamiento por fila.
-    for (int r = 0; r < rows; ++r) {
-        double rad = inner_r + r * row_step;
-        svg << "<path d=\"" << arc_path(rad) << "\" fill=\"none\" stroke=\"#DDD6C7\" stroke-width=\"1\"/>";
-    }
-
-    // Marca vertical discontinua de mayoría absoluta (50% + 1).
-    svg << "<line x1=\"" << cx << "\" y1=\"" << (cy - outer_r - 16.0) << "\" x2=\"" << cx << "\" y2=\"" << (cy - inner_r + 10.0)
-        << "\" stroke=\"#B76E22\" stroke-width=\"1.6\" stroke-dasharray=\"5,4\"/>";
-    svg << "<circle cx=\"" << cx << "\" cy=\"" << (cy - outer_r - 18.0) << "\" r=\"4\" fill=\"#B76E22\"/>";
-
-    // Mesa directiva y estrado central de madera y latón.
-    svg << "<rect x=\"" << (cx - 48.0) << "\" y=\"" << (cy - 4.0) << "\" width=\"96\" height=\"16\" rx=\"4\" fill=\"#1F3448\"/>";
-    svg << "<rect x=\"" << (cx - 42.0) << "\" y=\"" << (cy - 8.0) << "\" width=\"84\" height=\"6\" rx=\"2\" fill=\"#B76E22\"/>";
-
-    // Escaños coloreados por bancada con borde nítido.
-    for (size_t i = 0; i < seats.size() && i < seat_colors.size(); ++i) {
-        svg << "<circle cx=\"" << FormatDouble(seats[i].x, 1) << "\" cy=\"" << FormatDouble(seats[i].y, 1)
-            << "\" r=\"" << FormatDouble(seats[i].r, 1) << "\" fill=\"" << EscapeXml(seat_colors[i])
-            << "\" stroke=\"#FFFFFF\" stroke-width=\"1.0\"/>";
-    }
-
-    // Conteo central legible dentro del pozo parlamentario.
-    svg << "<text x=\"" << cx << "\" y=\"" << (cy - 44.0) << "\" text-anchor=\"middle\" "
-        << "font-family=\"sans-serif\" font-size=\"30\" font-weight=\"bold\" fill=\"#1F3448\">"
-        << total_seats << "</text>";
-    svg << "<text x=\"" << cx << "\" y=\"" << (cy - 26.0) << "\" text-anchor=\"middle\" "
-        << "font-family=\"sans-serif\" font-size=\"11\" font-weight=\"bold\" fill=\"#596673\">ESCAÑOS · MAYORÍA "
-        << maj << "</text>";
-    svg << "</svg>";
-
-    static uint32_t s_hemi_ver = 1;
-    ++s_hemi_ver;
-    if (m_using_vulkan) {
-        m_render_vk->RegisterCustomSvg("hemicycle", svg.str());
-    } else {
-        m_render_gl->RegisterCustomSvg("hemicycle", svg.str());
-    }
-    SetImageSrc("pa-hemicycle", "svg://custom/hemicycle?v=" + std::to_string(s_hemi_ver));
-
-    // Leyenda compacta por partido debajo del hemiciclo.
-    std::ostringstream legend;
-    for (const auto& b : bands) {
-        legend << "<div class=\"hemi-chip\">"
-               << "<span class=\"hemi-dot\" style=\"background-color: " << EscapeXml(b.color) << ";\">&#160;</span>"
-               << "<strong>" << EscapeXml(b.acronym) << "</strong> " << b.seats
-               << "</div>";
     }
     SetInnerRml("pa-legend-row", legend.str());
-    SetText("pa-seat-summary", "Total Cámara Baja: " + std::to_string(total_seats) + " · Mayoría simple: " + std::to_string(maj));
+    SetText(
+        "pa-seat-summary",
+        chamber_name + ": " + std::to_string(total_seats) + " curules · Mayoría: " + std::to_string(majority_req)
+    );
+    SetVisible("pa-seat-panel", m_chamber_selected_seat >= 0);
+}
+
+void AppController::UpdateChamberSeatInspector(const nlohmann::json& pick_obj) {
+    std::string kind = JsonString(pick_obj, "kind", "none");
+    int64_t seat_index = JsonInt(pick_obj, "seat_index", -1);
+    if (kind != "seat" || seat_index < 0) {
+        m_chamber_selected_seat = -1;
+        SetVisible("pa-seat-panel", false);
+        return;
+    }
+
+    m_chamber_selected_seat = static_cast<int>(seat_index);
+    int64_t seat_num = JsonInt(pick_obj, "seat_number", seat_index + 1);
+    bool present = pick_obj.contains("present") && pick_obj["present"].is_boolean() && pick_obj["present"].get<bool>();
+    std::string acronym = JsonString(pick_obj, "party_acronym", JsonString(pick_obj, "party_id", "IND"));
+    std::string name = JsonString(pick_obj, "legislator_name", "Legislador");
+    std::string role = JsonString(pick_obj, "role", "Curul parlamentaria");
+    std::string state_id = JsonString(pick_obj, "state_id");
+    std::string vote_raw = JsonString(pick_obj, "vote_state", "none");
+    int64_t age = JsonInt(pick_obj, "age", 0);
+    std::string appearance = JsonString(pick_obj, "appearance_summary");
+
+    std::string vote_label = "Sin voto emitido";
+    if (!present) vote_label = "Ausente en esta sesión";
+    else if (vote_raw == "yes") vote_label = "A favor";
+    else if (vote_raw == "no") vote_label = "En contra";
+    else if (vote_raw == "abstain") vote_label = "Abstención";
+
+    std::ostringstream body;
+    body << "Curul #" << seat_num << "\n";
+    body << "Bancada: " << acronym << "\n";
+    body << "Cargo: " << role << "\n";
+    if (age > 0) {
+        body << "Edad: " << age << " años\n";
+    }
+    if (!state_id.empty()) {
+        body << "Distrito/Estado: " << state_id << "\n";
+    }
+    body << "Asistencia: " << (present ? "Presente" : "Ausente") << "\n";
+    body << "Posición: " << vote_label << "\n";
+    if (!appearance.empty()) {
+        body << "Avatar 3D: " << appearance << "\n";
+    }
+
+    SetText("pa-seat-title", name);
+    SetText("pa-seat-body", body.str());
+    SetVisible("pa-seat-panel", true);
 }
 
 void AppController::RefreshParliamentScreen() {
     RefreshSummaryCache();
-    UpdateHemicycleSvg();
+    SyncChamberFromEngine();
+
+    int64_t next_elec = 9999;
+    int64_t cur_day = static_cast<int64_t>(JsonU64(m_summary, "day", 0));
+    if (m_summary.contains("president") && m_summary["president"].is_object()) {
+        next_elec = static_cast<int64_t>(JsonU64(m_summary["president"], "next_election_day", 9999));
+    }
+    bool election_window = (next_elec - cur_day) <= 90;
+    SetText("pa-btn-candidates", election_window ? "Candidatos!" : "Candidatos");
+    SetButtonClass("pa-btn-candidates", "btn-green btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", election_window);
 
     std::ostringstream bills_rml;
     std::vector<std::string> bill_ids;
@@ -323,12 +319,16 @@ void AppController::RefreshParliamentScreen() {
             double support = JsonDouble(b, "projected_yes_pct", 50.0);
             double clamped = std::clamp(support, 0.0, 100.0);
             const char* bar_color = clamped >= 50.0 ? "#2E6F4E" : (clamped >= 40.0 ? "#B76E22" : "#9B2C2C");
-            bills_rml << "<div class=\"list-item-card\">"
+            bool is_selected = (!m_chamber_selected_bill_id.empty() && m_chamber_selected_bill_id == bid);
+            bills_rml << "<div class=\"" << (is_selected ? "list-item-card-selected" : "list-item-card") << "\">"
                       << "<div class=\"text-card-title mb-4\">" << EscapeXml(title) << "</div>"
-                      << "<div class=\"text-sm\">Etapa: " << EscapeXml(stage) << " · Apoyo estimado: " << FormatDouble(support, 1) << "%</div>"
+                      << "<div class=\"text-sm\">Etapa: " << EscapeXml(stage) << " · Est.: " << FormatDouble(support, 1) << "%</div>"
                       << "<div class=\"vote-bar\"><div class=\"vote-bar-fill\" style=\"width: "
                       << FormatDouble(clamped, 1) << "%; background-color: " << bar_color << ";\">&#160;</div></div>"
-                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue btn-sm btn-block\">Forzar avance de votación</button>"
+                      << "<div class=\"row\">"
+                      << "<button id=\"pa-focus-" << EscapeXml(bid) << "\" class=\"btn-navy-alt btn-sm fill\">Ver votos</button>"
+                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue btn-sm fill\">Avanzar</button>"
+                      << "</div>"
                       << "</div>";
             bill_ids.push_back(bid);
         }
@@ -340,6 +340,10 @@ void AppController::RefreshParliamentScreen() {
             : bills_rml.str()
     );
     for (const auto& bid : bill_ids) {
+        OnClick("pa-focus-" + bid, [this, bid](Rml::Event&) {
+            m_chamber_selected_bill_id = bid;
+            RefreshParliamentScreen();
+        });
         OnClick("pa-adv-" + bid, [this, bid](Rml::Event&) {
             if (!m_engine) return;
             std::string res = TakeRustString(pulso_force_advance_bill(m_engine, bid.c_str()));
@@ -358,6 +362,8 @@ void AppController::RefreshParliamentScreen() {
     }
 
     std::string player_pid = JsonString(m_summary, "player_party_id");
+    const char* seat_field = (m_chamber_kind == "upper") ? "upper_seats" : "lower_seats";
+    const char* seat_unit = (m_chamber_kind == "upper") ? "sen." : "dip.";
     std::ostringstream coal_rml;
     std::vector<std::string> coal_ids;
     if (m_summary.contains("parties") && m_summary["parties"].is_array()) {
@@ -365,12 +371,12 @@ void AppController::RefreshParliamentScreen() {
             std::string pid = JsonString(p, "id");
             if (pid == player_pid) continue;
             std::string pname = JsonString(p, "acronym", JsonString(p, "name", pid));
-            int64_t seats = JsonInt(p, "lower_seats", 0);
+            int64_t seats = JsonInt(p, seat_field, 0);
             std::string hex = JsonString(p, "color_hex", "#596673");
             bool in_coal = p.contains("in_coalition") && p["in_coalition"].is_boolean() && p["in_coalition"].get<bool>();
             coal_rml << "<div class=\"list-divider-row\">"
                      << "<div class=\"fill text-body\" style=\"font-weight: bold; color: " << EscapeXml(hex) << ";\">"
-                     << EscapeXml(pname) << " (" << seats << " dip.)" << (in_coal ? " · Aliado" : "") << "</div>"
+                     << EscapeXml(pname) << " (" << seats << " " << seat_unit << ")" << (in_coal ? " · Aliado" : "") << "</div>"
                      << "<button id=\"pa-coal-" << EscapeXml(pid) << "\" class=\"btn-navy-alt btn-sm btn-nowrap\">Negociar</button>"
                      << "</div>";
             coal_ids.push_back(pid);
@@ -387,6 +393,113 @@ void AppController::RefreshParliamentScreen() {
             }
             SetText("pa-status", res.empty() ? "Conversación de coalición registrada." : res);
             RefreshParliamentScreen();
+        });
+    }
+}
+
+void AppController::RefreshCandidatesScreen() {
+    if (!m_engine) return;
+    RefreshSummaryCache();
+
+    std::string party_hex = "#235382";
+    std::string party_name = "Tu partido";
+    if (const auto* pp = FindPlayerParty(m_summary)) {
+        party_hex = JsonString(*pp, "color_hex", party_hex);
+        party_name = JsonString(*pp, "name", party_name);
+    }
+
+    int64_t days_left = 0;
+    if (m_summary.contains("president") && m_summary["president"].is_object()) {
+        int64_t next_elec = static_cast<int64_t>(JsonU64(m_summary["president"], "next_election_day", 0));
+        int64_t cur_day = static_cast<int64_t>(JsonU64(m_summary, "day", 0));
+        days_left = std::max<int64_t>(0, next_elec - cur_day);
+    }
+
+    std::string raw = TakeRustString(pulso_get_deputy_slate_json(m_engine));
+    auto slate = ParseJsonSafe(raw, nlohmann::json::object());
+    bool active = slate.contains("election_active") && slate["election_active"].is_boolean() && slate["election_active"].get<bool>();
+    std::string mode = JsonString(slate, "mode", "auto");
+    int64_t max_c = std::max<int64_t>(1, JsonInt(slate, "max_candidates", 10));
+
+    int64_t selected_count = 0;
+    if (slate.contains("pool") && slate["pool"].is_array()) {
+        for (const auto& c : slate["pool"]) {
+            if (c.contains("selected") && c["selected"].is_boolean() && c["selected"].get<bool>()) {
+                ++selected_count;
+            }
+        }
+    }
+
+    SetText(
+        "ca-election-banner",
+        active
+            ? ("ELECCIONES EN CURSO · Faltan " + std::to_string(days_left) + " días para votar · " + party_name)
+            : ("Preselección abierta · Próxima elección en " + std::to_string(days_left) + " días · " + party_name)
+    );
+    SetText(
+        "ca-quota-summary",
+        std::to_string(selected_count) + " / " + std::to_string(max_c) + " candidatos"
+    );
+    SetText(
+        "ca-mode-label",
+        mode == "manual" ? "Modo: Manual" : "Modo: Automático"
+    );
+    SetButtonClass("ca-btn-auto-mode", "btn-green btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", mode != "manual");
+    SetButtonClass("ca-btn-manual-mode", "btn-ochre btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", mode == "manual");
+
+    std::ostringstream list_rml;
+    std::vector<int64_t> cand_ids;
+    if (slate.contains("pool") && slate["pool"].is_array()) {
+        for (const auto& c : slate["pool"]) {
+            int64_t cid = JsonInt(c, "id", 0);
+            if (cid <= 0) continue;
+            uint64_t seed = JsonU64(c, "seed", 1);
+            int64_t age = JsonInt(c, "age", 35);
+            std::string gender = JsonString(c, "gender", "Neutral");
+            std::string fname = JsonString(c, "full_name", "Aspirante");
+            std::string occ = JsonString(c, "occupation", "Dirigente");
+            std::string st_name = JsonString(c, "state_name", JsonString(c, "state_id", "Nacional"));
+            double charisma = JsonDouble(c, "charisma", 0.5) * 100.0;
+            double loyalty = JsonDouble(c, "loyalty", 0.5) * 100.0;
+            bool selected = c.contains("selected") && c["selected"].is_boolean() && c["selected"].get<bool>();
+
+            std::string portrait_uri = "svg://portrait/" + std::to_string(seed) + "/" + gender + "/" +
+                                       std::to_string(age) + "/" + UrlEncodeHash(party_hex) + "/96";
+
+            list_rml << "<div class=\"" << (selected ? "list-item-card-selected" : "list-item-card") << "\">"
+                     << "<div class=\"row\" style=\"gap: 8dp;\">"
+                     << "<img class=\"avatar-sm\" src=\"" << EscapeXml(portrait_uri) << "\"/>"
+                     << "<div class=\"col fill\" style=\"gap: 2dp;\">"
+                     << "<div class=\"text-card-title\">" << EscapeXml(fname) << " (" << age << ")</div>"
+                     << "<div class=\"text-sm\">" << EscapeXml(occ) << " · " << EscapeXml(st_name) << "</div>"
+                     << "<div class=\"text-muted\">Carisma: " << FormatDouble(charisma, 0)
+                     << "% · Lealtad: " << FormatDouble(loyalty, 0) << "%</div>"
+                     << "</div>"
+                     << "<button id=\"ca-tgl-" << cid << "\" class=\""
+                     << (selected ? "btn-green btn-sm btn-nowrap" : "btn-navy-alt btn-sm btn-nowrap")
+                     << "\">" << (selected ? "Elegido" : "Elegir") << "</button>"
+                     << "</div>"
+                     << "</div>";
+            cand_ids.push_back(cid);
+        }
+    }
+
+    SetInnerRml(
+        "ca-candidates-list",
+        list_rml.str().empty()
+            ? "<div class=\"text-muted\">No hay aspirantes disponibles todavía.</div>"
+            : list_rml.str()
+    );
+    for (int64_t cid : cand_ids) {
+        OnClick("ca-tgl-" + std::to_string(cid), [this, cid](Rml::Event&) {
+            if (!m_engine) return;
+            std::string res = TakeRustString(pulso_toggle_deputy_candidate(m_engine, cid));
+            if (res.rfind("ERR:", 0) == 0) {
+                SetText("ca-status", res.substr(4));
+                return;
+            }
+            SetText("ca-status", "Lista actualizada manualmente.");
+            RefreshCandidatesScreen();
         });
     }
 }

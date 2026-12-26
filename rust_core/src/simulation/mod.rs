@@ -7,9 +7,11 @@
 //!   - `parties`: matriz de relaciones ideológicas, selección y fundación de partidos.
 //!   - `campaigns`: IA territorial CPU, campañas, discursos, coaliciones y elecciones.
 //!   - `legislation`: ciclo de vida completo de proyectos de ley y despacho presidencial.
+//!   - `elections`: selección manual o automática de candidatos a diputados.
 //!   - `persistence`: guardado y carga JSON de partidas.
 
 mod campaigns;
+mod elections;
 mod legislation;
 mod parties;
 mod persistence;
@@ -42,6 +44,16 @@ impl PoliticalSimulation {
         let parsed: Value = serde_json::from_str(country_json)
             .map_err(|e| format!("JSON de país inválido: {e}"))?;
 
+        let government_type = parsed["government_type"]
+            .as_str()
+            .unwrap_or("presidential_republic")
+            .to_string();
+        let chamber_layout = parsed["chamber_layout"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| default_chamber_layout(&government_type).to_string());
+
         let meta = CountryMeta {
             id: parsed["id"].as_str().unwrap_or(country_id).to_string(),
             name: parsed["name"].as_str().unwrap_or(country_id).to_string(),
@@ -56,6 +68,8 @@ impl PoliticalSimulation {
             electoral_system: parsed["electoral_system"].as_str().unwrap_or("dhondt").to_string(),
             runoff_required: parsed["runoff_required"].as_bool().unwrap_or(true),
             supermajority_ratio: parsed["supermajority_ratio"].as_f64().unwrap_or(0.6667) as f32,
+            government_type,
+            chamber_layout,
         };
 
         let effective_seed = if seed == 0 { rand::random::<u64>() } else { seed };
@@ -125,9 +139,10 @@ impl PoliticalSimulation {
             past_bills: Vec::new(),
             campaigns: Vec::new(),
             news: Vec::new(),
+            deputy_slate: DeputyElectionSlate::default(),
             next_id,
             lua_version: lua.version().to_string(),
-            engine_version: "Pulso Cívico 0.1 (Rust 1.101 + Godot 4.8 + Lua 5.5.1)".to_string(),
+            engine_version: "Pulso Cívico 0.2 (Rust 1.101 + RmlUi 6.2 + Lua 5.5.1)".to_string(),
         };
 
         normalize_state_support(&mut state.parties, &mut state.states);
@@ -261,6 +276,9 @@ impl PoliticalSimulation {
             recompute_national_support(&mut self.state.parties, &self.state.states);
             recompute_parliament_seats(&mut self.state);
         }
+
+        // 7b. Ventana de selección de candidatos a diputados (<= 90 días para elección)
+        self.ensure_deputy_election_pool(true);
 
         // 8. Elecciones nacionales programadas
         if day >= self.state.president.next_election_day {

@@ -10,17 +10,21 @@
 //!   - `svg`: retratos SVG procedurales, miniaturas, logos y generador de nombres.
 //!   - `map_gl`: renderizador 3D `.glb` OpenGL ES 3.0 y controles compartidos del mapa.
 //!   - `map_vk`: renderizador 3D `.glb` Vulkan 1.1 (`ash 0.38`).
+//!   - `chamber`: sala parlamentaria 3D (lógica, picking y backends GLES 3.0 / Vulkan 1.1).
 
+mod chamber;
 mod engine;
 mod map_gl;
 mod map_vk;
 mod svg;
 
+pub use chamber::*;
 pub use engine::*;
 pub use map_gl::*;
 pub use map_vk::*;
 pub use svg::*;
 
+use crate::chamber_common::ChamberLogicState;
 use crate::map_renderer::MapLogicState;
 use crate::simulation::PoliticalSimulation;
 #[cfg(any(feature = "gles_renderer", feature = "vulkan_renderer"))]
@@ -30,6 +34,10 @@ use std::os::raw::c_char;
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
+#[cfg(feature = "gles_renderer")]
+use crate::chamber_renderer::gl_backend::GlChamberRenderer;
+#[cfg(feature = "vulkan_renderer")]
+use crate::chamber_renderer_vk::vk_backend::ChamberVulkanRenderer;
 #[cfg(feature = "gles_renderer")]
 use crate::map_renderer::gl_backend::GlbMapRenderer;
 #[cfg(feature = "vulkan_renderer")]
@@ -82,6 +90,11 @@ pub struct PulsoEngine {
     pub(super) map_gl: Option<GlbMapRenderer>,
     #[cfg(feature = "vulkan_renderer")]
     pub(super) map_vk: Option<GlbMapVulkanRenderer>,
+    pub(super) chamber_logic: ChamberLogicState,
+    #[cfg(feature = "gles_renderer")]
+    pub(super) chamber_gl: Option<GlChamberRenderer>,
+    #[cfg(feature = "vulkan_renderer")]
+    pub(super) chamber_vk: Option<ChamberVulkanRenderer>,
 }
 
 pub(super) fn cstr_to_string(ptr: *const c_char) -> String {

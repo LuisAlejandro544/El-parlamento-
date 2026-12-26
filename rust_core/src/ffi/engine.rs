@@ -6,6 +6,7 @@
 //! - Intercambia estructuras complejas en JSON compacto para estabilidad ABI 32/64 bits.
 
 use super::{cstr_to_string, emit_log, string_to_c, sync_overlay_colors, PulsoEngine};
+use crate::chamber_common::ChamberLogicState;
 use crate::map_renderer::MapLogicState;
 use crate::models::{CampaignKind, LawClause};
 use crate::simulation::PoliticalSimulation;
@@ -26,6 +27,11 @@ pub extern "C" fn pulso_engine_create() -> *mut PulsoEngine {
             map_gl: None,
             #[cfg(feature = "vulkan_renderer")]
             map_vk: None,
+            chamber_logic: ChamberLogicState::new(),
+            #[cfg(feature = "gles_renderer")]
+            chamber_gl: None,
+            #[cfg(feature = "vulkan_renderer")]
+            chamber_vk: None,
         };
         emit_log(1, "Rust", "Motor PulsoEngine creado (Rust 1.101 + Lua 5.5.1).");
         Box::into_raw(Box::new(engine))
@@ -67,6 +73,14 @@ pub unsafe extern "C" fn pulso_engine_destroy(ptr_engine: *mut PulsoEngine) {
         }
         #[cfg(feature = "vulkan_renderer")]
         if let Some(mut vk) = boxed.map_vk.take() {
+            vk.destroy();
+        }
+        #[cfg(feature = "gles_renderer")]
+        if let Some(mut gl) = boxed.chamber_gl.take() {
+            gl.destroy();
+        }
+        #[cfg(feature = "vulkan_renderer")]
+        if let Some(mut vk) = boxed.chamber_vk.take() {
             vk.destroy();
         }
         drop(boxed);
@@ -566,3 +580,105 @@ pub unsafe extern "C" fn pulso_reload_lua_scripts(
     }))
     .unwrap_or(0)
 }
+
+// ==========================================
+// CANDIDATOS A DIPUTADOS (ELECCIÓN PARLAMENTARIA)
+// ==========================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_get_deputy_slate_json(ptr_engine: *mut PulsoEngine) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("{}".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        if let Some(sim) = engine.sim.as_mut() {
+            let slate = sim.get_deputy_slate();
+            return string_to_c(serde_json::to_string(&slate).unwrap_or_else(|_| "{}".to_string()));
+        }
+        string_to_c("{}".to_string())
+    }))
+    .unwrap_or_else(|_| string_to_c("{}".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_set_deputy_slate_mode(
+    ptr_engine: *mut PulsoEngine,
+    mode: *const c_char,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.set_deputy_slate_mode(&cstr_to_string(mode)) {
+            Ok(slate) => string_to_c(serde_json::to_string(&slate).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_toggle_deputy_candidate(
+    ptr_engine: *mut PulsoEngine,
+    candidate_id: i64,
+) -> *mut c_char {
+    if ptr_engine.is_null() || candidate_id <= 0 {
+        return string_to_c("ERR:Candidato inválido".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.toggle_deputy_candidate(candidate_id as u64) {
+            Ok(slate) => string_to_c(serde_json::to_string(&slate).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_auto_fill_deputy_slate(
+    ptr_engine: *mut PulsoEngine,
+    replace_all: bool,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.auto_fill_deputy_slate(replace_all) {
+            Ok(slate) => string_to_c(serde_json::to_string(&slate).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_clear_deputy_slate(ptr_engine: *mut PulsoEngine) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        match sim.clear_deputy_slate() {
+            Ok(slate) => string_to_c(serde_json::to_string(&slate).unwrap_or_else(|_| "{}".to_string())),
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
+}
+

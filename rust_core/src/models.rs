@@ -532,6 +532,22 @@ pub struct CountryIndicators {
     pub security_index: f32,
 }
 
+fn default_government_type() -> String {
+    "presidential_republic".to_string()
+}
+
+/// Determina la arquitectura 3D de la cámara según el tipo de gobierno del país.
+pub fn default_chamber_layout(gov_type: &str) -> &'static str {
+    match gov_type.trim().to_lowercase().as_str() {
+        "parliamentary" | "parliamentary_republic" | "constitutional_monarchy" | "westminster" => {
+            "benches"
+        }
+        "assembly" | "peoples_republic" | "unicameral_large" | "convention" => "tiered_rows",
+        "executive_council" | "autocracy" | "junta" | "monarchy" | "council" => "council",
+        _ => "semicircle",
+    }
+}
+
 /// Configuración del país jugable y sus reglas electorales.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CountryMeta {
@@ -548,6 +564,66 @@ pub struct CountryMeta {
     pub electoral_system: String,
     pub runoff_required: bool,
     pub supermajority_ratio: f32,
+    #[serde(default = "default_government_type")]
+    pub government_type: String,
+    #[serde(default)]
+    pub chamber_layout: String,
+}
+
+fn default_slate_mode() -> String {
+    "auto".to_string()
+}
+
+/// Candidato a diputado/a para las elecciones parlamentarias (elección manual o automática).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeputyCandidate {
+    pub id: u64,
+    pub seed: u64,
+    pub full_name: String,
+    pub gender: GenderPresentation,
+    pub age: u8,
+    pub occupation: String,
+    pub state_id: String,
+    pub state_name: String,
+    pub party_id: String,
+    pub ideology_primary: String,
+    #[serde(default)]
+    pub ideology_secondary: Option<String>,
+    pub ideology: IdeologyVector,
+    pub charisma: f32,
+    pub loyalty: f32,
+    pub list_order: u32,
+    pub selected: bool,
+}
+
+/// Lista de candidatos parlamentarios del partido jugador para la próxima elección.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeputyElectionSlate {
+    #[serde(default)]
+    pub election_active: bool,
+    #[serde(default = "default_slate_mode")]
+    pub mode: String, // "auto" | "manual"
+    #[serde(default)]
+    pub max_candidates: u32,
+    #[serde(default)]
+    pub party_id: String,
+    #[serde(default)]
+    pub last_cycle_day: u64,
+    #[serde(default)]
+    pub pool: Vec<DeputyCandidate>,
+}
+
+impl Default for DeputyElectionSlate {
+    fn default() -> Self {
+        Self {
+            election_active: false,
+            mode: default_slate_mode(),
+            max_candidates: 0,
+            party_id: String::new(),
+            last_cycle_day: 0,
+            pool: Vec::new(),
+        }
+    }
 }
 
 /// Estado completo de la simulación (serializable para guardar/cargar partida).
@@ -571,6 +647,8 @@ pub struct GameState {
     pub past_bills: Vec<ActiveBill>,
     pub campaigns: Vec<CampaignEvent>,
     pub news: Vec<NewsItem>,
+    #[serde(default)]
+    pub deputy_slate: DeputyElectionSlate,
     pub next_id: u64,
     pub lua_version: String,
     pub engine_version: String,

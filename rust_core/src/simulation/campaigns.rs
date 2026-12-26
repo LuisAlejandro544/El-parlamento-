@@ -291,6 +291,7 @@ impl PoliticalSimulation {
         normalize_state_support(&mut self.state.parties, &mut self.state.states);
         recompute_national_support(&mut self.state.parties, &self.state.states);
         recompute_parliament_seats(&mut self.state);
+        self.apply_elected_deputies_after_election();
         let ranked = ranked_national_results(&self.state.parties);
         self.state.president.last_election_results = ranked.iter().cloned().collect();
 
