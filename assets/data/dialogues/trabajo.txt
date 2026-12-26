@@ -1,0 +1,11 @@
+# Diálogos parlamentarios — Categoría: Trabajo y Pensiones
+PROPONENTE|approve|{ley} busca equilibrar protección laboral, sostenibilidad previsional y competitividad ({pib}).
+ALIADO|approve|Millones de trabajadores y jubilados esperan certidumbre; {partido} vota a favor de {ley}.
+OPOSICION|reject|Cargar más costos sobre el empleo formal puede frenar contrataciones; {partido} rechaza {ley} en estos términos.
+INDECISO|abstain|Necesitamos revisar el impacto presupuestario de largo plazo ({ingresos}) antes de definir el voto de {partido}.
+PROPONENTE_DATA|approve|Los estudios laborales proyectan mayor estabilidad y formalidad bajo la implementación gradual de {ley}.
+PROPONENTE_CONCESSION|approve|Incorporamos transición escalonada e incentivos para pequeñas empresas dentro de {ley}.
+PROPONENTE_NATION|approve|Un mercado laboral digno y pensiones sólidas sostienen el pacto social; votemos responsablemente {ley}.
+OPOSICION_REBUT|reject|{partido} defiende el empleo, pero advierte riesgos fiscales si no se corrige el financiamiento de {ley}.
+POSTPONE|abstain|Se aplaza la sesión al día siguiente para escuchar a sindicatos y cámaras empresariales sobre {ley}.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Trabajo y Pensiones).

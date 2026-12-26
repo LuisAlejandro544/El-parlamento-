@@ -1,0 +1,11 @@
+# Diálogos parlamentarios — Categoría: Educación
+PROPONENTE|approve|{ley} invierte en capital humano y modernización educativa para impulsar el futuro del país ({pib}).
+ALIADO|approve|La educación de calidad cierra brechas y multiplica oportunidades; {partido} acompaña {ley}.
+OPOSICION|reject|Sin una fuente estable de financiamiento ({ingresos}), {ley} corre el riesgo de quedar en promesa.
+INDECISO|abstain|Solicitamos metas verificables de calidad docente e infraestructura antes de definir el voto de {partido}.
+PROPONENTE_DATA|approve|Cada punto invertido en formación técnica y escolar mejora la productividad nacional y reduce el delito.
+PROPONENTE_CONCESSION|approve|Aceptamos evaluación independiente anual y transparencia de resultados en los fondos de {ley}.
+PROPONENTE_NATION|approve|El porvenir de las próximas generaciones está en juego; {nombre} invita al pleno a aprobar {ley}.
+OPOSICION_REBUT|reject|Valoramos el objetivo de {ley}, pero discrepamos del modelo de gestión y de su costo fiscal.
+POSTPONE|abstain|Se concede cuarto intermedio para revisar el anexo presupuestario educativo de {ley}.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Educación).

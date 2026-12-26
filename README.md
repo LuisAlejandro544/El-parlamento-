@@ -21,7 +21,10 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
 - **Calendario y discursos en medios:** pantalla dedicada (`calendar_screen.rml`) con discursos programables en radio, TV y redes sociales según inclinación de audiencia (izquierda, centro, derecha), botón rápido en la fecha superior para pausar/reanudar el tiempo y marcado visual del día de **disolución/inicio de elecciones parlamentarias**, votación parlamentaria y votación presidencial.
 - **Elección parlamentaria de candidatos:** el juego inicia con el **Parlamento disuelto** (elección en 30 días); además, al llegar el día de inicio de elecciones parlamentarias en el calendario, el Parlamento se disuelve automáticamente y abre la pantalla dedicada (`candidates_screen.rml`) para elegir diputados manualmente o en modo automático.
 - **Elecciones presidenciales con Presidente y Vicepresidente:** pantalla dedicada (`presidential_ticket_screen.rml`) accesible desde Presidencia, Candidatos o Calendario para elegir manualmente o de forma automática la fórmula completa (cuando el país contempla Vicepresidencia vía `has_vice_president`).
-- **Leyes reales en 7 categorías con iconos propios e indicadores macro:** incorpora indicadores reales de la nación (PIB, PIB per cápita, ingresos anuales, gasto público, presupuesto, inflación, robo, homicidios, migración neta y representación democrática) y un catálogo de **21 leyes reales** (3 por cada categoría: Robo, Asesinato, PIB, Inmigración, Representación democrática, Inflación e Impuestos), cada una con icono SVG procedural (`svg://cat/{id}/{size}`) y efectos fiscales/económicos reales.
+- **Leyes reales en 10 categorías con iconos propios e indicadores macro:** incorpora indicadores reales de la nación (PIB, PIB per cápita, ingresos anuales, gasto público, presupuesto, inflación, robo, homicidios, migración neta y representación democrática) y un catálogo de **30 leyes reales** (3 por cada categoría: Robo, Asesinato, PIB, Inmigración, Representación democrática, Inflación, Impuestos, **Justicia y Anticorrupción**, **Trabajo y Pensiones** y **Educación**), cada una con icono SVG procedural (`svg://cat/{id}/{size}`) y efectos fiscales/económicos reales.
+- **Leyes personalizadas con sacrificio obligatorio:** pantalla dedicada (`custom_law_screen.rml`) donde el jugador elige categoría, título, beneficios y **sacrificios obligatorios** compatibles; el motor impide leyes "todo positivo" (`sacrificios >= beneficios`) y las envía a la redacción y debate parlamentario reales.
+- **Partidos CPU vivos en el país:** la IA local ejecuta cada 5 días campañas variadas (puerta a puerta, mitin, foro, TV y giras), discursos en medios alineados a su inclinación editorial, diplomacia orgánica entre bancadas e iniciativas legislativas propias que recorren el trámite parlamentario; además, el balance presupuestario se actualiza mensualmente.
+- **Cambio instantáneo entre apartados:** durante la partida, cambiar entre pestañas inferiores (Mapa, Partido, Calendario, Parlamento, Leyes, Presidencia, Ajustes) ya no muestra la pantalla de carga.
 - **Redacción progresiva, comisiones y debate parlamentario con archivos `.txt`:** las leyes no se crean al instante; se asignan a un miembro del partido para redactarlas durante días o meses según complejidad y tipo (`normal` / `constitutional`). Al terminar quedan en la biblioteca (`law_drafts_screen.rml`) para agendarlas con un diputado ponente (bono si preside la comisión competente). El día agendado se pausa el reloj y abre `law_discussion_screen.rml` con diálogos leídos de archivos `.txt` editables (`assets/data/dialogues/*.txt`), posturas realistas (`approve`, `reject`, `abstain`, `free_vote`) y prórroga opcional al día siguiente solo cuando la votación está cerrada o indecisa.
 - **Sin WebView:** la interfaz `.rml`/`.rcss` se dibuja directamente en GPU con RmlUi 6.2 + LunaSVG + FreeType, evitando el consumo térmico y de batería de Chromium/WebView en móviles.
 - **Modding nativo sin recompilar el APK:**
@@ -87,13 +90,13 @@ gradle --no-daemon :app:assembleArm64Release :app:assembleArm32Release
 
 ```text
 assets/
-  data/dialogues/    # 8 archivos .txt editables para diálogos parlamentarios por categoría
+  data/dialogues/    # 11 archivos .txt editables para diálogos parlamentarios por categoría
   data/map/          # Mapas .glb y JSON regenerables (excluidos de git)
   data/parliament/   # Salas parlamentarias 3D + deputy_parts.glb regenerables (excluidos de git)
   lua_scripts/       # Scripts Lua 5.5.1 embebidos y moddeables
   svg_parts/         # Referencia de retratos SVG enriquecidos sincronizados 1:1 con diputados 3D
-  ui/                # Shell, estilos RCSS y 16 pantallas RML (incluye Leyes reales, Redacción, Debate, Calendario, Candidatos, Fórmula Pres., carga y Consola)
-rust_core/           # Simulación política (11 módulos incluyendo 21 leyes reales, redacción, comisiones y .txt), Lua 5.5.1, SVG, mapa y parlamento 3D
+  ui/                # Shell, estilos RCSS y 17 pantallas RML (incluye Leyes reales, Crear Ley personalizada, Redacción, Debate, Calendario, Candidatos, Fórmula Pres., carga y Consola)
+rust_core/           # Simulación política (12 módulos incluyendo 30 leyes reales, leyes personalizadas con sacrificio, IA CPU viva, redacción, comisiones y .txt), Lua 5.5.1, SVG, mapa y parlamento 3D
 native_ui/           # RmlUi 6.2 (GLES3 + Vulkan 1.1), shaders GLSL 450, LogManager, CrashGuard y JNI
 android/             # Contenedor Kotlin horizontal, PulsoApplication, FreezeWatchdog, CrashReportActivity y Gradle
 tools/               # Generadores Python de mapa 3D, salas y diputados low-poly (.glb), SPIR-V y limpieza

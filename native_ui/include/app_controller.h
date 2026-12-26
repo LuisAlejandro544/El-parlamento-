@@ -180,6 +180,7 @@ private:
     void RefreshCandidatesScreen();
     void RefreshPresidentialTicketScreen();
     void RefreshLawsScreen();
+    void RefreshCustomLawScreen();
     void RefreshLawDraftsScreen();
     void RefreshLawDiscussionScreen();
     void RefreshPresidencyScreen();
@@ -341,6 +342,17 @@ private:
     int64_t m_selected_committee_member_id = 0;
     int64_t m_selected_presenter_id = 0;
     bool m_last_discussion_active = false;
+
+    // Constructor de leyes personalizadas con sacrificio obligatorio
+    nlohmann::json m_custom_law_options = nlohmann::json::array();
+    std::string m_custom_law_category = "robo";
+    std::string m_custom_law_type = "normal";
+    std::string m_custom_law_threshold = "absolute_majority";
+    std::string m_custom_law_title;
+    std::string m_custom_law_summary;
+    int64_t m_custom_law_drafter_id = 0;
+    std::vector<std::string> m_custom_law_benefits;
+    std::vector<std::string> m_custom_law_sacrifices;
 
     int m_map_pointer_id = -1;
     float m_map_down_x = 0.0f;

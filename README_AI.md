@@ -7,7 +7,7 @@ Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeab
 
 ## Estado actual de arquitectura
 - **Godot 4.8 fue eliminado por completo** (no buscar `godot_project/` ni `gdext`).
-- **UI:** RmlUi 6.2 en C++ (`native_ui/` + `assets/ui/`, 16 pantallas `.rml` incluyendo `laws_screen.rml`, `law_drafts_screen.rml`, `law_discussion_screen.rml`, `calendar_screen.rml`, `candidates_screen.rml`, `presidential_ticket_screen.rml`, `loading_screen.rml` y `console_screen.rml`). Sin WebView.
+- **UI:** RmlUi 6.2 en C++ (`native_ui/` + `assets/ui/`, 17 pantallas `.rml` incluyendo `laws_screen.rml`, `custom_law_screen.rml`, `law_drafts_screen.rml`, `law_discussion_screen.rml`, `calendar_screen.rml`, `candidates_screen.rml`, `presidential_ticket_screen.rml`, `loading_screen.rml` y `console_screen.rml`). Sin WebView. Cambio instantáneo entre pestañas en partida (sin pantalla de carga).
 - **Doble backend gráfico real:**
   - **OpenGL ES 3.0:** Rust `glow` + C++ `RmlRenderGLES3`.
   - **Vulkan 1.1:** Rust `ash 0.38` + C++ `VulkanContext` / `RmlRenderVK11` (shaders GLSL 450 compilados a SPIR-V por NDK `glslc`).
@@ -28,7 +28,7 @@ Simulador político y legislativo horizontal para Android (`arm64-v8a` y `armeab
 | Parlamento 3D y muñecos low-poly (salas/piezas Python, escaños, asistencia) | `tools/build_parliament_glb.py`, `tools/build_deputy_glb.py`, `rust_core/src/chamber_{common,renderer,renderer_vk}.rs`, `rust_core/src/ffi/chamber.rs`, `assets/ui/screens/parliament_screen.rml` |
 | Calendario y discursos en medios | `rust_core/src/simulation/speeches.rs`, `assets/ui/screens/calendar_screen.rml`, `native_ui/src/app_screens_game.cpp` |
 | Candidatos a diputados y fórmula presidencial (Pres. + VP) | `rust_core/src/simulation/elections.rs`, `assets/ui/screens/candidates_screen.rml`, `assets/ui/screens/presidential_ticket_screen.rml`, `native_ui/src/app_screens_game.cpp` |
-| Leyes reales (21), redacción, comisiones y debate `.txt` | `rust_core/src/simulation/{law_catalog,drafting,dialogues}.rs`, `assets/data/dialogues/*.txt`, `assets/ui/screens/{laws,law_drafts,law_discussion}_screen.rml` |
+| Leyes reales (30), leyes personalizadas con sacrificio, redacción, comisiones y debate `.txt` | `rust_core/src/simulation/{law_catalog,custom_laws,drafting,dialogues}.rs`, `assets/data/dialogues/*.txt` (11 archivos), `assets/ui/screens/{laws,custom_law,law_drafts,law_discussion}_screen.rml` |
 | Leyes normales/constitucionales y umbrales de votación | `rust_core/src/models.rs` (`LawType`, `VotingThreshold`), `rust_core/src/simulation/legislation.rs` |
 | Contexto Vulkan 1.1, `VkPipelineCache`, Khronos y RmlUi VK | `native_ui/src/vulkan_context.cpp`, `native_ui/src/rml_render_vk11.cpp`, `native_ui/CMakeLists.txt` |
 | Apariencia compartida 2D/3D, retratos SVG enriquecidos y logos | `rust_core/src/character_appearance.rs`, `rust_core/src/svg_portrait.rs`, `rml_render_gles3.cpp`, `rml_render_vk11.cpp` |

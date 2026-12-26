@@ -8,7 +8,7 @@
 use super::{cstr_to_string, emit_log, string_to_c, sync_overlay_colors, PulsoEngine};
 use crate::chamber_common::ChamberLogicState;
 use crate::map_renderer::MapLogicState;
-use crate::models::{CampaignKind, LawClause};
+use crate::models::{CampaignKind, LawClause, LawType, VotingThreshold};
 use crate::simulation::PoliticalSimulation;
 use std::ffi::CString;
 use std::os::raw::c_char;
@@ -1048,5 +1048,44 @@ pub unsafe extern "C" fn pulso_close_resolved_discussion(ptr_engine: *mut PulsoE
             engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
         }
     }));
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_get_custom_law_options_json(category: *const c_char) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        let cat = cstr_to_string(category);
+        let opts = crate::simulation::custom_laws::custom_law_options_for_category(&cat);
+        string_to_c(serde_json::to_string(&opts).unwrap_or_else(|_| "[]".to_string()))
+    }))
+    .unwrap_or_else(|_| string_to_c("[]".to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_create_custom_law_draft(
+    ptr_engine: *mut PulsoEngine,
+    payload_json: *const c_char,
+) -> *mut c_char {
+    if ptr_engine.is_null() {
+        return string_to_c("ERR:Sin simulación".to_string());
+    }
+    catch_unwind(AssertUnwindSafe(|| unsafe {
+        let engine = &mut *ptr_engine;
+        let Some(sim) = engine.sim.as_mut() else {
+            return string_to_c("ERR:Sin simulación".to_string());
+        };
+        let raw = cstr_to_string(payload_json);
+        let spec: crate::models::CustomLawSpec = match serde_json::from_str(&raw) {
+            Ok(v) => v,
+            Err(e) => return string_to_c(format!("ERR:Datos de ley personalizada inválidos: {e}")),
+        };
+        match sim.create_custom_law_draft(spec) {
+            Ok(task) => {
+                engine.last_summary_json = serde_json::to_string(&sim.summary()).unwrap_or_default();
+                string_to_c(serde_json::to_string(&task).unwrap_or_else(|_| "{}".to_string()))
+            }
+            Err(e) => string_to_c(format!("ERR:{e}")),
+        }
+    }))
+    .unwrap_or_else(|_| string_to_c("ERR:Excepción interna Rust".to_string()))
 }
 

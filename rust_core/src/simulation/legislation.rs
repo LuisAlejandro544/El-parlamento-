@@ -362,7 +362,7 @@ impl PoliticalSimulation {
         );
     }
 
-    fn estimate_bill_support(&self, bill: &ActiveBill) -> f32 {
+    pub(super) fn estimate_bill_support(&self, bill: &ActiveBill) -> f32 {
         let total_seats = self.state.parties.iter().map(|p| p.lower_seats).sum::<u32>().max(1) as f32;
         let mut yes_seats = 0.0_f32;
         for p in &self.state.parties {

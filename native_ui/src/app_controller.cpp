@@ -826,41 +826,7 @@ void AppController::BindShellEvents() {
     for (const char* tab : tabs) {
         std::string tab_id(tab);
         add_shell_click("nav-" + tab_id, [this, tab_id](Rml::Event&) {
-            if (tab_id == "parliament") {
-                NavigateWithLoading(
-                    tab_id,
-                    true,
-                    "CONGRESO",
-                    "Construyendo sala parlamentaria 3D",
-                    "Consejo: arrastra para rotar el salón y toca una curul para ver asistencia y voto."
-                );
-            } else if (tab_id == "laws") {
-                NavigateWithLoading(
-                    tab_id,
-                    true,
-                    "LEYES Y REFORMAS",
-                    "Preparando editor legislativo Lua 5.5.1",
-                    "Consejo: cada cláusula muestra en vivo su impacto fiscal y electoral."
-                );
-            } else if (tab_id == "world_map") {
-                NavigateWithLoading(
-                    tab_id,
-                    true,
-                    "MAPA POLÍTICO",
-                    "Sincronizando mapa 3D y encuestas",
-                    "Consejo: toca un estado o provincia para organizar un mitin o discurso."
-                );
-            } else if (tab_id == "party") {
-                NavigateWithLoading(
-                    tab_id,
-                    true,
-                    "MI PARTIDO",
-                    "Cargando relaciones y campañas",
-                    "Consejo: los discursos modifican la relación con bancadas rivales y afines."
-                );
-            } else {
-                NavigateTo(tab_id, true);
-            }
+            NavigateTo(tab_id, true);
         });
     }
 }
@@ -936,6 +902,7 @@ void AppController::UpdateChromeBars() {
          m_current_screen == "candidates" ||
          m_current_screen == "presidential_ticket" ||
          m_current_screen == "laws" ||
+         m_current_screen == "custom_law" ||
          m_current_screen == "law_drafts" ||
          m_current_screen == "law_discussion" ||
          m_current_screen == "presidency");
@@ -947,7 +914,7 @@ void AppController::UpdateChromeBars() {
         std::string tab_id(tab);
         bool active = (m_current_screen == tab_id) ||
                       (tab_id == "parliament" && m_current_screen == "candidates") ||
-                      (tab_id == "laws" && (m_current_screen == "law_drafts" || m_current_screen == "law_discussion")) ||
+                      (tab_id == "laws" && (m_current_screen == "custom_law" || m_current_screen == "law_drafts" || m_current_screen == "law_discussion")) ||
                       (tab_id == "presidency" && m_current_screen == "presidential_ticket");
         SetButtonClass("nav-" + tab_id, "btn-tab btn-ochre", "btn-tab btn-navy-alt", active);
     }
@@ -1383,12 +1350,77 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
     }
 
     if (screen_id == "laws") {
+        OnClick("lw-btn-custom", [this](Rml::Event&) { NavigateTo("custom_law", true); });
         OnClick("lw-btn-drafts", [this](Rml::Event&) { NavigateTo("law_drafts", true); });
         OnClick("lw-btn-open-drafts", [this](Rml::Event&) { NavigateTo("law_drafts", true); });
         OnClick("lw-btn-discussion", [this](Rml::Event&) { NavigateTo("law_discussion", true); });
         OnChange("lw-drafter-opt", [this](Rml::Event&) {
             std::string val = GetSelectValue("lw-drafter-opt");
             if (!val.empty()) m_selected_drafter_id = std::atoll(val.c_str());
+        });
+        return;
+    }
+
+    if (screen_id == "custom_law") {
+        auto sync_inputs = [this]() {
+            m_custom_law_title = GetInputValue("cl-title");
+            m_custom_law_summary = GetInputValue("cl-summary");
+        };
+        OnClick("cl-btn-back", [this](Rml::Event&) { NavigateTo("laws", false); });
+        OnClick("cl-btn-drafts", [this](Rml::Event&) { NavigateTo("law_drafts", true); });
+        OnChange("cl-category", [this, sync_inputs](Rml::Event&) {
+            sync_inputs();
+            std::string val = GetSelectValue("cl-category");
+            if (!val.empty() && val != m_custom_law_category) {
+                m_custom_law_category = val;
+                m_custom_law_benefits.clear();
+                m_custom_law_sacrifices.clear();
+                RefreshCustomLawScreen();
+            }
+        });
+        OnChange("cl-law-type", [this, sync_inputs](Rml::Event&) {
+            sync_inputs();
+            std::string val = GetSelectValue("cl-law-type");
+            if (!val.empty()) m_custom_law_type = val;
+        });
+        OnChange("cl-threshold", [this, sync_inputs](Rml::Event&) {
+            sync_inputs();
+            std::string val = GetSelectValue("cl-threshold");
+            if (!val.empty()) m_custom_law_threshold = val;
+        });
+        OnChange("cl-drafter", [this, sync_inputs](Rml::Event&) {
+            sync_inputs();
+            std::string val = GetSelectValue("cl-drafter");
+            if (!val.empty()) m_custom_law_drafter_id = std::atoll(val.c_str());
+        });
+        OnClick("cl-btn-submit", [this, sync_inputs](Rml::Event&) {
+            if (!m_engine) return;
+            sync_inputs();
+            std::string dv = GetSelectValue("cl-drafter");
+            int64_t drafter_id = dv.empty() ? m_custom_law_drafter_id : std::atoll(dv.c_str());
+            nlohmann::json payload = {
+                { "title", m_custom_law_title },
+                { "summary", m_custom_law_summary },
+                { "category", m_custom_law_category },
+                { "law_type", m_custom_law_type },
+                { "voting_threshold", m_custom_law_threshold },
+                { "benefit_ids", m_custom_law_benefits },
+                { "sacrifice_ids", m_custom_law_sacrifices },
+                { "drafter_id", drafter_id }
+            };
+            std::string res = TakeRustString(pulso_create_custom_law_draft(m_engine, payload.dump().c_str()));
+            if (res.rfind("ERR:", 0) == 0) {
+                SetText("cl-feedback", res.substr(4));
+                return;
+            }
+            auto parsed = ParseJsonSafe(res, nlohmann::json::object());
+            int64_t days = JsonInt(parsed, "total_days", 20);
+            m_custom_law_title.clear();
+            m_custom_law_summary.clear();
+            m_custom_law_benefits.clear();
+            m_custom_law_sacrifices.clear();
+            SetText("cl-feedback", "Ley personalizada enviada a redacción (~" + std::to_string(days) + " días). Revisa Redacción y Agenda.");
+            RefreshCustomLawScreen();
         });
         return;
     }
@@ -1578,6 +1610,7 @@ void AppController::RefreshActiveScreen() {
     else if (m_current_screen == "candidates") RefreshCandidatesScreen();
     else if (m_current_screen == "presidential_ticket") RefreshPresidentialTicketScreen();
     else if (m_current_screen == "laws") RefreshLawsScreen();
+    else if (m_current_screen == "custom_law") RefreshCustomLawScreen();
     else if (m_current_screen == "law_drafts") RefreshLawDraftsScreen();
     else if (m_current_screen == "law_discussion") RefreshLawDiscussionScreen();
     else if (m_current_screen == "presidency") RefreshPresidencyScreen();

@@ -1,10 +1,10 @@
-//! Catálogo de 21 leyes reales distribuidas en las 7 categorías temáticas.
+//! Catálogo de 30 leyes reales distribuidas en las 10 categorías temáticas.
 //!
 //! Propósito y lógica:
 //! - Cada categoría (`robo`, `asesinato`, `pib`, `inmigracion`, `representacion`,
-//!   `inflacion`, `impuestos`) tiene 3 leyes realistas con impactos cuantitativos
-//!   concretos sobre PIB, presupuesto/ingresos de la nación, criminalidad, migración,
-//!   inflación y democracia, además de complejidad y días/meses base de redacción.
+//!   `inflacion`, `impuestos`, `justicia`, `trabajo`, `educacion`) tiene 3 leyes realistas
+//!   con impactos cuantitativos concretos sobre PIB, presupuesto/ingresos de la nación,
+//!   criminalidad, migración, inflación y democracia, además de complejidad y días/meses base.
 
 use crate::models::{IdeologyVector, LawCatalogEntry, LawImpacts, LawType, VotingThreshold};
 
@@ -12,7 +12,7 @@ fn ideo(economic: f32, social: f32, institutional: f32, environmental: f32, trad
     IdeologyVector { economic, social, institutional, environmental, trade }
 }
 
-/// Devuelve las 21 leyes reales disponibles para encargar su redacción a un miembro del partido.
+/// Devuelve las 30 leyes reales disponibles para encargar su redacción a un miembro del partido.
 pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
     vec![
         // ===================== 1. ROBO (3 leyes) =====================
@@ -451,6 +451,194 @@ pub fn real_law_catalog() -> Vec<LawCatalogEntry> {
                 revenue_pct_delta: 2.65,
                 inflation_delta: 0.35,
                 approval_delta: -0.9,
+                ..LawImpacts::default()
+            },
+        },
+        // ===================== 8. JUSTICIA Y ANTICORRUPCIÓN (3 leyes) =====================
+        LawCatalogEntry {
+            id: "JUS_FISCALIA_AUT".into(),
+            title: "Fiscalía Anticorrupción Autónoma y Trazabilidad".into(),
+            category: "justicia".into(),
+            law_type: LawType::Constitutional,
+            voting_threshold: VotingThreshold::ThreeFifths,
+            summary: "Blinda el presupuesto e independencia de la fiscalía anticorrupción y exige trazabilidad pública de contratos estatales.".into(),
+            complexity: 4,
+            base_draft_days: 48,
+            committee_role: "justicia".into(),
+            ideology: ideo(0.05, -0.25, -0.65, 0.0, 0.15),
+            impacts: LawImpacts {
+                gdp_pct_delta: 0.45,
+                revenue_pct_delta: 1.65,
+                expense_pct_delta: 1.15,
+                theft_delta: -16.0,
+                murder_delta: -0.6,
+                democracy_delta: 4.5,
+                approval_delta: 2.8,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "JUS_JUICIOS_ORALES".into(),
+            title: "Juicios Orales Ágiles y Defensoría Pública".into(),
+            category: "justicia".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::AbsoluteMajority,
+            summary: "Acelera procesos penales con salas digitales y amplía defensores de oficio para reducir la prisión preventiva.".into(),
+            complexity: 3,
+            base_draft_days: 30,
+            committee_role: "justicia".into(),
+            ideology: ideo(-0.10, -0.45, -0.35, 0.0, 0.05),
+            impacts: LawImpacts {
+                expense_pct_delta: 1.40,
+                theft_delta: -8.0,
+                murder_delta: -0.5,
+                democracy_delta: 2.6,
+                approval_delta: 1.1,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "JUS_EXTINCION_DOMINIO".into(),
+            title: "Extinción de Dominio y Subasta de Bienes Ilícitos".into(),
+            category: "justicia".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::SimpleMajority,
+            summary: "Permite decomisar y subastar activos vinculados al crimen organizado y desfalco para financiar seguridad y víctimas.".into(),
+            complexity: 2,
+            base_draft_days: 24,
+            committee_role: "justicia".into(),
+            ideology: ideo(0.15, 0.40, 0.35, 0.0, -0.10),
+            impacts: LawImpacts {
+                revenue_pct_delta: 1.85,
+                theft_delta: -14.0,
+                murder_delta: -1.1,
+                democracy_delta: -1.4,
+                approval_delta: 1.9,
+                ..LawImpacts::default()
+            },
+        },
+        // ===================== 9. TRABAJO Y PENSIONES (3 leyes) =====================
+        LawCatalogEntry {
+            id: "TRB_JORNADA_40".into(),
+            title: "Reducción Gradual de Jornada Laboral a 40 Horas".into(),
+            category: "trabajo".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::AbsoluteMajority,
+            summary: "Reduce escalonadamente el máximo semanal de trabajo a 40 horas con incentivos fiscales temporales para pymes.".into(),
+            complexity: 3,
+            base_draft_days: 34,
+            committee_role: "economia".into(),
+            ideology: ideo(-0.65, -0.35, -0.10, 0.10, -0.20),
+            impacts: LawImpacts {
+                gdp_pct_delta: -0.45,
+                revenue_pct_delta: -0.80,
+                expense_pct_delta: 0.90,
+                inflation_delta: 0.45,
+                unemployment_delta: -0.35,
+                approval_delta: 3.6,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "TRB_REFORMA_PENSIONES".into(),
+            title: "Reforma Solidaria y Portabilidad de Pensiones".into(),
+            category: "trabajo".into(),
+            law_type: LawType::Constitutional,
+            voting_threshold: VotingThreshold::ThreeFifths,
+            summary: "Establece una pensión básica universal combinada con cuentas portables entre empleos formales e independientes.".into(),
+            complexity: 5,
+            base_draft_days: 58,
+            committee_role: "economia".into(),
+            ideology: ideo(-0.55, -0.20, 0.15, 0.0, -0.10),
+            impacts: LawImpacts {
+                gdp_pct_delta: -0.25,
+                revenue_pct_delta: 0.65,
+                expense_pct_delta: 3.85,
+                inflation_delta: 0.55,
+                democracy_delta: 1.5,
+                approval_delta: 2.9,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "TRB_FLEX_CONTRATACION".into(),
+            title: "Contratación Flexible y Primer Empleo Juvenil".into(),
+            category: "trabajo".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::SimpleMajority,
+            summary: "Simplifica contratos por proyecto y reduce aportes patronales durante los primeros 18 meses para jóvenes.".into(),
+            complexity: 2,
+            base_draft_days: 22,
+            committee_role: "economia".into(),
+            ideology: ideo(0.75, 0.10, -0.20, -0.05, 0.40),
+            impacts: LawImpacts {
+                gdp_pct_delta: 1.25,
+                revenue_pct_delta: -1.35,
+                unemployment_delta: -1.15,
+                democracy_delta: -0.5,
+                approval_delta: -1.4,
+                ..LawImpacts::default()
+            },
+        },
+        // ===================== 10. EDUCACIÓN (3 leyes) =====================
+        LawCatalogEntry {
+            id: "EDU_BECAS_TECNICAS".into(),
+            title: "Red Nacional de Becas Técnicas y Formación Dual".into(),
+            category: "educacion".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::SimpleMajority,
+            summary: "Conecta escuelas técnicas con industria y tecnología mediante becas ligadas a prácticas remuneradas.".into(),
+            complexity: 2,
+            base_draft_days: 24,
+            committee_role: "asuntos_constitucionales".into(),
+            ideology: ideo(-0.15, -0.20, 0.0, 0.10, 0.25),
+            impacts: LawImpacts {
+                gdp_pct_delta: 0.95,
+                expense_pct_delta: 1.65,
+                unemployment_delta: -0.65,
+                theft_delta: -6.0,
+                approval_delta: 2.2,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "EDU_AUTONOMIA_ESC".into(),
+            title: "Evaluación Docente y Autonomía de Gestión Escolar".into(),
+            category: "educacion".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::AbsoluteMajority,
+            summary: "Otorga presupuestos directos a directores escolares sujetos a metas anuales de lectura, matemáticas y permanencia.".into(),
+            complexity: 3,
+            base_draft_days: 32,
+            committee_role: "asuntos_constitucionales".into(),
+            ideology: ideo(0.45, -0.10, -0.25, 0.0, 0.20),
+            impacts: LawImpacts {
+                gdp_pct_delta: 0.65,
+                expense_pct_delta: 0.55,
+                democracy_delta: 1.4,
+                approval_delta: -0.8,
+                ..LawImpacts::default()
+            },
+        },
+        LawCatalogEntry {
+            id: "EDU_GARANTIA_UNIVERSAL".into(),
+            title: "Garantía Constitucional de Educación Superior Gratuita".into(),
+            category: "educacion".into(),
+            law_type: LawType::Constitutional,
+            voting_threshold: VotingThreshold::TwoThirds,
+            summary: "Consagra la gratuidad universitaria y de posgrado público con financiamiento mínimo obligatorio sobre el PIB.".into(),
+            complexity: 5,
+            base_draft_days: 62,
+            committee_role: "asuntos_constitucionales".into(),
+            ideology: ideo(-0.75, -0.50, 0.15, 0.10, -0.15),
+            impacts: LawImpacts {
+                gdp_pct_delta: 1.10,
+                revenue_pct_delta: -0.60,
+                expense_pct_delta: 4.10,
+                inflation_delta: 0.50,
+                unemployment_delta: -0.45,
+                democracy_delta: 2.8,
+                approval_delta: 3.4,
                 ..LawImpacts::default()
             },
         },

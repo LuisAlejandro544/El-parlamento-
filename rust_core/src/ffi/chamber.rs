@@ -6,7 +6,9 @@
 //!   según tipo de gobierno, controles de cámara orbital, picking táctil y renderizado dual.
 //! - Ningún `panic` cruza la frontera FFI; las cadenas se liberan siempre con `pulso_free_string()`.
 
-use super::{cstr_to_string, emit_log, string_to_c, PulsoEngine};
+#[cfg(any(feature = "gles_renderer", feature = "vulkan_renderer"))]
+use super::emit_log;
+use super::{cstr_to_string, string_to_c, PulsoEngine};
 #[cfg(feature = "gles_renderer")]
 use crate::chamber_renderer::gl_backend::GlChamberRenderer;
 #[cfg(feature = "vulkan_renderer")]

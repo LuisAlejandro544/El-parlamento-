@@ -4,7 +4,9 @@
 //! - Inicializa el pipeline Vulkan prestado desde C++, carga los vértices `.glb`,
 //!   registra comandos de dibujado dentro del `VkRenderPass` activo y libera recursos.
 
-use super::{emit_log, string_to_c, sync_overlay_colors, PulsoEngine};
+#[cfg(feature = "vulkan_renderer")]
+use super::{emit_log, sync_overlay_colors};
+use super::{string_to_c, PulsoEngine};
 #[cfg(feature = "vulkan_renderer")]
 use crate::map_renderer_vk::vk_backend::GlbMapVulkanRenderer;
 use std::ffi::c_void;

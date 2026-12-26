@@ -122,10 +122,17 @@ inline std::vector<BillTemplateItem> GetBillTemplates(const std::string& categor
 }
 
 inline std::string CategoryDisplayName(const std::string& cat) {
+    if (cat == "robo") return "Robo";
+    if (cat == "asesinato") return "Asesinato";
+    if (cat == "pib") return "PIB";
+    if (cat == "inmigracion") return "Inmigración";
+    if (cat == "representacion") return "Representación democrática";
+    if (cat == "inflacion") return "Inflación";
     if (cat == "impuestos") return "Impuestos";
-    if (cat == "salud") return "Salud";
+    if (cat == "justicia") return "Justicia y Anticorrupción";
+    if (cat == "trabajo") return "Trabajo y Pensiones";
     if (cat == "educacion") return "Educación";
-    if (cat == "trabajo") return "Trabajo";
+    if (cat == "salud") return "Salud";
     if (cat == "ambiente") return "Ambiente";
     if (cat == "seguridad") return "Seguridad";
     return "Economía";

@@ -15,22 +15,26 @@ use crate::name_gen::DetRng;
 
 impl PoliticalSimulation {
     pub(super) fn run_cpu_party_ai(&mut self, day: u64) {
-        let mut rng = DetRng::new(self.state.seed ^ day.wrapping_mul(31));
+        let mut rng = DetRng::new(self.state.seed ^ day.wrapping_mul(37));
         let player_id = self.state.player_party_id.clone();
         let cpu_indices: Vec<usize> = self
             .state
             .parties
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.id != player_id && p.funds > 260_000.0)
+            .filter(|(_, p)| p.id != player_id)
             .map(|(i, _)| i)
             .collect();
 
-        for idx in cpu_indices {
-            if rng.next_f32() > 0.38 {
+        // 1. Campañas territoriales diversificadas (mítines, TV, foros, puerta a puerta, giras).
+        for &idx in &cpu_indices {
+            if self.state.parties[idx].funds <= 180_000.0 || rng.next_f32() > 0.45 {
                 continue;
             }
             let pid = self.state.parties[idx].id.clone();
+            let pacr = self.state.parties[idx].acronym.clone();
+            let funds = self.state.parties[idx].funds;
+
             let mut best_state: Option<(String, String, f32)> = None;
             let mut best_score = -1.0_f32;
             for st in &self.state.states {
@@ -53,21 +57,249 @@ impl PoliticalSimulation {
                     best_state = Some((st.id.clone(), st.name.clone(), score));
                 }
             }
+
             if let Some((sid, sname, _)) = best_state {
-                let boost = rng.range_f32(0.8, 1.9);
-                self.state.parties[idx].funds -= 220_000.0;
-                self.state.campaigns.push(CampaignEvent {
+                let roll = rng.next_f32();
+                let (kind, cost, base_boost, label, major) = if funds > 520_000.0 && roll < 0.16 {
+                    (CampaignKind::StateTour, 420_000.0, 3.2, "Gira estatal", true)
+                } else if funds > 440_000.0 && roll < 0.36 {
+                    (CampaignKind::TvSpot, 340_000.0, 2.5, "Pauta en TV y radio", true)
+                } else if funds > 320_000.0 && roll < 0.58 {
+                    (CampaignKind::PublicDebate, 240_000.0, 2.1, "Foro abierto", false)
+                } else if funds > 260_000.0 && roll < 0.80 {
+                    (CampaignKind::Rally, 180_000.0, 1.7, "Acto territorial", false)
+                } else {
+                    (CampaignKind::DoorToDoor, 120_000.0, 1.3, "Puerta a puerta", false)
+                };
+
+                if funds >= cost + 50_000.0 {
+                    let boost = (base_boost * rng.range_f32(0.75, 1.15)).max(0.6);
+                    self.state.parties[idx].funds -= cost;
+                    self.state.campaigns.push(CampaignEvent {
+                        id: alloc_id(&mut self.state.next_id),
+                        party_id: pid,
+                        state_id: sid,
+                        state_name: sname.clone(),
+                        kind,
+                        title: format!("{label} de {pacr} en {sname}"),
+                        scheduled_day: day + 1 + (rng.next_u64() % 3),
+                        cost,
+                        expected_boost: boost,
+                        completed: false,
+                    });
+                    if major {
+                        self.push_news(
+                            "Campaña Rival",
+                            format!("{pacr} lanza {label} en {sname}"),
+                            format!("Inversión de campaña estimada en ${:.0}k.", cost / 1000.0),
+                        );
+                    }
+                }
+            }
+        }
+
+        // 2. Discursos programados en medios por partidos CPU afines a su línea editorial.
+        let outlets = media_outlets_catalog();
+        let active_cpu_speeches = self
+            .state
+            .scheduled_speeches
+            .iter()
+            .filter(|s| !s.completed && s.party_id != player_id)
+            .count();
+        if !outlets.is_empty() && active_cpu_speeches < 4 {
+            for &idx in &cpu_indices {
+                if rng.next_f32() > 0.30 {
+                    continue;
+                }
+                let pid = self.state.parties[idx].id.clone();
+                let pacr = self.state.parties[idx].acronym.clone();
+                let p_ideo = self.state.parties[idx].ideology;
+                let funds = self.state.parties[idx].funds;
+
+                let desired_leaning = if p_ideo.economic < -0.22 {
+                    "izquierda"
+                } else if p_ideo.economic > 0.22 {
+                    "derecha"
+                } else {
+                    "centro"
+                };
+                let outlet = outlets
+                    .iter()
+                    .find(|o| o.audience_leaning == desired_leaning && funds >= o.cost + 80_000.0)
+                    .or_else(|| outlets.iter().find(|o| funds >= o.cost + 80_000.0));
+                let Some(outlet) = outlet else { continue };
+
+                // Busca rival o aliado según relación/afinidad.
+                let mut rival: Option<(String, String, f32)> = None;
+                let mut ally: Option<(String, String, f32)> = None;
+                for other in &self.state.parties {
+                    if other.id == pid {
+                        continue;
+                    }
+                    let rel = self.relation_between(&pid, &other.id);
+                    if rival.as_ref().is_none_or(|r| rel < r.2) {
+                        rival = Some((other.id.clone(), other.acronym.clone(), rel));
+                    }
+                    if ally.as_ref().is_none_or(|a| rel > a.2) {
+                        ally = Some((other.id.clone(), other.acronym.clone(), rel));
+                    }
+                }
+
+                let act_roll = rng.next_f32();
+                let (action_kind, target_id, target_label, tone) = if act_roll < 0.38 {
+                    if let Some((rid, racr, rel)) = rival {
+                        if rel < 0.10 {
+                            ("attack_party".to_string(), rid, racr, "crítico".to_string())
+                        } else {
+                            ("encourage_vote".to_string(), String::new(), "Base electoral".to_string(), "movilizador".to_string())
+                        }
+                    } else {
+                        ("encourage_vote".to_string(), String::new(), "Base electoral".to_string(), "movilizador".to_string())
+                    }
+                } else if act_roll < 0.62 {
+                    if let Some((aid, aacr, rel)) = ally {
+                        if rel > 0.18 {
+                            ("praise_party".to_string(), aid, aacr, "conciliador".to_string())
+                        } else {
+                            ("praise_ideology".to_string(), self.state.parties[idx].primary_ideology.clone(), "Programa propio".to_string(), "programático".to_string())
+                        }
+                    } else {
+                        ("praise_ideology".to_string(), self.state.parties[idx].primary_ideology.clone(), "Programa propio".to_string(), "programático".to_string())
+                    }
+                } else {
+                    ("encourage_vote".to_string(), String::new(), "Base electoral".to_string(), "movilizador".to_string())
+                };
+
+                self.state.parties[idx].funds -= outlet.cost;
+                self.state.scheduled_speeches.push(ScheduledSpeech {
                     id: alloc_id(&mut self.state.next_id),
                     party_id: pid,
-                    state_id: sid,
-                    state_name: sname.clone(),
-                    kind: CampaignKind::Rally,
-                    title: format!("Acto territorial en {sname}"),
-                    scheduled_day: day + 2,
-                    cost: 220_000.0,
-                    expected_boost: boost,
+                    scheduled_day: day + 1 + (rng.next_u64() % 2),
+                    outlet_id: outlet.id.clone(),
+                    outlet_name: outlet.name.clone(),
+                    channel: outlet.channel.clone(),
+                    audience_leaning: outlet.audience_leaning.clone(),
+                    action_kind,
+                    target_id,
+                    target_label,
+                    tone,
+                    cost: outlet.cost,
                     completed: false,
+                    result_summary: String::new(),
                 });
+                if rng.next_f32() < 0.40 {
+                    self.push_news(
+                        "Medios",
+                        format!("{pacr} agenda intervención en {}", outlet.name),
+                        "La agenda pública nacional sigue en movimiento.".to_string(),
+                    );
+                }
+                break;
+            }
+        }
+
+        // 3. Diplomacia orgánica entre partidos CPU basada en afinidad ideológica.
+        if cpu_indices.len() >= 2 && day % 10 == 0 {
+            let i_a = cpu_indices[(rng.next_u64() as usize) % cpu_indices.len()];
+            let mut i_b = cpu_indices[(rng.next_u64() as usize) % cpu_indices.len()];
+            if i_a == i_b {
+                i_b = cpu_indices[(cpu_indices.iter().position(|&x| x == i_a).unwrap_or(0) + 1) % cpu_indices.len()];
+            }
+            let id_a = self.state.parties[i_a].id.clone();
+            let id_b = self.state.parties[i_b].id.clone();
+            let ac_a = self.state.parties[i_a].acronym.clone();
+            let ac_b = self.state.parties[i_b].acronym.clone();
+            let ideo_a = self.state.parties[i_a].ideology;
+            let ideo_b = self.state.parties[i_b].ideology;
+            let aff = self.lua.ideology_affinity(&ideo_a, &ideo_b);
+            let delta = (aff - 0.48) * 0.16;
+            if delta.abs() > 0.015 {
+                self.adjust_party_relation(&id_a, &id_b, delta);
+                if delta > 0.045 {
+                    self.push_news(
+                        "Diplomacia",
+                        format!("Acercamiento entre {ac_a} y {ac_b}"),
+                        "Ambos partidos estrechan lazos por afinidad programática.".to_string(),
+                    );
+                } else if delta < -0.045 {
+                    self.push_news(
+                        "Diplomacia",
+                        format!("Tensión política entre {ac_a} y {ac_b}"),
+                        "Diferencias ideológicas enfrían el diálogo entre bancadas.".to_string(),
+                    );
+                }
+            }
+        }
+
+        // 4. Iniciativas legislativas propias de partidos CPU cuando el Parlamento está constituido.
+        if !self.state.parliament_dissolved && self.state.active_bills.len() < 3 && rng.next_f32() < 0.42 {
+            let candidates: Vec<usize> = cpu_indices
+                .iter()
+                .copied()
+                .filter(|&i| self.state.parties[i].lower_seats > 0)
+                .collect();
+            if !candidates.is_empty() {
+                let idx = candidates[(rng.next_u64() as usize) % candidates.len()];
+                let pid = self.state.parties[idx].id.clone();
+                let pacr = self.state.parties[idx].acronym.clone();
+                let p_ideo = self.state.parties[idx].ideology;
+                let catalog = super::law_catalog::real_law_catalog();
+                let mut best_law = None;
+                let mut best_aff = -1.0_f32;
+                for entry in catalog {
+                    let already = self.state.active_bills.iter().any(|b| b.title == entry.title)
+                        || self.state.laws.iter().any(|l| l.title == entry.title);
+                    if already {
+                        continue;
+                    }
+                    let aff = self.lua.ideology_affinity(&p_ideo, &entry.ideology) + rng.range_f32(-0.08, 0.08);
+                    if aff > best_aff {
+                        best_aff = aff;
+                        best_law = Some(entry);
+                    }
+                }
+                if let Some(entry) = best_law {
+                    let bill_id = format!("CPU_BILL_{}", alloc_id(&mut self.state.next_id));
+                    let mut bill = ActiveBill {
+                        id: bill_id,
+                        base_law_id: None,
+                        title: entry.title.clone(),
+                        category: entry.category.clone(),
+                        law_type: entry.law_type,
+                        voting_threshold: entry.voting_threshold,
+                        summary: entry.summary.clone(),
+                        proposer_party_id: pid.clone(),
+                        stage: BillStage::Committee,
+                        days_in_stage: 0,
+                        supermajority_required: entry.voting_threshold.is_qualified()
+                            || entry.law_type == LawType::Constitutional,
+                        ideology: entry.ideology,
+                        clauses: Vec::new(),
+                        fiscal_impact_gdp_pct: entry.impacts.expense_pct_delta - entry.impacts.revenue_pct_delta,
+                        approval_impact: entry.impacts.approval_delta,
+                        growth_impact: entry.impacts.gdp_pct_delta,
+                        equality_impact: entry.impacts.democracy_delta * 0.25,
+                        env_impact: 0.0,
+                        projected_yes_pct: 50.0,
+                        votes_yes: 0,
+                        votes_no: 0,
+                        votes_abstain: 0,
+                        chamber_target: self.state.country.lower_house_name.clone(),
+                        legislator_votes: Vec::new(),
+                        last_resolution_note: format!("Iniciativa parlamentaria presentada por {pacr}."),
+                    };
+                    bill.projected_yes_pct = self.estimate_bill_support(&bill);
+                    let bill_ideo = bill.ideology;
+                    let bill_title = bill.title.clone();
+                    let yes_pct = bill.projected_yes_pct;
+                    self.state.active_bills.push(bill);
+                    self.shift_relations_by_ideology_event(&pid, &bill_ideo, 0.05);
+                    self.push_news(
+                        "Parlamento",
+                        format!("{pacr} presenta proyecto: {bill_title}"),
+                        format!("Apoyo inicial proyectado en cámara: {yes_pct:.0}%."),
+                    );
+                }
             }
         }
     }

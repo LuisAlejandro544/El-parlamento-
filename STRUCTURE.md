@@ -26,7 +26,7 @@
 │               └── themes.xml       # Tema horizontal sin ActionBar
 ├── assets/                          # Recursos empaquetados dentro del APK (vía sourceSets)
 │   ├── data/
-│   │   ├── dialogues/               # 8 archivos .txt editables para debate parlamentario por categoría
+│   │   ├── dialogues/               # 11 archivos .txt editables para debate parlamentario por categoría
 │   │   ├── map/                     # Regenerado en CI (.glb y JSONs ignorados por git)
 │   │   │   └── playable/            # MEX.json, ARG.json, COL.json
 │   │   └── parliament/              # Regenerado en CI (4 salas .glb, deputy_parts.glb y JSONs)
@@ -41,7 +41,7 @@
 │       ├── shell.rml                # Barra superior, #content-host y barra inferior
 │       ├── rcss/
 │       │   └── theme.rcss           # Paleta exacta ThemePalette y clases horizontales
-│       └── screens/                 # 16 pantallas separadas en .rml
+│       └── screens/                 # 17 pantallas separadas en .rml
 │           ├── loading_screen.rml   # Pantalla de carga progresiva por etapas
 │           ├── title_screen.rml
 │           ├── new_game_screen.rml
@@ -52,7 +52,8 @@
 │           ├── parliament_screen.rml # Sala parlamentaria 3D con diputados low-poly y asistencia
 │           ├── candidates_screen.rml # Selección manual o automática de candidatos a diputados
 │           ├── presidential_ticket_screen.rml # Fórmula presidencial (Presidente y Vicepresidente)
-│           ├── laws_screen.rml      # Indicadores reales, 7 categorías SVG y catálogo de 21 leyes reales
+│           ├── laws_screen.rml      # Indicadores reales, 10 categorías SVG y catálogo de 30 leyes reales
+│           ├── custom_law_screen.rml # Constructor de leyes personalizadas con sacrificio obligatorio
 │           ├── law_drafts_screen.rml # Redacción progresiva, 6 comisiones y agenda de presentación
 │           ├── law_discussion_screen.rml # Debate parlamentario el mismo día con diálogos .txt
 │           ├── presidency_screen.rml # Presidencia, Vicepresidencia, indicadores, despacho y boletines
@@ -75,7 +76,7 @@
 │   │   ├── rml_render_vk11.h        # RenderInterface Vulkan 1.1 + rasterización svg://
 │   │   ├── rml_system_android.h     # SystemInterface (reloj, LogManager, callback IME)
 │   │   ├── rml_file_android.h       # FileInterface (prioriza mods/ui/ sobre AAssetManager)
-│   │   ├── app_controller.h         # Controlador dual GLES3/Vulkan, 16 pantallas y estado UI
+│   │   ├── app_controller.h         # Controlador dual GLES3/Vulkan, 17 pantallas y estado UI
 │   │   └── app_internal.h           # Helpers inline compartidos (handles VK 32/64, E/S, JSON)
 │   └── src/
 │       ├── log_manager.cpp
@@ -111,13 +112,14 @@
 │       ├── map_renderer.rs          # Backend GLES 3.0 (`glow`) + caché binaria de shaders y .glb
 │       ├── map_renderer_vk.rs       # Backend Vulkan 1.1 (`ash 0.38`, VkPipelineCache y caché .glb)
 │       ├── models.rs                # Entidades del simulador político (incluye government_type/chamber_layout)
-│       ├── simulation/              # Motor de simulación modularizado por subsistema (11 módulos)
-│       │   ├── mod.rs               # PoliticalSimulation, reloj en tiempo real, tick y resumen
+│       ├── simulation/              # Motor de simulación modularizado por subsistema (12 módulos)
+│       │   ├── mod.rs               # PoliticalSimulation, reloj en tiempo real, balance mensual y tick
 │       │   ├── setup.rs             # Indicadores macro/fiscales/sociales, partidos, legisladores y leyes iniciales
 │       │   ├── parties.rs           # Relaciones ideológicas, selección y fundación de partidos
-│       │   ├── campaigns.rs         # IA CPU, campañas, discursos, coaliciones, elecciones parl. y pres.
+│       │   ├── campaigns.rs         # IA CPU viva (campañas, discursos, diplomacia, leyes), coaliciones y elecciones
 │       │   ├── legislation.rs       # Leyes normales/constitucionales, 7 umbrales, votación y veto
-│       │   ├── law_catalog.rs       # Catálogo de 21 leyes reales en 7 categorías con impactos reales
+│       │   ├── law_catalog.rs       # Catálogo de 30 leyes reales en 10 categorías con impactos reales
+│       │   ├── custom_laws.rs       # Leyes personalizadas con beneficios y sacrificios obligatorios
 │       │   ├── drafting.rs          # Redacción no instantánea, 6 comisiones, agenda y debate el mismo día
 │       │   ├── dialogues.rs         # Parser de diálogos .txt (assets/data/dialogues/ + mods en caliente)
 │       │   ├── elections.rs         # Disolución, candidatos a diputados y fórmula presidencial

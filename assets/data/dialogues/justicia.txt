@@ -1,0 +1,11 @@
+# Diálogos parlamentarios — Categoría: Justicia y Anticorrupción
+PROPONENTE|approve|{ley} fortalece la rendición de cuentas y la independencia judicial con impacto fiscal controlado ({ingresos}).
+ALIADO|approve|La impunidad cuesta más que cualquier reforma; {partido} respalda avanzar con {ley}.
+OPOSICION|reject|No basta crear más oficinas si no se protege el debido proceso; {partido} mantiene reparos sobre {ley}.
+INDECISO|abstain|Exigimos controles parlamentarios claros sobre la designación de autoridades antes de acompañar {ley}.
+PROPONENTE_DATA|approve|Reducir desvíos y corrupción libera recursos productivos ({pib}) y eleva la confianza ciudadana en el Estado.
+PROPONENTE_CONCESSION|approve|Sumamos auditoría ciudadana abierta y revisión independiente de metas dentro de {ley}.
+PROPONENTE_NATION|approve|Sin justicia confiable no hay inversión ni paz social; {nombre} pide votar {ley} pensando en el país.
+OPOSICION_REBUT|reject|Nuestra bancada coincide en combatir la corrupción, pero {ley} necesita mejores contrapesos legales.
+POSTPONE|abstain|Se concede cuarto intermedio para afinar la redacción técnica de {ley}.
+MODERADOR|neutral|Inicia votación de {ley} (Categoría: Justicia y Anticorrupción).

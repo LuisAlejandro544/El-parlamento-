@@ -1,6 +1,7 @@
 <div id="screen-laws" class="screen-pad">
     <div class="row mb-6">
         <div class="h2 fill">Leyes Reales y Economía</div>
+        <button id="lw-btn-custom" class="btn-green btn-sm btn-nowrap">Crear Ley</button>
         <button id="lw-btn-drafts" class="btn-navy-alt btn-sm btn-nowrap">Redacción y Agenda</button>
         <button id="lw-btn-discussion" class="btn-ochre btn-sm btn-nowrap">Debate activo</button>
     </div>
@@ -8,14 +9,14 @@
     <!-- Indicadores reales del país (PIB, per cápita, presupuesto, crimen, migración, democracia) -->
     <div id="lw-indicators" class="ind-strip mb-6"/>
 
-    <!-- Filtros por las 7 categorías con icono SVG propio -->
+    <!-- Filtros por las 10 categorías con icono SVG propio -->
     <div id="lw-cat-filters" class="cat-filter-row mb-6"/>
 
     <div class="row-stretch">
-        <!-- Columna izquierda: catálogo de las 21 leyes reales -->
+        <!-- Columna izquierda: catálogo de las 30 leyes reales -->
         <div class="col-fill col-laws-editor">
             <div class="row mb-4">
-                <div class="h3 fill">Catálogo Legislativo (21 leyes reales)</div>
+                <div class="h3 fill">Catálogo Legislativo (30 leyes reales)</div>
                 <div class="text-sm flex-shrink-0">Redactor:</div>
                 <select id="lw-drafter-opt" class="form-field" style="width: 170dp; flex: 0 0 170dp;"/>
             </div>

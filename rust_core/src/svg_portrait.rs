@@ -515,6 +515,38 @@ pub fn build_category_icon_svg(category: &str, size: u32) -> String {
                 r##"<line x1="23" y1="46" x2="41" y2="46" stroke="#BFA043" stroke-width="2.5" stroke-linecap="round"/>"##
             ),
         ),
+        "justicia" => (
+            "#261C2E",
+            "#C8A45D",
+            concat!(
+                r##"<line x1="32" y1="13" x2="32" y2="49" stroke="#C8A45D" stroke-width="3.2" stroke-linecap="round"/>"##,
+                r##"<rect x="20" y="48" width="24" height="5" rx="2.5" fill="#C8A45D"/>"##,
+                r##"<line x1="15" y1="21" x2="49" y2="21" stroke="#F1E0B6" stroke-width="3" stroke-linecap="round"/>"##,
+                r##"<polygon points="15,21 9,35 21,35" fill="#9E7FD1" stroke="#F1E0B6" stroke-width="1.6"/>"##,
+                r##"<polygon points="49,21 43,35 55,35" fill="#9E7FD1" stroke="#F1E0B6" stroke-width="1.6"/>"##,
+                r##"<circle cx="32" cy="14" r="3.2" fill="#F1E0B6"/>"##
+            ),
+        ),
+        "trabajo" => (
+            "#152A2E",
+            "#4FB3BF",
+            concat!(
+                r##"<rect x="13" y="24" width="38" height="26" rx="4" fill="#234850" stroke="#4FB3BF" stroke-width="2.8"/>"##,
+                r##"<path d="M24,24 V18 C24,15.5 26,14 28.5,14 H35.5 C38,14 40,15.5 40,18 V24" fill="none" stroke="#B6EFF5" stroke-width="3" stroke-linecap="round"/>"##,
+                r##"<line x1="13" y1="35" x2="51" y2="35" stroke="#4FB3BF" stroke-width="2.4"/>"##,
+                r##"<rect x="27.5" y="31" width="9" height="8" rx="2" fill="#E3FAFC"/>"##
+            ),
+        ),
+        "educacion" => (
+            "#182B20",
+            "#62C370",
+            concat!(
+                r##"<polygon points="32,14 54,24 32,34 10,24" fill="#62C370" stroke="#E4FCE8" stroke-width="2"/>"##,
+                r##"<path d="M19,30 V43 C19,46 25,49 32,49 C39,49 45,46 45,43 V30" fill="#23422E" stroke="#A6EBB0" stroke-width="2.4"/>"##,
+                r##"<line x1="51" y1="25" x2="51" y2="41" stroke="#F4D36E" stroke-width="2.8" stroke-linecap="round"/>"##,
+                r##"<circle cx="51" cy="43" r="2.8" fill="#F4D36E"/>"##
+            ),
+        ),
         _ => (
             "#1B2633",
             "#5B86B2",

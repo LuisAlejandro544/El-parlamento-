@@ -576,7 +576,7 @@ fn voting_thresholds_and_constitutional_law_rules() {
         .expect("Proyecto constitucional");
     assert_eq!(const_bill.law_type, LawType::Constitutional);
     assert_eq!(const_bill.voting_threshold, VotingThreshold::ThreeFifths);
-    assert!(const_bill.requires_supermajority);
+    assert!(const_bill.supermajority_required);
 }
 
 #[test]
@@ -670,9 +670,9 @@ fn real_law_catalog_categories_and_svg_icons_are_complete() {
     use crate::svg_portrait::build_category_icon_svg;
 
     let cats = law_category_catalog();
-    assert_eq!(cats.len(), 7);
+    assert_eq!(cats.len(), 10);
     let catalog = real_law_catalog();
-    assert_eq!(catalog.len(), 21);
+    assert_eq!(catalog.len(), 30);
 
     for cat in &cats {
         let count = catalog.iter().filter(|l| l.category == cat.id).count();
@@ -732,7 +732,7 @@ fn drafting_committee_schedule_and_same_day_discussion_apply_real_impacts() {
 
     // 3. Encargar redacción (no instantánea) de una ley real de PIB.
     let task = sim
-        .assign_law_draft("pib_infraestructura", drafter_id)
+        .assign_law_draft("PIB_INFRA", drafter_id)
         .expect("Asignar redacción");
     assert_eq!(task.status, LawDraftStatus::Drafting);
     assert!(task.total_days >= 7);
@@ -776,6 +776,119 @@ fn drafting_committee_schedule_and_same_day_discussion_apply_real_impacts() {
     }
     sim.close_resolved_discussion();
     assert!(sim.state.active_discussion.is_none());
+}
+
+#[test]
+fn new_categories_dialogues_render_cleanly() {
+    use crate::simulation::dialogues::render_dialogue_line;
+
+    for (cat, label) in [
+        ("justicia", "Justicia y Anticorrupción"),
+        ("trabajo", "Trabajo y Pensiones"),
+        ("educacion", "Educación"),
+    ] {
+        let (stance, text) = render_dialogue_line(
+            cat,
+            "PROPONENTE",
+            "Carlos Méndez",
+            "PRD",
+            "Reforma Integral",
+            label,
+            "+0.50%",
+            "+1.10%",
+            0,
+        );
+        assert_eq!(stance, "approve");
+        assert!(text.contains("Reforma Integral"));
+    }
+}
+
+#[test]
+fn custom_law_requires_mandatory_sacrifice_and_enters_drafting() {
+    use crate::models::{CustomLawSpec, LawDraftStatus, LawType, VotingThreshold};
+
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 8888).expect("Simulación MEX");
+    let player_id = sim.state.player_party_id.clone();
+    let drafter_id = sim.party_members(&player_id)[0].id;
+
+    // Sin sacrificios suficientes debe rechazarse.
+    let bad = sim.create_custom_law_draft(CustomLawSpec {
+        title: "Ley Solo Beneficios".into(),
+        summary: "Intento desequilibrado".into(),
+        category: "justicia".into(),
+        law_type: LawType::Normal,
+        voting_threshold: VotingThreshold::AbsoluteMajority,
+        benefit_ids: vec!["BEN_JUS_ANTICORR".into()],
+        sacrifice_ids: vec!["SAC_GEN_AUSTERIDAD".into()],
+        drafter_id,
+    });
+    assert!(bad.is_err());
+
+    // Con sacrificio >= beneficio debe entrar a redacción real.
+    let ok = sim
+        .create_custom_law_draft(CustomLawSpec {
+            title: "Ley Anticorrupción con Presupuesto".into(),
+            summary: "Mayor control judicial a cambio de gasto rígido".into(),
+            category: "justicia".into(),
+            law_type: LawType::Normal,
+            voting_threshold: VotingThreshold::AbsoluteMajority,
+            benefit_ids: vec!["BEN_JUS_ANTICORR".into()],
+            sacrifice_ids: vec!["SAC_JUS_PRESUP".into()],
+            drafter_id,
+        })
+        .expect("Ley equilibrada");
+    assert_eq!(ok.status, LawDraftStatus::Drafting);
+    assert!(ok.catalog_id.starts_with("CUSTOM_"));
+    assert!(ok.impacts.democracy_delta > 0.0);
+    assert!(ok.impacts.expense_pct_delta > 0.0);
+}
+
+#[test]
+fn living_cpu_party_ai_generates_campaigns_speeches_and_bills() {
+    let json = sample_country_json("MEX");
+    let mut sim = PoliticalSimulation::new_country("MEX", &json, 9911).expect("Simulación MEX");
+    let player_id = sim.state.player_party_id.clone();
+
+    // Constituir el Parlamento para que la IA CPU también presente leyes.
+    sim.state.day = sim.state.president.next_election_day.saturating_sub(1);
+    sim.set_time_control(false, 8.0);
+    sim.tick(0.5);
+    assert!(!sim.state.parliament_dissolved);
+
+    // Simular 60 días avanzando IA cada 5 días.
+    for _ in 0..60 {
+        sim.state.day += 1;
+        let d = sim.state.day;
+        if d % 5 == 0 {
+            sim.tick(0.25);
+        }
+    }
+
+    let cpu_campaigns = sim
+        .state
+        .campaigns
+        .iter()
+        .filter(|c| c.party_id != player_id)
+        .count();
+    let cpu_speeches = sim
+        .state
+        .scheduled_speeches
+        .iter()
+        .filter(|s| s.party_id != player_id)
+        .count();
+    let cpu_bills = sim
+        .state
+        .active_bills
+        .iter()
+        .filter(|b| b.proposer_party_id != player_id)
+        .count();
+
+    assert!(cpu_campaigns > 0, "La IA CPU debe organizar campañas");
+    assert!(
+        cpu_speeches > 0 || cpu_bills > 0,
+        "La IA CPU debe agendar discursos o presentar leyes"
+    );
 }
 
 

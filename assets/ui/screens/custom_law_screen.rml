@@ -1,0 +1,67 @@
+<div id="screen-custom-law" class="screen-pad">
+    <div class="row mb-6">
+        <button id="cl-btn-back" class="btn-navy-alt btn-sm btn-nowrap">&lt; Leyes</button>
+        <div class="h2 fill">Crear Ley Personalizada (Con Sacrificio)</div>
+        <button id="cl-btn-drafts" class="btn-navy-alt btn-sm btn-nowrap">Redacción y Agenda</button>
+    </div>
+
+    <div id="cl-feedback" class="text-feedback mb-6">Elige una categoría, selecciona entre 1 y 3 beneficios y compénsalos con sacrificios obligatorios.</div>
+
+    <div class="row-stretch">
+        <!-- Columna izquierda: datos básicos, categoría y balance -->
+        <div class="scroll-y col-laws-list">
+            <div class="scroll-card card card-blue-border mb-6">
+                <div class="h3 mb-4">Ficha del Proyecto</div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Categoría:</div>
+                    <select id="cl-category" class="form-field"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Título:</div>
+                    <input id="cl-title" type="text" class="text form-field" value=""/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Resumen:</div>
+                    <input id="cl-summary" type="text" class="text form-field" value=""/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Tipo:</div>
+                    <select id="cl-law-type" class="form-field"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Mayoría:</div>
+                    <select id="cl-threshold" class="form-field"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 96dp;">Redactor:</div>
+                    <select id="cl-drafter" class="form-field"/>
+                </div>
+            </div>
+
+            <div class="scroll-card card card-ochre-border">
+                <div class="h3 mb-4">Balance Obligatorio</div>
+                <div id="cl-balance-text" class="text-body mb-4">Beneficios: 0 pts · Sacrificios: 0 pts</div>
+                <div class="progress-track mb-4">
+                    <div id="cl-balance-fill" class="progress-fill" style="width: 0%;"/>
+                </div>
+                <div id="cl-impact-preview" class="text-sm mb-6">Selecciona beneficios y sacrificios para ver el impacto real proyectado.</div>
+                <button id="cl-btn-submit" class="btn-green btn-sm btn-block">Enviar a Redacción</button>
+            </div>
+        </div>
+
+        <!-- Columna derecha: beneficios y sacrificios compatibles -->
+        <div class="scroll-y col-laws-editor">
+            <div class="scroll-card card mb-6">
+                <div class="h3 mb-4">Beneficios (elige 1 a 3)</div>
+                <div class="text-muted mb-4">Cada beneficio suma puntos de coste que debes cubrir con sacrificios reales.</div>
+                <div id="cl-benefits-list" class="scroll-card-body"/>
+            </div>
+
+            <div class="scroll-card card card-ochre-border">
+                <div class="h3 mb-4">Sacrificios Obligatorios (elige 1 a 3)</div>
+                <div class="text-muted mb-4">Para enviar la ley, los puntos de sacrificio deben ser iguales o mayores a los beneficios.</div>
+                <div id="cl-sacrifices-list" class="scroll-card-body"/>
+            </div>
+        </div>
+    </div>
+</div>

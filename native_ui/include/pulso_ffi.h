@@ -94,6 +94,8 @@ char* pulso_schedule_draft_presentation(PulsoEngine* engine, int64_t draft_id, i
 char* pulso_start_law_discussion(PulsoEngine* engine, int64_t draft_id);
 char* pulso_discussion_intervene(PulsoEngine* engine, const char* action_key);
 void pulso_close_resolved_discussion(PulsoEngine* engine);
+char* pulso_get_custom_law_options_json(const char* category);
+char* pulso_create_custom_law_draft(PulsoEngine* engine, const char* payload_json);
 
 /* Generadores SVG y nombres */
 char* pulso_generate_portrait_svg(int64_t seed, const char* gender_key, int64_t age, const char* accent_hex, int64_t size);

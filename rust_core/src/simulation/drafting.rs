@@ -231,7 +231,7 @@ impl PoliticalSimulation {
     }
 
     /// Avanza +1 día todas las redacciones en curso y dispara discusiones agendadas para hoy.
-    pub(super) fn advance_drafts_one_day(&mut self, day: u64) {
+    pub(crate) fn advance_drafts_one_day(&mut self, day: u64) {
         let mut finished: Vec<String> = Vec::new();
         for d in &mut self.state.law_drafts {
             if d.status == LawDraftStatus::Drafting {
@@ -697,8 +697,35 @@ impl PoliticalSimulation {
                     "APROBADA el mismo día ({} a favor / {} en contra / {} abst. · req. {}).",
                     session.votes_yes, session.votes_no, session.votes_abstain, session.required_votes
                 );
+                let enacted_year =
+                    self.state.start_year + (self.state.day / 365) as u32;
+                let author_party_id = self.state.player_party_id.clone();
                 if let Some(d) = self.state.law_drafts.iter_mut().find(|d| d.id == session.draft_id) {
                     d.status = LawDraftStatus::Passed;
+                    let enacted_id = format!("ENACTED_{}", d.id);
+                    if !self.state.laws.iter().any(|l| l.id == enacted_id) {
+                        self.state.laws.insert(
+                            0,
+                            crate::models::Law {
+                                id: enacted_id,
+                                title: d.title.clone(),
+                                category: d.category.clone(),
+                                law_type: d.law_type,
+                                voting_threshold: d.voting_threshold,
+                                summary: d.summary.clone(),
+                                version: 1,
+                                enacted_year,
+                                author_party_id,
+                                ideology: d.ideology,
+                                fiscal_impact_gdp_pct: d.impacts.expense_pct_delta - d.impacts.revenue_pct_delta,
+                                approval_impact: d.impacts.approval_delta,
+                                growth_impact: d.impacts.gdp_pct_delta,
+                                equality_impact: d.impacts.democracy_delta * 0.25,
+                                env_impact: 0.0,
+                                clauses: Vec::new(),
+                            },
+                        );
+                    }
                 }
                 self.push_news(
                     "Ley Aprobada",

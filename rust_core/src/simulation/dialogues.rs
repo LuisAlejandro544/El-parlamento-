@@ -42,6 +42,9 @@ fn embedded_txt(category: &str) -> &'static str {
         "representacion" => include_str!("../../../assets/data/dialogues/representacion.txt"),
         "inflacion" => include_str!("../../../assets/data/dialogues/inflacion.txt"),
         "impuestos" => include_str!("../../../assets/data/dialogues/impuestos.txt"),
+        "justicia" => include_str!("../../../assets/data/dialogues/justicia.txt"),
+        "trabajo" => include_str!("../../../assets/data/dialogues/trabajo.txt"),
+        "educacion" => include_str!("../../../assets/data/dialogues/educacion.txt"),
         _ => include_str!("../../../assets/data/dialogues/general.txt"),
     }
 }

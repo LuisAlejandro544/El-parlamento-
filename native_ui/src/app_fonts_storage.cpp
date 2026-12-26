@@ -350,7 +350,8 @@ void AppController::RefreshSummaryCache() {
 void AppController::LoadDialogueTxtOverrides() {
     static constexpr const char* kDialogueCats[] = {
         "general", "robo", "asesinato", "pib",
-        "inmigracion", "representacion", "inflacion", "impuestos"
+        "inmigracion", "representacion", "inflacion", "impuestos",
+        "justicia", "trabajo", "educacion"
     };
     int loaded_mods = 0;
     int loaded_assets = 0;

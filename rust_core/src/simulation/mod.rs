@@ -11,6 +11,7 @@
 //!   - `persistence`: guardado y carga JSON de partidas.
 
 mod campaigns;
+pub mod custom_laws;
 pub mod dialogues;
 mod drafting;
 mod elections;
@@ -281,9 +282,16 @@ impl PoliticalSimulation {
         // 3c. Avanzar redacción de leyes reales y abrir discusiones agendadas para hoy
         self.advance_drafts_one_day(day);
 
-        // 4. IA de partidos CPU (Lua 5.5.1 decide campaña y proyectos)
-        if day % 7 == 0 {
+        // 4. IA de partidos CPU (campañas diversas, discursos en medios, diplomacia y leyes propias)
+        if day % 5 == 0 {
             self.run_cpu_party_ai(day);
+        }
+
+        // 4b. Actualización mensual del balance presupuestario e indicadores derivados
+        if day % 30 == 0 {
+            let monthly_diff = (self.state.indicators.annual_revenue_b - self.state.indicators.annual_expense_b) / 12.0;
+            self.state.indicators.national_budget_b += monthly_diff;
+            self.state.indicators.recompute_derived();
         }
 
         // 5. Avanzar trámite de leyes solo si el parlamento está constituido

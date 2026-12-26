@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Vector ideológico de 5 ejes normalizados entre -1.0 y +1.0.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
 pub struct IdeologyVector {
     /// -1.0 = intervención estatal / bienestar amplio, +1.0 = libre mercado / baja regulación.
     pub economic: f32,
@@ -974,7 +974,7 @@ pub struct LawCategoryInfo {
     pub committee_role: String,
 }
 
-/// Catálogo oficial de las 7 categorías legislativas con sus iconos vectoriales `svg://cat/...`.
+/// Catálogo oficial de las 10 categorías legislativas con sus iconos vectoriales `svg://cat/...`.
 pub fn law_category_catalog() -> Vec<LawCategoryInfo> {
     vec![
         LawCategoryInfo { id: "robo".into(), label: "Robo".into(), icon_uri: "svg://cat/robo/48".into(), committee_role: "seguridad".into() },
@@ -984,6 +984,9 @@ pub fn law_category_catalog() -> Vec<LawCategoryInfo> {
         LawCategoryInfo { id: "representacion".into(), label: "Representación democrática".into(), icon_uri: "svg://cat/representacion/48".into(), committee_role: "asuntos_constitucionales".into() },
         LawCategoryInfo { id: "inflacion".into(), label: "Inflación".into(), icon_uri: "svg://cat/inflacion/48".into(), committee_role: "finanzas".into() },
         LawCategoryInfo { id: "impuestos".into(), label: "Impuestos".into(), icon_uri: "svg://cat/impuestos/48".into(), committee_role: "finanzas".into() },
+        LawCategoryInfo { id: "justicia".into(), label: "Justicia y Anticorrupción".into(), icon_uri: "svg://cat/justicia/48".into(), committee_role: "justicia".into() },
+        LawCategoryInfo { id: "trabajo".into(), label: "Trabajo y Pensiones".into(), icon_uri: "svg://cat/trabajo/48".into(), committee_role: "economia".into() },
+        LawCategoryInfo { id: "educacion".into(), label: "Educación".into(), icon_uri: "svg://cat/educacion/48".into(), committee_role: "asuntos_constitucionales".into() },
     ]
 }
 
@@ -1012,7 +1015,7 @@ pub struct LawImpacts {
     pub approval_delta: f32,
 }
 
-/// Plantilla de una ley real del catálogo (21 leyes reales en 7 categorías).
+/// Plantilla de una ley real del catálogo (30 leyes reales en 10 categorías).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LawCatalogEntry {
     pub id: String,
@@ -1029,6 +1032,38 @@ pub struct LawCatalogEntry {
     pub committee_role: String,
     pub ideology: IdeologyVector,
     pub impacts: LawImpacts,
+}
+
+/// Opción seleccionable (beneficio o sacrificio obligatorio) al crear una ley personalizada.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomLawOption {
+    pub id: String,
+    /// Categoría específica (`"robo"`, `"pib"`, etc.) o `"all"` si aplica a cualquier ley.
+    pub category: String,
+    /// `"benefit"` | `"sacrifice"`
+    pub kind: String,
+    pub label: String,
+    pub description: String,
+    /// Coste en puntos (beneficio) o crédito en puntos (sacrificio).
+    pub points: u8,
+    pub ideology: IdeologyVector,
+    pub impacts: LawImpacts,
+}
+
+/// Especificación enviada desde la UI nativa para crear una ley personalizada en redacción.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomLawSpec {
+    pub title: String,
+    #[serde(default)]
+    pub summary: String,
+    pub category: String,
+    #[serde(default)]
+    pub law_type: LawType,
+    #[serde(default)]
+    pub voting_threshold: VotingThreshold,
+    pub benefit_ids: Vec<String>,
+    pub sacrifice_ids: Vec<String>,
+    pub drafter_id: u64,
 }
 
 /// Puesto o presidencia de comisión parlamentaria (ej. Finanzas, Seguridad, Interior).

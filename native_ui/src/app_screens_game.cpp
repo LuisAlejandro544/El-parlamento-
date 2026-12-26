@@ -301,7 +301,7 @@ void AppController::RefreshCalendarScreen() {
     if (m_summary.contains("law_drafts") && m_summary["law_drafts"].is_array()) {
         for (const auto& ld : m_summary["law_drafts"]) {
             std::string st = JsonString(ld, "status");
-            if ((st == "Scheduled" || st == "Postponed") && ld.contains("scheduled_day") && ld["scheduled_day"].is_number()) {
+            if ((st == "scheduled" || st == "postponed") && ld.contains("scheduled_day") && ld["scheduled_day"].is_number()) {
                 law_days.insert(JsonU64(ld, "scheduled_day", 0));
             }
         }
@@ -420,13 +420,13 @@ void AppController::RefreshCalendarScreen() {
     if (m_summary.contains("law_drafts") && m_summary["law_drafts"].is_array()) {
         for (const auto& ld : m_summary["law_drafts"]) {
             std::string st = JsonString(ld, "status");
-            if ((st != "Scheduled" && st != "Postponed") ||
+            if ((st != "scheduled" && st != "postponed") ||
                 !ld.contains("scheduled_day") || !ld["scheduled_day"].is_number()) continue;
             if (JsonU64(ld, "scheduled_day", 0) != m_calendar_selected_day) continue;
             day_ev << "<div class=\"list-item-alt\"><strong>Debate de Ley</strong> · "
                    << EscapeXml(JsonString(ld, "title", "Proyecto"))
                    << " (Ponente: " << EscapeXml(JsonString(ld, "presenter_name", "Titular")) << ")"
-                   << (st == "Postponed" ? " [Prórroga]" : " [Agendada]")
+                   << (st == "postponed" ? " [Prórroga]" : " [Agendada]")
                    << "<button id=\"cal-go-drafts\" class=\"btn-ochre btn-sm btn-block mt-4\">Ver Agenda de Leyes</button>"
                    << "</div>";
             bind_go_law_drafts = true;
@@ -1057,7 +1057,7 @@ void AppController::RefreshPresidentialTicketScreen() {
 void AppController::RefreshLawsScreen() {
     RefreshSummaryCache();
 
-    // Carga perezosa de categorías (7 con icono SVG) y catálogo de las 21 leyes reales.
+    // Carga perezosa de categorías (10 con icono SVG) y catálogo de las 30 leyes reales.
     if (!m_law_categories.is_array() || m_law_categories.empty()) {
         std::string raw = TakeRustString(pulso_get_law_categories_json());
         m_law_categories = ParseJsonSafe(raw, nlohmann::json::array());
@@ -1099,12 +1099,12 @@ void AppController::RefreshLawsScreen() {
     }
     SetInnerRml("lw-indicators", ind_rml.str());
 
-    // Filtros de las 7 categorías con icono SVG propio (svg://cat/{id}/32).
+    // Filtros de las 10 categorías con icono SVG propio (svg://cat/{id}/32).
     std::ostringstream flt_rml;
     std::vector<std::string> flt_ids;
     flt_rml << "<button id=\"lw-flt-all\" class=\"cat-chip-btn"
             << (m_selected_law_category == "all" ? " cat-chip-active" : "")
-            << "\">Todas (21)</button>";
+            << "\">Todas (" << m_law_catalog.size() << ")</button>";
     flt_ids.push_back("all");
     if (m_law_categories.is_array()) {
         for (const auto& c : m_law_categories) {
@@ -1224,9 +1224,9 @@ void AppController::RefreshLawsScreen() {
     if (m_summary.contains("law_drafts") && m_summary["law_drafts"].is_array()) {
         for (const auto& d : m_summary["law_drafts"]) {
             std::string st = JsonString(d, "status");
-            if (st == "Drafting") ++drafting;
-            else if (st == "Ready") ++ready;
-            else if (st == "Scheduled" || st == "Postponed" || st == "InDiscussion") ++scheduled;
+            if (st == "drafting") ++drafting;
+            else if (st == "ready") ++ready;
+            else if (st == "scheduled" || st == "postponed" || st == "in_discussion") ++scheduled;
         }
     }
     bool disc_open = m_summary.contains("active_discussion") && m_summary["active_discussion"].is_object();
@@ -1254,6 +1254,205 @@ void AppController::RefreshLawsScreen() {
         }
     }
     SetInnerRml("lw-laws-list", rml.str().empty() ? "<div class=\"text-muted\">Sin leyes base cargadas.</div>" : rml.str());
+}
+
+void AppController::RefreshCustomLawScreen() {
+    RefreshSummaryCache();
+
+    if (!m_law_categories.is_array() || m_law_categories.empty()) {
+        std::string raw = TakeRustString(pulso_get_law_categories_json());
+        m_law_categories = ParseJsonSafe(raw, nlohmann::json::array());
+    }
+    if (!m_custom_law_options.is_array() || m_custom_law_options.empty()) {
+        std::string raw = TakeRustString(pulso_get_custom_law_options_json("all"));
+        m_custom_law_options = ParseJsonSafe(raw, nlohmann::json::array());
+    }
+
+    if (auto* csel = dynamic_cast<Rml::ElementFormControlSelect*>(El("cl-category"))) {
+        csel->RemoveAll();
+        if (m_law_categories.is_array()) {
+            for (const auto& c : m_law_categories) {
+                std::string cid = JsonString(c, "id");
+                if (cid.empty()) continue;
+                csel->Add(EscapeXml(JsonString(c, "label", cid)), cid);
+            }
+        }
+        csel->SetValue(m_custom_law_category);
+        if (csel->GetValue().empty() && csel->GetNumOptions() > 0) {
+            csel->SetSelection(0);
+            m_custom_law_category = csel->GetValue();
+        }
+    }
+
+    if (auto* tsel = dynamic_cast<Rml::ElementFormControlSelect*>(El("cl-law-type"))) {
+        tsel->RemoveAll();
+        tsel->Add("Normal", "normal");
+        tsel->Add("Constitucional", "constitutional");
+        tsel->SetValue(m_custom_law_type);
+    }
+
+    if (auto* thsel = dynamic_cast<Rml::ElementFormControlSelect*>(El("cl-threshold"))) {
+        thsel->RemoveAll();
+        thsel->Add("Mayoría simple", "simple_majority");
+        thsel->Add("Mayoría absoluta", "absolute_majority");
+        thsel->Add("Tres quintos (3/5)", "three_fifths");
+        thsel->Add("Dos tercios (2/3)", "two_thirds");
+        thsel->SetValue(m_custom_law_threshold);
+    }
+
+    std::string player_party_id = JsonString(m_summary, "player_party_id");
+    nlohmann::json members = nlohmann::json::array();
+    if (m_engine && !player_party_id.empty()) {
+        std::string raw_m = TakeRustString(pulso_get_party_members_json(m_engine, player_party_id.c_str()));
+        members = ParseJsonSafe(raw_m, nlohmann::json::array());
+    }
+    if (auto* dsel = dynamic_cast<Rml::ElementFormControlSelect*>(El("cl-drafter"))) {
+        dsel->RemoveAll();
+        if (members.is_array()) {
+            for (const auto& m : members) {
+                int64_t mid = JsonInt(m, "id", 0);
+                if (mid <= 0) continue;
+                dsel->Add(EscapeXml(JsonString(m, "full_name", "Miembro")), std::to_string(mid));
+            }
+        }
+        if (m_custom_law_drafter_id > 0) {
+            dsel->SetValue(std::to_string(m_custom_law_drafter_id));
+        }
+        if (dsel->GetValue().empty() && dsel->GetNumOptions() > 0) {
+            dsel->SetSelection(0);
+            m_custom_law_drafter_id = std::atoll(dsel->GetValue().c_str());
+        }
+    }
+
+    SetInputValue("cl-title", m_custom_law_title);
+    SetInputValue("cl-summary", m_custom_law_summary);
+
+    auto has_id = [](const std::vector<std::string>& vec, const std::string& id) {
+        for (const auto& item : vec) {
+            if (item == id) return true;
+        }
+        return false;
+    };
+    auto toggle_id = [](std::vector<std::string>& vec, const std::string& id) -> bool {
+        for (auto it = vec.begin(); it != vec.end(); ++it) {
+            if (*it == id) {
+                vec.erase(it);
+                return true;
+            }
+        }
+        if (vec.size() >= 3) return false;
+        vec.push_back(id);
+        return true;
+    };
+
+    int ben_pts = 0;
+    int sac_pts = 0;
+    double d_gdp = 0.0, d_rev = 0.0, d_exp = 0.0, d_inf = 0.0, d_unemp = 0.0;
+    double d_theft = 0.0, d_murd = 0.0, d_dem = 0.0, d_app = 0.0;
+    auto acc_imp = [&](const nlohmann::json& opt) {
+        if (!opt.contains("impacts") || !opt["impacts"].is_object()) return;
+        const auto& im = opt["impacts"];
+        d_gdp += JsonDouble(im, "gdp_pct_delta", 0.0);
+        d_rev += JsonDouble(im, "revenue_pct_delta", 0.0);
+        d_exp += JsonDouble(im, "expense_pct_delta", 0.0);
+        d_inf += JsonDouble(im, "inflation_delta", 0.0);
+        d_unemp += JsonDouble(im, "unemployment_delta", 0.0);
+        d_theft += JsonDouble(im, "theft_delta", 0.0);
+        d_murd += JsonDouble(im, "murder_delta", 0.0);
+        d_dem += JsonDouble(im, "democracy_delta", 0.0);
+        d_app += JsonDouble(im, "approval_delta", 0.0);
+    };
+
+    std::ostringstream ben_rml;
+    std::ostringstream sac_rml;
+    std::vector<std::string> ben_bind;
+    std::vector<std::string> sac_bind;
+
+    if (m_custom_law_options.is_array()) {
+        for (const auto& opt : m_custom_law_options) {
+            std::string oid = JsonString(opt, "id");
+            std::string ocat = JsonString(opt, "category", "all");
+            std::string okind = JsonString(opt, "kind");
+            if (ocat != "all" && ocat != m_custom_law_category) continue;
+            int pts = static_cast<int>(JsonInt(opt, "points", 1));
+            std::string lbl = JsonString(opt, "label", oid);
+            std::string desc = JsonString(opt, "description");
+            bool is_ben = (okind == "benefit");
+            bool selected = is_ben ? has_id(m_custom_law_benefits, oid) : has_id(m_custom_law_sacrifices, oid);
+
+            if (selected) {
+                if (is_ben) ben_pts += pts;
+                else sac_pts += pts;
+                acc_imp(opt);
+            }
+
+            std::ostringstream& out = is_ben ? ben_rml : sac_rml;
+            out << "<div class=\"" << (selected ? "list-item-card-selected" : "list-item-card-white") << "\">"
+                << "<div class=\"row\" style=\"gap: 8dp;\">"
+                << "<div class=\"fill\">"
+                << "<div class=\"text-card-title\">" << EscapeXml(lbl) << " (" << (is_ben ? "-" : "+") << pts << " pt)</div>"
+                << "<div class=\"text-sm\">" << EscapeXml(desc) << "</div>"
+                << "</div>"
+                << "<button id=\"cl-opt-" << EscapeXml(oid) << "\" class=\""
+                << (selected ? (is_ben ? "btn-green" : "btn-red") : "btn-alt")
+                << " btn-sm btn-nowrap\">" << (selected ? "Quitar" : "Elegir") << "</button>"
+                << "</div></div>";
+
+            if (is_ben) ben_bind.push_back(oid);
+            else sac_bind.push_back(oid);
+        }
+    }
+
+    SetInnerRml("cl-benefits-list", ben_rml.str().empty() ? "<div class=\"text-muted\">Sin beneficios disponibles.</div>" : ben_rml.str());
+    SetInnerRml("cl-sacrifices-list", sac_rml.str().empty() ? "<div class=\"text-muted\">Sin sacrificios disponibles.</div>" : sac_rml.str());
+
+    for (const auto& oid : ben_bind) {
+        OnClick("cl-opt-" + oid, [this, oid, toggle_id](Rml::Event&) {
+            m_custom_law_title = GetInputValue("cl-title");
+            m_custom_law_summary = GetInputValue("cl-summary");
+            if (!toggle_id(m_custom_law_benefits, oid)) {
+                SetText("cl-feedback", "Puedes elegir hasta 3 beneficios.");
+                return;
+            }
+            RefreshCustomLawScreen();
+        });
+    }
+    for (const auto& oid : sac_bind) {
+        OnClick("cl-opt-" + oid, [this, oid, toggle_id](Rml::Event&) {
+            m_custom_law_title = GetInputValue("cl-title");
+            m_custom_law_summary = GetInputValue("cl-summary");
+            if (!toggle_id(m_custom_law_sacrifices, oid)) {
+                SetText("cl-feedback", "Puedes elegir hasta 3 sacrificios.");
+                return;
+            }
+            RefreshCustomLawScreen();
+        });
+    }
+
+    bool balanced = (ben_pts > 0 && sac_pts >= ben_pts);
+    int pct = (ben_pts > 0) ? std::min(100, (sac_pts * 100) / ben_pts) : 0;
+    SetText(
+        "cl-balance-text",
+        "Beneficios: " + std::to_string(ben_pts) + " pts · Sacrificios: " + std::to_string(sac_pts) + " pts" +
+            (balanced ? " · ¡Equilibrada!" : (ben_pts > 0 ? " · Faltan " + std::to_string(std::max(0, ben_pts - sac_pts)) + " pt(s)" : ""))
+    );
+    if (auto* fill = El("cl-balance-fill")) {
+        fill->SetProperty("width", std::to_string(pct) + "%");
+        fill->SetProperty("background-color", balanced ? "#2E6F4E" : "#9B2C2C");
+    }
+
+    auto fmt_d = [](double v, const char* u, int p = 1) -> std::string {
+        return std::string(v >= 0.0 ? "+" : "") + FormatDouble(v, p) + u;
+    };
+    SetText(
+        "cl-impact-preview",
+        "PIB " + fmt_d(d_gdp, "%", 2) + " · Ing. " + fmt_d(d_rev, "%", 1) +
+            " · Gasto " + fmt_d(d_exp, "%", 1) + " · Infl. " + fmt_d(d_inf, "pp", 2) +
+            " · Paro " + fmt_d(d_unemp, "pp", 2) + " · Robo " + fmt_d(d_theft, "", 0) +
+            " · Hom. " + fmt_d(d_murd, "", 1) + " · Dem. " + fmt_d(d_dem, "", 1) +
+            " · Aprob. " + fmt_d(d_app, "", 1)
+    );
+    SetButtonClass("cl-btn-submit", "btn-green btn-sm btn-block", "btn-disabled btn-sm btn-block", balanced);
 }
 
 void AppController::RefreshLawDraftsScreen() {
@@ -1343,7 +1542,7 @@ void AppController::RefreshLawDraftsScreen() {
             int64_t td = std::max<int64_t>(1, JsonInt(d, "total_days", 1));
             int pct = static_cast<int>(std::clamp<int64_t>((pd * 100) / td, 0, 100));
 
-            if (st == "Drafting") {
+            if (st == "drafting") {
                 prog_rml << "<div class=\"list-item-card-white\">"
                          << "<div class=\"row mb-4\" style=\"gap: 6dp;\">"
                          << "<img class=\"cat-icon-sm\" src=\"svg://cat/" << EscapeXml(cat) << "/32\"/>"
@@ -1353,11 +1552,11 @@ void AppController::RefreshLawDraftsScreen() {
                          << "<div class=\"progress-track\"><div class=\"progress-fill\" style=\"width: " << pct << "%;\"/></div>"
                          << "</div>";
             } else {
-                std::string st_lbl = (st == "Ready") ? "Lista en biblioteca"
-                    : (st == "Scheduled") ? "Agendada"
-                    : (st == "Postponed") ? "Prórroga (mañana)"
-                    : (st == "InDiscussion") ? "En discusión"
-                    : (st == "Passed") ? "Aprobada"
+                std::string st_lbl = (st == "ready") ? "Lista en biblioteca"
+                    : (st == "scheduled") ? "Agendada"
+                    : (st == "postponed") ? "Prórroga (mañana)"
+                    : (st == "in_discussion") ? "En discusión"
+                    : (st == "passed") ? "Aprobada"
                     : "Rechazada";
                 lib_rml << "<div class=\"list-item-card-white\">"
                         << "<div class=\"row mb-4\" style=\"gap: 6dp;\">"
@@ -1375,7 +1574,7 @@ void AppController::RefreshLawDraftsScreen() {
                     lib_rml << " · Ponente: " << EscapeXml(pname) << (has_post ? " [Comisión]" : "");
                 }
                 lib_rml << "</div>";
-                if (st == "Ready" || st == "Scheduled" || st == "Postponed") {
+                if (st == "ready" || st == "scheduled" || st == "postponed") {
                     lib_rml << "<div class=\"row\" style=\"gap: 6dp;\">"
                             << "<button id=\"ld-sched-" << did << "\" class=\"btn-blue btn-sm fill\">Agendar</button>"
                             << "<button id=\"ld-disc-" << did << "\" class=\"btn-ochre btn-sm fill\">Discutir hoy</button>"
