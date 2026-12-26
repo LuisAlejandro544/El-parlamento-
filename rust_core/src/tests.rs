@@ -376,19 +376,30 @@ fn deputy_candidate_manual_and_auto_election_flow() {
     assert_eq!(filled.pool.iter().filter(|c| c.selected).count(), filled.max_candidates as usize);
     assert!(filled.pool.iter().any(|c| c.id == first_id && c.selected));
 
-    // Simular día de elección avanzando hasta next_election_day
+    // Simular exactamente el día de elección (0.5s * 8.0x / 4.0 = 1 día).
     let target_day = sim.state.president.next_election_day;
     sim.state.day = target_day.saturating_sub(1);
     sim.set_time_control(false, 8.0);
-    sim.tick(4.0);
+    sim.tick(0.5);
+    assert!(sim.state.president.next_election_day > target_day);
 
-    // El diputado elegido manualmente debe ocupar una curul real con el mismo seed/nombre
+    // El diputado elegido manualmente debe ocupar una curul real con el mismo seed/nombre.
     let seated = sim.state.legislators.iter().find(|l| l.id == first_id);
     if let Some(leg) = seated {
         assert_eq!(leg.seed, first_seed);
         assert_eq!(leg.full_name, first_name);
     }
-    // Tras la elección, el padrón se limpia para el siguiente ciclo.
+    // Justo tras la elección, el padrón se limpia y se desactiva la ventana electoral.
     assert!(sim.state.deputy_slate.pool.is_empty());
+    assert!(!sim.state.deputy_slate.election_active);
+
+    // Al día siguiente, el motor prepara un padrón fresco para el nuevo ciclo electoral.
+    sim.tick(0.5);
+    assert!(!sim.state.deputy_slate.pool.is_empty());
+    assert_eq!(
+        sim.state.deputy_slate.last_cycle_day,
+        sim.state.president.next_election_day
+    );
+    assert!(!sim.state.deputy_slate.election_active);
 }
 
