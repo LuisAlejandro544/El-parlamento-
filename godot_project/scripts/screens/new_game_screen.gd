@@ -204,14 +204,18 @@ func _build_ui() -> void:
 	ThemePalette.style_label(status_lbl, 13, ThemePalette.TEXT_MUTED)
 	side_vb.add_child(status_lbl)
 
-	# Visor 3D del mapa mundial en modo vista previa
+	# Contenedor intermedio para evitar redimensionamiento brusco de SubViewportContainer en HBoxContainer.
+	var map_wrap := Control.new()
+	map_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(map_wrap)
+
 	map_view = MapView3DScript.new()
 	map_view.preview_mode = true
-	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_view.connect("country_tapped", Callable(self, "_on_country_tapped"))
 	map_view.connect("glb_status_changed", Callable(self, "_on_glb_status"))
-	body.add_child(map_view)
+	map_wrap.add_child(map_view)
 
 func _find_country_info(cid: String) -> Dictionary:
 	for c in PLAYABLE_COUNTRIES:

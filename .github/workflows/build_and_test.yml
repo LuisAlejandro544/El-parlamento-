@@ -138,13 +138,13 @@ jobs:
           EOF
           cp "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" "$HOME/.config/godot/editor_settings-4.tres"
 
-      - name: Generar mapa 3D (.glb) y JSONs de países si faltan en el repo
+      - name: Generar mapa 3D (.glb) ligero y JSONs de países si faltan en el repo
         run: |
           if [ ! -f godot_project/data/map/world_political_map.glb ] || [ ! -f godot_project/data/map/playable/MEX.json ]; then
             python3 -m venv /tmp/geo_venv
             /tmp/geo_venv/bin/pip install --upgrade pip
             /tmp/geo_venv/bin/pip install -r tools/requirements.txt
-            /tmp/geo_venv/bin/python tools/generate_map_assets.py --skip-if-present
+            /tmp/geo_venv/bin/python tools/generate_map_assets.py --skip-if-present --no-world-states
             rm -rf /tmp/geo_venv
           else
             echo "Los archivos .glb y .json de países ya existen en el repositorio."
@@ -192,6 +192,8 @@ jobs:
             --export-release "Android APK (32 bits - armeabi-v7a)" \
             ../dist/pulso_civico_armeabi-v7a.apk
           ls -lh dist/
+          echo "=== Contenido más pesado dentro del APK arm64-v8a ==="
+          unzip -l dist/pulso_civico_arm64-v8a.apk | sort -k1 -n | tail -n 15 || true
 
       - name: Subir APK 64 bits (arm64-v8a) como artefacto
         uses: actions/upload-artifact@v4
