@@ -43,7 +43,7 @@ class PulsoApplication : Application() {
                 val details = buildString {
                     appendLine("Fecha: $ts")
                     appendLine("Hilo: ${thread.name}")
-                    appendLine("Android API: ${Build.VERSION.SDK_INT} (${Build.RELEASE})")
+                    appendLine("Android API: ${Build.VERSION.SDK_INT} (${Build.VERSION.RELEASE})")
                     appendLine("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}")
                     appendLine("ABIs: $abi")
                     appendLine("Renderer configurado: $renderer")

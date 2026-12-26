@@ -49,7 +49,7 @@ class CrashReportActivity : AppCompatActivity() {
         val reportText = buildString {
             appendLine("=== REPORTE DE ERROR · PULSO CÍVICO ===")
             appendLine("Título: $titleText")
-            appendLine("Android API: ${Build.VERSION.SDK_INT} (${Build.RELEASE})")
+            appendLine("Android API: ${Build.VERSION.SDK_INT} (${Build.VERSION.RELEASE})")
             appendLine("Equipo: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
             appendLine()
