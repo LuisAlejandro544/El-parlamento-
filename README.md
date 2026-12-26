@@ -11,7 +11,12 @@ Simulador político y legislativo horizontal para Android (32 y 64 bits) constru
 - **Calidad y diagnóstico integrados:**
   - **Khronos Vulkan Validation Layers** (`VK_LAYER_KHRONOS_validation`, `Apache-2.0`) descargadas automáticamente en CI y activables desde Ajustes en Android 8.0+ (API 26+).
   - **Consola de Logs (`console_screen.rml`):** muestra en vivo errores, warnings, info, debug y mensajes de Vulkan/Khronos desde Rust (incluidos pánicos), Lua, RmlUi, C++ y Kotlin, con filtros y botón para copiar todo al portapapeles.
-  - **Pantalla de error (`CrashReportActivity`):** ante cualquier fallo fatal Java/Kotlin o señal nativa (`SIGSEGV`/`SIGABRT`/`SIGBUS`/`SIGFPE`), muestra el error exacto seleccionable en un proceso aislado (`:crash`) con botones para copiar, reiniciar o volver a OpenGL ES 3.0 en un toque.
+  - **Pantalla de error (`CrashReportActivity`):** ante cualquier fallo fatal Java/Kotlin, señal nativa (`SIGSEGV`/`SIGABRT`/`SIGBUS`/`SIGFPE`) o congelamiento detectado por `FreezeWatchdog`, muestra el error exacto seleccionable en un proceso aislado (`:crash`) con botones para copiar, reiniciar o volver a OpenGL ES 3.0 en un toque.
+- **Caché nativa regenerable en `<cacheDir>`:** acelera el arranque sin inflar datos de usuario ni perderse al limpiar caché de Android:
+  - **Vulkan `VkPipelineCache`** (`vulkan/vulkan_pipeline_cache.bin`, validada por `vendorID`/`deviceID`/`pipelineCacheUUID`).
+  - **Mapa 3D y polígonos en binario de Rust** (`map_cache/*.bin`, invalidados por hash FNV-1a 64-bit del origen).
+  - **Binarios de shaders GLES 3.0** (`gles_shaders/*.bin`, vía `glProgramBinary` cuando el driver reporta formatos soportados).
+- **Tipografía fija y configurable:** ignora la escala de fuente del sistema (`fontScale = 1.0f`) y permite elegir tamaño *Pequeño / Mediano / Grande* desde Ajustes.
 - **Sin WebView:** la interfaz `.rml`/`.rcss` se dibuja directamente en GPU con RmlUi 6.2 + LunaSVG + FreeType, evitando el consumo térmico y de batería de Chromium/WebView en móviles.
 - **Modding nativo sin recompilar el APK:**
   - **Interfaz:** `<filesDir>/mods/ui/` sobrescribe cualquier `.rml`, `.rcss` o fuente base.
@@ -80,7 +85,7 @@ assets/
   ui/                # Shell, estilos RCSS y 10 pantallas RML (incluye Consola de Logs)
 rust_core/           # Simulación política, Lua 5.5.1, SVG, .glb (GLES3 + Vulkan 1.1) y C ABI
 native_ui/           # RmlUi 6.2 (GLES3 + Vulkan 1.1), shaders GLSL 450, LogManager, CrashGuard y JNI
-android/             # Contenedor Kotlin horizontal, PulsoApplication, CrashReportActivity y Gradle
+android/             # Contenedor Kotlin horizontal, PulsoApplication, FreezeWatchdog, CrashReportActivity y Gradle
 tools/               # Generadores Python de mapa 3D (.glb), cabecera SPIR-V y limpieza
 .github/workflows/   # CI/CD en la nube para pruebas, Khronos Validation Layers y 2 APKs
 ```
@@ -92,7 +97,7 @@ Ver detalle completo en `STRUCTURE.md`, `ROADMAP.md`, `AI_CONTEXT.md`, `AGENTS.m
 | Dependencia | Capa | Licencia |
 | --- | --- | --- |
 | `RmlUi` 6.2 | C++ UI | MIT |
-| `LunaSVG` 2.4.1 | C++ SVG | MIT |
+| `LunaSVG` 3.2.1 | C++ SVG | MIT |
 | `nlohmann/json` 3.11.3 | C++ JSON | MIT |
 | `FreeType` 2.13.3 | C++ Fuentes | Dual **FTL** / GPLv2 (uso bajo **FTL**) |
 | `mlua` 0.12.3 (`lua55` vendored) | Rust / Lua | MIT |

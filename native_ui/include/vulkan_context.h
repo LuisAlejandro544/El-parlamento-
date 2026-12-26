@@ -28,9 +28,11 @@ public:
     VulkanContext() = default;
     ~VulkanContext();
 
+    void SetCacheDir(const std::string& cache_dir);
     bool Init(ANativeWindow* window, bool enable_validation, std::string& out_error);
     void Destroy();
     bool RecreateSwapchain(int width, int height, std::string& out_error);
+    void SavePipelineCache();
 
     // Ciclo de cuadro
     bool BeginFrame(VkCommandBuffer& out_cmd, uint32_t& out_image_index, bool& out_need_resize);
@@ -52,6 +54,7 @@ public:
     VkQueue GetGraphicsQueue() const { return m_graphics_queue; }
     uint32_t GetGraphicsFamily() const { return m_graphics_family; }
     VkRenderPass GetRenderPass() const { return m_render_pass; }
+    VkPipelineCache GetPipelineCache() const { return m_pipeline_cache; }
     VkExtent2D GetExtent() const { return m_extent; }
     VkFormat GetColorFormat() const { return m_color_format; }
     VkFormat GetDepthFormat() const { return m_depth_format; }
@@ -60,6 +63,7 @@ public:
 private:
     bool CreateInstance(bool enable_validation, std::string& out_error);
     bool PickPhysicalDeviceAndCreateDevice(std::string& out_error);
+    void LoadOrCreatePipelineCache();
     bool CreateSwapchainResources(int req_w, int req_h, std::string& out_error);
     void DestroySwapchainResources();
     VkFormat ChooseDepthFormat() const;
@@ -100,6 +104,14 @@ private:
     std::vector<VkSemaphore> m_render_finished;
     std::vector<VkFence> m_in_flight;
     int m_current_frame = 0;
+
+    std::string m_cache_dir;
+    VkPipelineCache m_pipeline_cache = VK_NULL_HANDLE;
+    uint32_t m_gpu_vendor_id = 0;
+    uint32_t m_gpu_device_id = 0;
+    uint8_t m_pipeline_cache_uuid[VK_UUID_SIZE] {};
+    uint64_t m_last_saved_cache_hash = 0;
+    size_t m_last_saved_cache_size = 0;
 };
 
 #endif // VULKAN_CONTEXT_H

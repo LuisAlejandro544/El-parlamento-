@@ -76,6 +76,7 @@ pub unsafe extern "C" fn pulso_set_log_callback(cb: Option<LogCallbackFn>) {
 pub struct PulsoEngine {
     pub(super) sim: Option<PoliticalSimulation>,
     pub(super) last_summary_json: String,
+    pub(super) cache_dir: Option<std::path::PathBuf>,
     pub(super) map_logic: MapLogicState,
     #[cfg(feature = "gles_renderer")]
     pub(super) map_gl: Option<GlbMapRenderer>,

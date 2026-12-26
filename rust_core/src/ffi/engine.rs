@@ -20,6 +20,7 @@ pub extern "C" fn pulso_engine_create() -> *mut PulsoEngine {
         let engine = PulsoEngine {
             sim: None,
             last_summary_json: "{}".to_string(),
+            cache_dir: None,
             map_logic: MapLogicState::new(),
             #[cfg(feature = "gles_renderer")]
             map_gl: None,
@@ -30,6 +31,26 @@ pub extern "C" fn pulso_engine_create() -> *mut PulsoEngine {
         Box::into_raw(Box::new(engine))
     })
     .unwrap_or(ptr::null_mut())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pulso_set_cache_dir(
+    ptr_engine: *mut PulsoEngine,
+    cache_dir: *const c_char,
+) {
+    if ptr_engine.is_null() {
+        return;
+    }
+    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
+        let raw = cstr_to_string(cache_dir);
+        let trimmed = raw.trim();
+        let engine = &mut *ptr_engine;
+        if trimmed.is_empty() {
+            engine.cache_dir = None;
+        } else {
+            engine.cache_dir = Some(std::path::PathBuf::from(trimmed));
+        }
+    }));
 }
 
 #[unsafe(no_mangle)]

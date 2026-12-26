@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Inicializa el puente nativo y lee preferencias antes de crear la superficie gráfica.
-        NativeBridge.nativeInit(assets, filesDir.absolutePath)
+        NativeBridge.nativeInit(assets, filesDir.absolutePath, cacheDir.absolutePath)
 
         // Si en la sesión anterior se capturó una señal fatal C++/Rust, muestra el reporte primero.
         val previousCrash = NativeBridge.nativeConsumeLastCrash()
@@ -104,9 +104,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Prepara carpetas de partidas y mods fuera del hilo principal.
+        // Prepara carpetas de partidas, mods y caché regenerable fuera del hilo principal.
         lifecycleScope.launch(Dispatchers.IO) {
-            ensureUserDirectories(filesDir)
+            ensureUserDirectories(filesDir, cacheDir)
         }
 
         val renderer = NativeBridge.nativeGetPreferredRenderer()
@@ -203,9 +203,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureUserDirectories(root: File) {
+    private fun ensureUserDirectories(filesRoot: File, cacheRoot: File) {
         listOf("saves", "mods", "mods/lua_scripts", "mods/ui").forEach { rel ->
-            val dir = File(root, rel)
+            val dir = File(filesRoot, rel)
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+        }
+        listOf("vulkan", "gles_shaders", "map_cache").forEach { rel ->
+            val dir = File(cacheRoot, rel)
             if (!dir.exists()) {
                 dir.mkdirs()
             }

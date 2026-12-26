@@ -12,15 +12,41 @@
 #include "log_manager.h"
 
 #include <android/api-level.h>
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <sstream>
 
 namespace {
 
 constexpr const char* kValidationLayerName = "VK_LAYER_KHRONOS_validation";
+constexpr uint32_t kPipelineCacheMagic = 0x5043564Bu; // "PCVK"
+constexpr uint32_t kPipelineCacheVersion = 1u;
+constexpr size_t kMaxPipelineCacheBytes = 16u * 1024u * 1024u;
+
+#pragma pack(push, 1)
+struct PipelineCacheHeader {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t vendor_id;
+    uint32_t device_id;
+    uint8_t uuid[VK_UUID_SIZE];
+    uint32_t data_size;
+};
+#pragma pack(pop)
+
+uint64_t HashBytesFnv1a(const uint8_t* data, size_t len) {
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= static_cast<uint64_t>(data[i]);
+        h *= 0x100000001b3ULL;
+    }
+    return h;
+}
 
 VKAPI_ATTR VkBool32 VKAPI_CALL KhronosDebugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
@@ -69,6 +95,10 @@ VulkanContext::~VulkanContext() {
     Destroy();
 }
 
+void VulkanContext::SetCacheDir(const std::string& cache_dir) {
+    m_cache_dir = cache_dir;
+}
+
 bool VulkanContext::Init(ANativeWindow* window, bool enable_validation, std::string& out_error) {
     Destroy();
     if (!window) {
@@ -96,6 +126,8 @@ bool VulkanContext::Init(ANativeWindow* window, bool enable_validation, std::str
         Destroy();
         return false;
     }
+
+    LoadOrCreatePipelineCache();
 
     int w = ANativeWindow_getWidth(m_window);
     int h = ANativeWindow_getHeight(m_window);
@@ -251,6 +283,9 @@ bool VulkanContext::PickPhysicalDeviceAndCreateDevice(std::string& out_error) {
     VkPhysicalDeviceProperties props {};
     vkGetPhysicalDeviceProperties(m_phys_device, &props);
     m_gpu_name = props.deviceName;
+    m_gpu_vendor_id = props.vendorID;
+    m_gpu_device_id = props.deviceID;
+    std::memcpy(m_pipeline_cache_uuid, props.pipelineCacheUUID, VK_UUID_SIZE);
 
     float priority = 1.0f;
     VkDeviceQueueCreateInfo qci {};
@@ -317,6 +352,145 @@ bool VulkanContext::PickPhysicalDeviceAndCreateDevice(std::string& out_error) {
     }
 
     return true;
+}
+
+void VulkanContext::LoadOrCreatePipelineCache() {
+    if (!m_device) return;
+    if (m_pipeline_cache != VK_NULL_HANDLE) {
+        vkDestroyPipelineCache(m_device, m_pipeline_cache, nullptr);
+        m_pipeline_cache = VK_NULL_HANDLE;
+    }
+    m_last_saved_cache_hash = 0;
+    m_last_saved_cache_size = 0;
+
+    std::vector<uint8_t> initial_blob;
+    const std::string dir = m_cache_dir.empty() ? std::string() : (m_cache_dir + "/vulkan");
+    const std::string path = dir.empty() ? std::string() : (dir + "/vulkan_pipeline_cache.bin");
+
+    if (!path.empty()) {
+        std::ifstream ifs(path, std::ios::binary | std::ios::ate);
+        if (ifs.is_open()) {
+            const std::streamsize file_sz = ifs.tellg();
+            if (file_sz > static_cast<std::streamsize>(sizeof(PipelineCacheHeader)) &&
+                static_cast<size_t>(file_sz) <= sizeof(PipelineCacheHeader) + kMaxPipelineCacheBytes) {
+                ifs.seekg(0, std::ios::beg);
+                PipelineCacheHeader hdr {};
+                if (ifs.read(reinterpret_cast<char*>(&hdr), sizeof(hdr))) {
+                    const size_t payload_sz = static_cast<size_t>(file_sz) - sizeof(hdr);
+                    bool valid_hdr =
+                        hdr.magic == kPipelineCacheMagic &&
+                        hdr.version == kPipelineCacheVersion &&
+                        hdr.vendor_id == m_gpu_vendor_id &&
+                        hdr.device_id == m_gpu_device_id &&
+                        hdr.data_size == payload_sz &&
+                        std::memcmp(hdr.uuid, m_pipeline_cache_uuid, VK_UUID_SIZE) == 0;
+                    if (valid_hdr) {
+                        initial_blob.resize(payload_sz);
+                        if (!ifs.read(reinterpret_cast<char*>(initial_blob.data()), static_cast<std::streamsize>(payload_sz))) {
+                            initial_blob.clear();
+                        }
+                    } else {
+                        LogManager::Instance().Log(
+                            LogLevel::Vulkan,
+                            "VulkanCache",
+                            "Caché de pipelines invalidada (driver/GPU distinto); regenerando."
+                        );
+                        std::remove(path.c_str());
+                    }
+                }
+            }
+        }
+    }
+
+    VkPipelineCacheCreateInfo ci {};
+    ci.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
+    ci.initialDataSize = initial_blob.size();
+    ci.pInitialData = initial_blob.empty() ? nullptr : initial_blob.data();
+
+    VkResult res = vkCreatePipelineCache(m_device, &ci, nullptr, &m_pipeline_cache);
+    if (res != VK_SUCCESS && !initial_blob.empty()) {
+        LogManager::Instance().Log(
+            LogLevel::Warn,
+            "VulkanCache",
+            "Caché VkPipelineCache previa rechazada por el driver; creando nueva vacía."
+        );
+        if (!path.empty()) std::remove(path.c_str());
+        initial_blob.clear();
+        ci.initialDataSize = 0;
+        ci.pInitialData = nullptr;
+        res = vkCreatePipelineCache(m_device, &ci, nullptr, &m_pipeline_cache);
+    }
+
+    if (res == VK_SUCCESS) {
+        if (!initial_blob.empty()) {
+            m_last_saved_cache_size = initial_blob.size();
+            m_last_saved_cache_hash = HashBytesFnv1a(initial_blob.data(), initial_blob.size());
+            LogManager::Instance().Log(
+                LogLevel::Vulkan,
+                "VulkanCache",
+                "VkPipelineCache cargado desde disco (" + std::to_string(initial_blob.size()) + " B)."
+            );
+        } else {
+            LogManager::Instance().Log(LogLevel::Vulkan, "VulkanCache", "VkPipelineCache nuevo creado.");
+        }
+    } else {
+        m_pipeline_cache = VK_NULL_HANDLE;
+        LogManager::Instance().Log(LogLevel::Warn, "VulkanCache", VkErr("vkCreatePipelineCache", res));
+    }
+}
+
+void VulkanContext::SavePipelineCache() {
+    if (!m_device || m_pipeline_cache == VK_NULL_HANDLE || m_cache_dir.empty()) return;
+
+    size_t data_size = 0;
+    if (vkGetPipelineCacheData(m_device, m_pipeline_cache, &data_size, nullptr) != VK_SUCCESS ||
+        data_size == 0 || data_size > kMaxPipelineCacheBytes) {
+        return;
+    }
+
+    std::vector<uint8_t> blob(data_size);
+    if (vkGetPipelineCacheData(m_device, m_pipeline_cache, &data_size, blob.data()) != VK_SUCCESS ||
+        data_size == 0) {
+        return;
+    }
+    blob.resize(data_size);
+
+    uint64_t hash = HashBytesFnv1a(blob.data(), blob.size());
+    if (blob.size() == m_last_saved_cache_size && hash == m_last_saved_cache_hash) {
+        return;
+    }
+
+    const std::string dir = m_cache_dir + "/vulkan";
+    mkdir(dir.c_str(), 0755);
+    const std::string path = dir + "/vulkan_pipeline_cache.bin";
+    const std::string tmp_path = path + ".tmp";
+
+    PipelineCacheHeader hdr {};
+    hdr.magic = kPipelineCacheMagic;
+    hdr.version = kPipelineCacheVersion;
+    hdr.vendor_id = m_gpu_vendor_id;
+    hdr.device_id = m_gpu_device_id;
+    std::memcpy(hdr.uuid, m_pipeline_cache_uuid, VK_UUID_SIZE);
+    hdr.data_size = static_cast<uint32_t>(blob.size());
+
+    std::ofstream ofs(tmp_path, std::ios::binary | std::ios::trunc);
+    if (!ofs.is_open()) return;
+    ofs.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    ofs.write(reinterpret_cast<const char*>(blob.data()), static_cast<std::streamsize>(blob.size()));
+    bool ok = ofs.good();
+    ofs.close();
+
+    if (ok && std::rename(tmp_path.c_str(), path.c_str()) == 0) {
+        m_last_saved_cache_size = blob.size();
+        m_last_saved_cache_hash = hash;
+        LogManager::Instance().Log(
+            LogLevel::Vulkan,
+            "VulkanCache",
+            "VkPipelineCache guardado en disco (" + std::to_string(blob.size()) + " B)."
+        );
+    } else {
+        std::remove(tmp_path.c_str());
+    }
 }
 
 VkFormat VulkanContext::ChooseDepthFormat() const {
@@ -581,6 +755,11 @@ void VulkanContext::Destroy() {
     m_ready = false;
     if (m_device) {
         vkDeviceWaitIdle(m_device);
+        SavePipelineCache();
+        if (m_pipeline_cache != VK_NULL_HANDLE) {
+            vkDestroyPipelineCache(m_device, m_pipeline_cache, nullptr);
+            m_pipeline_cache = VK_NULL_HANDLE;
+        }
         DestroySwapchainResources();
         if (m_render_pass) {
             vkDestroyRenderPass(m_device, m_render_pass, nullptr);

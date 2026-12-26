@@ -70,7 +70,7 @@ public:
     void SetFatalErrorCallback(FatalErrorCallback cb);
 
     // Ciclo de vida motor y backends gráficos
-    void InitEngine(AAssetManager* asset_mgr, const std::string& files_dir);
+    void InitEngine(AAssetManager* asset_mgr, const std::string& files_dir, const std::string& cache_dir);
     bool InitGL(int width, int height);
     bool InitVulkan(ANativeWindow* window, int width, int height);
     void Resize(int width, int height);
@@ -204,6 +204,7 @@ private:
 
     AAssetManager* m_asset_mgr = nullptr;
     std::string m_files_dir;
+    std::string m_cache_dir;
     int m_width = 1280;
     int m_height = 720;
     float m_base_dp_ratio = 1.0f;

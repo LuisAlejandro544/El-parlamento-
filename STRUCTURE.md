@@ -18,8 +18,9 @@
 │           ├── java/org/pulsocivico/simulador/
 │           │   ├── PulsoApplication.kt    # Captura global de excepciones JVM -> CrashReportActivity
 │           │   ├── CrashReportActivity.kt # Pantalla aislada (:crash) con error copiable y fallback GLES3
-│           │   ├── MainActivity.kt        # Host GLES3 (GLSurfaceView) o Vulkan 1.1 (SurfaceView + hilo)
-│           │   └── NativeBridge.kt        # Carga .so nativas y enlaza JNI (GLES3, Vulkan, logs, IME)
+│           │   ├── FreezeWatchdog.kt      # Detecta congelamientos del hilo gráfico -> CrashReportActivity
+│           │   ├── MainActivity.kt        # Host GLES3/VK11, fontScale fijo y creación de dirs en cacheDir
+│           │   └── NativeBridge.kt        # Carga .so nativas y enlaza JNI (GLES3, Vulkan, cacheDir, logs, IME)
 │           └── res/values/
 │               ├── strings.xml      # Nombre de la app
 │               └── themes.xml       # Tema horizontal sin ActionBar
@@ -70,9 +71,9 @@
 │   └── src/
 │       ├── log_manager.cpp
 │       ├── crash_guard.cpp
-│       ├── vulkan_context.cpp
-│       ├── rml_render_gles3.cpp
-│       ├── rml_render_vk11.cpp
+│       ├── vulkan_context.cpp       # Instancia VK 1.1, swapchain, Khronos y VkPipelineCache en cacheDir
+│       ├── rml_render_gles3.cpp     # RmlUi GLES 3.0, svg:// y caché binaria de shaders (PCGB)
+│       ├── rml_render_vk11.cpp      # RmlUi VK 1.1 usando VkPipelineCache compartida
 │       ├── rml_system_android.cpp
 │       ├── rml_file_android.cpp
 │       ├── app_controller.cpp       # Ciclo de vida, backends GLES3/VK11, shell y diferimiento
@@ -92,9 +93,10 @@
 │       │   ├── svg.rs               # Retratos SVG, miniaturas, logos y nombres aleatorios
 │       │   ├── map_gl.rs            # Mapa compartido (cámara/picking) y backend GLES 3.0
 │       │   └── map_vk.rs            # Backend mapa 3D Vulkan 1.1 (ash 0.38)
+│       ├── map_cache.rs             # Caché binaria std (PCGM/PCGP/PCGB) de .glb, picking y shaders
 │       ├── map_common.rs            # Cámara, raycast/picking, parser .glb y cálculo de overlays
-│       ├── map_renderer.rs          # Backend GLES 3.0 (`glow`) apoyado en map_common
-│       ├── map_renderer_vk.rs       # Backend Vulkan 1.1 (`ash 0.38`, 96 B push const) sobre map_common
+│       ├── map_renderer.rs          # Backend GLES 3.0 (`glow`) + caché binaria de shaders y .glb
+│       ├── map_renderer_vk.rs       # Backend Vulkan 1.1 (`ash 0.38`, VkPipelineCache y caché .glb)
 │       ├── models.rs                # Entidades del simulador político
 │       ├── simulation/              # Motor de simulación modularizado por subsistema
 │       │   ├── mod.rs               # PoliticalSimulation, reloj en tiempo real, tick y resumen

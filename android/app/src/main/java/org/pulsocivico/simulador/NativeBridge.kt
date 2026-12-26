@@ -61,7 +61,7 @@ object NativeBridge {
     }
 
     @JvmStatic
-    external fun nativeInit(assetManager: AssetManager, filesDir: String)
+    external fun nativeInit(assetManager: AssetManager, filesDir: String, cacheDir: String)
 
     @JvmStatic
     external fun nativeGetPreferredRenderer(): String

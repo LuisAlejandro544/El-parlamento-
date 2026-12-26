@@ -10,8 +10,9 @@
 
 #[cfg(feature = "vulkan_renderer")]
 pub mod vk_backend {
+    use crate::map_cache::load_glb_meshes_cached;
     use crate::map_common::{
-        compute_mesh_overlay, country_prefix, load_glb_meshes, MapCamera, MapLogicState, MeshKind,
+        compute_mesh_overlay, country_prefix, MapCamera, MapLogicState, MeshKind,
         CAMERA_FAR, CAMERA_FOV_DEG, CAMERA_NEAR,
     };
     use ash::vk::{self, Handle};
@@ -19,6 +20,7 @@ pub mod vk_backend {
     use std::collections::HashMap;
     use std::ffi::{c_void, CStr};
     use std::mem::size_of;
+    use std::path::Path;
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -65,6 +67,7 @@ pub mod vk_backend {
             phys_raw: u64,
             device_raw: u64,
             render_pass_raw: u64,
+            pipeline_cache_raw: u64,
             vert_spv: &[u8],
             frag_spv: &[u8],
         ) -> Result<Self, String> {
@@ -90,6 +93,7 @@ pub mod vk_backend {
             let vk_phys = vk::PhysicalDevice::from_raw(phys_raw as _);
             let vk_device = vk::Device::from_raw(device_raw as _);
             let render_pass = vk::RenderPass::from_raw(render_pass_raw);
+            let pipeline_cache = vk::PipelineCache::from_raw(pipeline_cache_raw);
 
             let instance = unsafe { ash::Instance::load(&static_fn, vk_instance) };
             let device = unsafe { ash::Device::load(instance.fp_v1_0(), vk_device) };
@@ -212,7 +216,7 @@ pub mod vk_backend {
                 .subpass(0)];
 
             let pipeline_res = unsafe {
-                device.create_graphics_pipelines(vk::PipelineCache::null(), &pipeline_info, None)
+                device.create_graphics_pipelines(pipeline_cache, &pipeline_info, None)
             };
 
             unsafe {
@@ -267,9 +271,14 @@ pub mod vk_backend {
             self.destroyed = true;
         }
 
-        pub fn load_glb_bytes(&mut self, bytes: &[u8]) -> Result<(usize, usize), String> {
+        pub fn load_glb_bytes(
+            &mut self,
+            bytes: &[u8],
+            cache_dir: Option<&Path>,
+        ) -> Result<(usize, usize, bool), String> {
             self.clear_meshes();
-            let (parsed, country_count, state_count) = load_glb_meshes(bytes)?;
+            let (parsed, country_count, state_count, from_cache) =
+                load_glb_meshes_cached(bytes, cache_dir)?;
 
             for pm in parsed {
                 let v_bytes = unsafe {
@@ -316,7 +325,7 @@ pub mod vk_backend {
 
             self.country_count = country_count;
             self.state_count = state_count;
-            Ok((self.country_count, self.state_count))
+            Ok((self.country_count, self.state_count, from_cache))
         }
 
         fn create_host_buffer(

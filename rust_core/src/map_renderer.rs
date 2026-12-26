@@ -10,13 +10,21 @@ pub use crate::map_common::*;
 /// Implementación GPU OpenGL ES 3.0 usando `glow` sobre mallas preparadas por `map_common`.
 #[cfg(feature = "gles_renderer")]
 pub mod gl_backend {
+    use crate::map_cache::{
+        fnv1a_64, fnv1a_64_chain, load_glb_meshes_cached, load_shader_binary_file,
+        remove_shader_binary_file, save_shader_binary_file,
+    };
     use crate::map_common::{
-        compute_mesh_overlay, country_prefix, load_glb_meshes, MapCamera, MapLogicState, MeshKind,
+        compute_mesh_overlay, country_prefix, MapCamera, MapLogicState, MeshKind,
     };
     use glam::{Mat4, Vec3};
     use glow::HasContext;
     use std::collections::HashMap;
     use std::ffi::CStr;
+    use std::path::Path;
+
+    const GL_NUM_PROGRAM_BINARY_FORMATS: u32 = 0x87FE;
+    const MAP_SHADER_CACHE_FILE: &str = "map_glb_v1.bin";
 
     #[cfg(target_os = "android")]
     #[link(name = "EGL")]
@@ -90,7 +98,8 @@ void main() {
 
     impl GlbMapRenderer {
         /// Inicializa el contexto OpenGL ES 3.0 en el hilo de render actual (GLSurfaceView).
-        pub unsafe fn new_from_egl() -> Result<Self, String> {
+        /// Devuelve `(renderer, shader_from_cache)`.
+        pub unsafe fn new_from_egl(cache_dir: Option<&Path>) -> Result<(Self, bool), String> {
             #[cfg(target_os = "android")]
             let gles_handle = unsafe {
                 const RTLD_LAZY: std::os::raw::c_int = 1;
@@ -117,21 +126,25 @@ void main() {
                 })
             };
 
-            let program = unsafe { compile_program(&gl, VERT_SRC, FRAG_SRC)? };
+            let (program, shader_cached) =
+                unsafe { compile_or_load_program(&gl, VERT_SRC, FRAG_SRC, cache_dir)? };
             let loc_mvp = unsafe { gl.get_uniform_location(program, "u_mvp") };
             let loc_model = unsafe { gl.get_uniform_location(program, "u_model") };
             let loc_color = unsafe { gl.get_uniform_location(program, "u_color") };
 
-            Ok(Self {
-                gl,
-                program,
-                loc_mvp,
-                loc_model,
-                loc_color,
-                meshes: Vec::new(),
-                country_count: 0,
-                state_count: 0,
-            })
+            Ok((
+                Self {
+                    gl,
+                    program,
+                    loc_mvp,
+                    loc_model,
+                    loc_color,
+                    meshes: Vec::new(),
+                    country_count: 0,
+                    state_count: 0,
+                },
+                shader_cached,
+            ))
         }
 
         /// Libera todos los buffers GPU y el programa (si el contexto GL aún es válido).
@@ -146,8 +159,12 @@ void main() {
             }
         }
 
-        /// Carga los bytes crudos de `world_political_map.glb` y sube las mallas `COUNTRY_*` y `STATE_*`.
-        pub unsafe fn load_glb_bytes(&mut self, bytes: &[u8]) -> Result<(usize, usize), String> {
+        /// Carga `world_political_map.glb` (usando caché binaria si coincide) y sube mallas.
+        pub unsafe fn load_glb_bytes(
+            &mut self,
+            bytes: &[u8],
+            cache_dir: Option<&Path>,
+        ) -> Result<(usize, usize, bool), String> {
             unsafe {
                 for m in self.meshes.drain(..) {
                     self.gl.delete_buffer(m.vbo);
@@ -158,7 +175,8 @@ void main() {
             self.country_count = 0;
             self.state_count = 0;
 
-            let (parsed, country_count, state_count) = load_glb_meshes(bytes)?;
+            let (parsed, country_count, state_count, from_cache) =
+                load_glb_meshes_cached(bytes, cache_dir)?;
             self.country_count = country_count;
             self.state_count = state_count;
 
@@ -212,7 +230,7 @@ void main() {
                     });
                 }
             }
-            Ok((self.country_count, self.state_count))
+            Ok((self.country_count, self.state_count, from_cache))
         }
 
         /// Actualiza colores y elevación 3D de estados según vista previa o capa política activa.
@@ -277,17 +295,84 @@ void main() {
         }
     }
 
-    unsafe fn compile_program(
+    unsafe fn drain_gl_errors(gl: &glow::Context) {
+        unsafe {
+            for _ in 0..8 {
+                if gl.get_error() == glow::NO_ERROR {
+                    break;
+                }
+            }
+        }
+    }
+
+    unsafe fn shader_cache_key(gl: &glow::Context, vert: &str, frag: &str) -> u64 {
+        let renderer = unsafe { gl.get_parameter_string(glow::RENDERER) };
+        let version = unsafe { gl.get_parameter_string(glow::VERSION) };
+        let mut h = fnv1a_64(vert.as_bytes());
+        h = fnv1a_64_chain(h, &[0]);
+        h = fnv1a_64_chain(h, frag.as_bytes());
+        h = fnv1a_64_chain(h, &[0]);
+        h = fnv1a_64_chain(h, renderer.as_bytes());
+        h = fnv1a_64_chain(h, &[0]);
+        fnv1a_64_chain(h, version.as_bytes())
+    }
+
+    unsafe fn compile_or_load_program(
         gl: &glow::Context,
         vert: &str,
         frag: &str,
-    ) -> Result<glow::NativeProgram, String> {
+        cache_dir: Option<&Path>,
+    ) -> Result<(glow::NativeProgram, bool), String> {
         unsafe {
-            let program = gl.create_program().map_err(|e| format!("create_program: {e}"))?;
+            let num_formats = gl.get_parameter_i32(GL_NUM_PROGRAM_BINARY_FORMATS);
+            drain_gl_errors(gl);
+            let can_cache = num_formats > 0 && cache_dir.is_some();
+            let key_hash = if can_cache {
+                shader_cache_key(gl, vert, frag)
+            } else {
+                0
+            };
+
+            if can_cache {
+                if let Some(root) = cache_dir {
+                    if let Some((format, buffer)) =
+                        load_shader_binary_file(root, MAP_SHADER_CACHE_FILE, key_hash)
+                    {
+                        if let Ok(program) = gl.create_program() {
+                            let bin = glow::ProgramBinary { buffer, format };
+                            gl.program_binary(program, &bin);
+                            drain_gl_errors(gl);
+                            if gl.get_program_link_status(program) {
+                                return Ok((program, true));
+                            }
+                            gl.delete_program(program);
+                            remove_shader_binary_file(root, MAP_SHADER_CACHE_FILE);
+                        }
+                    }
+                }
+            }
+
             let vs = compile_shader(gl, glow::VERTEX_SHADER, vert)?;
-            let fs = compile_shader(gl, glow::FRAGMENT_SHADER, frag)?;
+            let fs = match compile_shader(gl, glow::FRAGMENT_SHADER, frag) {
+                Ok(s) => s,
+                Err(e) => {
+                    gl.delete_shader(vs);
+                    return Err(e);
+                }
+            };
+            let program = match gl.create_program() {
+                Ok(p) => p,
+                Err(e) => {
+                    gl.delete_shader(vs);
+                    gl.delete_shader(fs);
+                    return Err(format!("create_program: {e}"));
+                }
+            };
             gl.attach_shader(program, vs);
             gl.attach_shader(program, fs);
+            if can_cache {
+                gl.program_binary_retrievable_hint(program, true);
+            }
             gl.link_program(program);
             gl.delete_shader(vs);
             gl.delete_shader(fs);
@@ -296,7 +381,22 @@ void main() {
                 gl.delete_program(program);
                 return Err(format!("link_program falló: {log}"));
             }
-            Ok(program)
+
+            if can_cache {
+                if let Some(root) = cache_dir {
+                    if let Some(bin) = gl.get_program_binary(program) {
+                        let _ = save_shader_binary_file(
+                            root,
+                            MAP_SHADER_CACHE_FILE,
+                            key_hash,
+                            bin.format,
+                            &bin.buffer,
+                        );
+                    }
+                    drain_gl_errors(gl);
+                }
+            }
+            Ok((program, false))
         }
     }
 

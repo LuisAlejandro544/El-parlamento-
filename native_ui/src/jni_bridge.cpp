@@ -41,6 +41,7 @@ std::deque<std::function<void(AppController&)>> g_event_queue;
 jobject g_asset_mgr_global = nullptr;
 AAssetManager* g_asset_mgr = nullptr;
 std::string g_files_dir;
+std::string g_cache_dir;
 ANativeWindow* g_vk_window = nullptr;
 
 void EnqueueEvent(std::function<void(AppController&)> fn) {
@@ -141,7 +142,8 @@ Java_org_pulsocivico_simulador_NativeBridge_nativeInit(
     JNIEnv* env,
     jclass clazz,
     jobject asset_manager,
-    jstring files_dir
+    jstring files_dir,
+    jstring cache_dir
 ) {
     std::lock_guard<std::mutex> lock(g_state_mutex);
 
@@ -164,6 +166,7 @@ Java_org_pulsocivico_simulador_NativeBridge_nativeInit(
     }
 
     g_files_dir = JStringToUtf8(env, files_dir);
+    g_cache_dir = JStringToUtf8(env, cache_dir);
     CrashGuard::Install(g_files_dir);
 
     if (!g_controller) {
@@ -174,7 +177,7 @@ Java_org_pulsocivico_simulador_NativeBridge_nativeInit(
         g_controller->SetRestartCallback(CallJavaRestart);
         g_controller->SetFatalErrorCallback(CallJavaFatalError);
     }
-    g_controller->InitEngine(g_asset_mgr, g_files_dir);
+    g_controller->InitEngine(g_asset_mgr, g_files_dir, g_cache_dir);
 }
 
 extern "C" JNIEXPORT jstring JNICALL

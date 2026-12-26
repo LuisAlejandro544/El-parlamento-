@@ -4,7 +4,8 @@
 //! - Expone carga de geometría `.glb` para `glow` (OpenGL ES 3.0), renderizado del mapa,
 //!   modos de overlay, enfoque de cámara, zoom/pan y selección (picking) por raycasting.
 
-use super::{cstr_to_string, string_to_c, sync_overlay_colors, PulsoEngine};
+use super::{cstr_to_string, emit_log, string_to_c, sync_overlay_colors, PulsoEngine};
+use crate::map_cache::{load_playable_country_cached, load_world_countries_cached};
 #[cfg(feature = "gles_renderer")]
 use crate::map_renderer::gl_backend::GlbMapRenderer;
 use std::os::raw::c_char;
@@ -22,12 +23,24 @@ pub unsafe extern "C" fn pulso_map_init_gl(ptr_engine: *mut PulsoEngine) -> bool
             if let Some(mut old) = engine.map_gl.take() {
                 old.destroy();
             }
-            match GlbMapRenderer::new_from_egl() {
-                Ok(gl) => {
+            match GlbMapRenderer::new_from_egl(engine.cache_dir.as_deref()) {
+                Ok((gl, shader_cached)) => {
                     engine.map_gl = Some(gl);
+                    emit_log(
+                        1,
+                        "RustGL",
+                        if shader_cached {
+                            "Shader GLES 3.0 del mapa cargado desde caché binaria."
+                        } else {
+                            "Shader GLES 3.0 del mapa compilado desde GLSL."
+                        },
+                    );
                     true
                 }
-                Err(_) => false,
+                Err(e) => {
+                    emit_log(3, "RustGL", &e);
+                    false
+                }
             }
         }
         #[cfg(not(feature = "gles_renderer"))]
@@ -52,13 +65,17 @@ pub unsafe extern "C" fn pulso_map_load_glb(
         unsafe {
             let engine = &mut *ptr_engine;
             let slice = std::slice::from_raw_parts(bytes, len);
+            let cache_dir = engine.cache_dir.clone();
             let Some(gl) = engine.map_gl.as_mut() else {
                 return string_to_c("ERR:Contexto OpenGL ES 3.0 no iniciado".to_string());
             };
-            match gl.load_glb_bytes(slice) {
-                Ok((countries, states)) => {
+            match gl.load_glb_bytes(slice, cache_dir.as_deref()) {
+                Ok((countries, states, from_cache)) => {
                     sync_overlay_colors(engine);
-                    string_to_c(format!("Mapa 3D Rust listo ({countries} países · {states} estados jugables)."))
+                    let src = if from_cache { "caché binaria" } else { ".glb" };
+                    string_to_c(format!(
+                        "Mapa 3D Rust listo ({countries} países · {states} estados · {src})."
+                    ))
                 }
                 Err(e) => string_to_c(format!("ERR:{e}")),
             }
@@ -80,7 +97,22 @@ pub unsafe extern "C" fn pulso_map_load_world_countries_json(
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
-        (*ptr_engine).map_logic.load_world_countries_json(&cstr_to_string(json));
+        let engine = &mut *ptr_engine;
+        let text = cstr_to_string(json);
+        let (entries, from_cache) =
+            load_world_countries_cached(&text, engine.cache_dir.as_deref());
+        let count = entries.len();
+        engine.map_logic.country_picks = entries;
+        if count > 0 {
+            emit_log(
+                1,
+                "MapCache",
+                &format!(
+                    "Países mundiales listos ({count}) desde {}.",
+                    if from_cache { "caché binaria" } else { "JSON" }
+                ),
+            );
+        }
     }));
 }
 
@@ -93,7 +125,22 @@ pub unsafe extern "C" fn pulso_map_append_playable_json(
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
-        (*ptr_engine).map_logic.append_playable_country_json(&cstr_to_string(json));
+        let engine = &mut *ptr_engine;
+        let text = cstr_to_string(json);
+        let (mut entries, from_cache) =
+            load_playable_country_cached(&text, engine.cache_dir.as_deref());
+        let count = entries.len();
+        engine.map_logic.state_picks.append(&mut entries);
+        if count > 0 {
+            emit_log(
+                0,
+                "MapCache",
+                &format!(
+                    "Estados jugables añadidos ({count}) desde {}.",
+                    if from_cache { "caché binaria" } else { "JSON" }
+                ),
+            );
+        }
     }));
 }
 

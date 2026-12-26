@@ -5,11 +5,12 @@
 //!   consumida por la interfaz C++ **RmlUi 6.2** y el puente JNI de Android.
 //! - Mantiene desacoplada la simulación política (`simulation/`, `electoral.rs`, `lua_bridge.rs`,
 //!   `models.rs`, `name_gen.rs`, `svg_portrait.rs`) y el renderizador 3D `.glb` compartido
-//!   (`map_common.rs`, `map_renderer.rs` con `glow` GLES3 y `map_renderer_vk.rs` con `ash` VK1.1).
+//!   (`map_common.rs`, `map_cache.rs`, `map_renderer.rs` con `glow` GLES3 y `map_renderer_vk.rs` con `ash` VK1.1).
 
 pub mod electoral;
 pub mod ffi;
 pub mod lua_bridge;
+pub mod map_cache;
 pub mod map_common;
 pub mod map_renderer;
 pub mod map_renderer_vk;

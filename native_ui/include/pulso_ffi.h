@@ -17,6 +17,7 @@ extern "C" {
 typedef struct PulsoEngine PulsoEngine;
 
 PulsoEngine* pulso_engine_create(void);
+void pulso_set_cache_dir(PulsoEngine* engine, const char* cache_dir);
 void pulso_engine_destroy(PulsoEngine* engine);
 void pulso_free_string(char* str);
 char* pulso_get_engine_info(void);
@@ -86,6 +87,7 @@ char* pulso_map_init_vk(
     uint64_t phys_raw,
     uint64_t device_raw,
     uint64_t render_pass_raw,
+    uint64_t pipeline_cache_raw,
     const uint8_t* vert_spv,
     size_t vert_len,
     const uint8_t* frag_spv,

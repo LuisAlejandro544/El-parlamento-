@@ -72,14 +72,20 @@ void AppController::ReportFatalError(const std::string& title, const std::string
     }
 }
 
-void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& files_dir) {
+void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& files_dir, const std::string& cache_dir) {
     m_asset_mgr = asset_mgr;
     m_files_dir = files_dir;
+    m_cache_dir = cache_dir;
 
     EnsureDir(m_files_dir + "/saves");
     EnsureDir(m_files_dir + "/mods");
     EnsureDir(m_files_dir + "/mods/lua_scripts");
     EnsureDir(m_files_dir + "/mods/ui");
+    if (!m_cache_dir.empty()) {
+        EnsureDir(m_cache_dir + "/vulkan");
+        EnsureDir(m_cache_dir + "/gles_shaders");
+        EnsureDir(m_cache_dir + "/map_cache");
+    }
 
     pulso_set_log_callback(&RustLogBridge);
 
@@ -87,6 +93,9 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
         m_engine = pulso_engine_create();
         std::string info = TakeRustString(pulso_get_engine_info());
         LogManager::Instance().Log(LogLevel::Info, "Controller", "Motor Rust iniciado: " + info);
+    }
+    if (m_engine) {
+        pulso_set_cache_dir(m_engine, m_cache_dir.c_str());
     }
 
     if (m_ideologies.empty()) {
@@ -109,9 +118,11 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
     if (!m_render_gl) {
         m_render_gl = std::make_unique<RmlRenderGLES3>();
     }
+    m_render_gl->SetCacheDir(m_cache_dir);
     if (!m_vk_ctx) {
         m_vk_ctx = std::make_unique<VulkanContext>();
     }
+    m_vk_ctx->SetCacheDir(m_cache_dir);
     if (!m_render_vk) {
         m_render_vk = std::make_unique<RmlRenderVK11>();
     }
@@ -199,6 +210,7 @@ bool AppController::InitGL(int width, int height) {
     m_using_vulkan = false;
     m_render_ready = false;
 
+    m_render_gl->SetCacheDir(m_cache_dir);
     if (!m_render_gl->InitGL()) {
         ReportFatalError("Error inicializando OpenGL ES 3.0", "No se pudo inicializar RmlRenderGLES3 en el contexto EGL.");
         return false;
@@ -237,6 +249,7 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
     m_width = std::max(1, width);
     m_height = std::max(1, height);
 
+    m_vk_ctx->SetCacheDir(m_cache_dir);
     std::string err;
     if (!m_vk_ctx->Init(window, m_vulkan_validation, err)) {
         ReportFatalError(
@@ -275,6 +288,7 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetPhysicalDevice())),
             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_vk_ctx->GetDevice())),
             VkHandleToU64(m_vk_ctx->GetRenderPass()),
+            VkHandleToU64(m_vk_ctx->GetPipelineCache()),
             kSpvMapGlbVert,
             kSpvMapGlbVertSize,
             kSpvMapGlbFrag,
@@ -292,6 +306,8 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
             return false;
         }
     }
+    // Persiste VkPipelineCache tras compilar pipelines RmlUi + mapa 3D.
+    m_vk_ctx->SavePipelineCache();
 
     m_render_ready = true;
     LogManager::Instance().Log(

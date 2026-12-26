@@ -26,6 +26,7 @@ public:
     RmlRenderGLES3();
     ~RmlRenderGLES3() override;
 
+    void SetCacheDir(const std::string& cache_dir);
     bool InitGL();
     void DestroyGL();
     void SetViewport(int width, int height);
@@ -71,6 +72,7 @@ private:
     bool m_scissor_enabled = false;
     Rml::Rectanglei m_scissor_region;
 
+    std::string m_cache_dir;
     std::unordered_map<std::string, std::string> m_custom_svgs;
 };
 

@@ -9,10 +9,12 @@ Plan evolutivo posterior a la migración completa desde Godot hacia **Rust 1.101
 - [x] Integrar **Khronos Vulkan Validation Layers** (`Apache-2.0`, API 26+) con descarga en CI y switch en Ajustes.
 - [x] Añadir **Consola de Logs** en la app (`console_screen.rml` + `LogManager`) recibiendo eventos de Rust (incluidos pánicos), Lua, RmlUi, C++, Vulkan/Khronos y Kotlin.
 - [x] Añadir pantalla aislada de **recuperación ante fallos** (`CrashReportActivity` + `PulsoApplication` + `CrashGuard`) con error copiable y cambio de 1 toque a OpenGL ES 3.0.
+- [x] Detectar congelamientos del hilo gráfico (`FreezeWatchdog` + snapshot diagnóstico sin lock) y fijar la escala tipográfica (`fontScale = 1.0f`) con selector en Ajustes (*Pequeño / Mediano / Grande*).
+- [x] Implementar caché nativa regenerable en `<cacheDir>`: `VkPipelineCache` validada por GPU/UUID, caché binaria en Rust de mallas `.glb` y polígonos de picking (`PCGM`/`PCGP`) y binarios de shaders GLES 3.0 (`PCGB` vía `glProgramBinary`).
 - [x] Portar las 9 pantallas horizontales + Consola y `ThemePalette` a `.rml`/`.rcss` en RmlUi 6.2 sin WebView.
 - [x] Integrar CMake (`RmlUi`, `FreeType`, `LunaSVG`, `nlohmann/json`, `glslc` SPIR-V) y `cargo-ndk` en Gradle para APKs separados `arm64-v8a` y `armeabi-v7a`.
 - [ ] Validar en la primera corrida real de GitHub Actions y corregir posibles avisos de `clang++`/NDK/Rust 1.101/`ash 0.38`.
-- [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.
+- [ ] Verificar en dispositivo físico Android (arm64 y arm32) ambos backends (GLES 3.0 y Vulkan 1.1), capas Khronos, persistencia de cachés en `<cacheDir>`, respuesta táctil, teclado IME, zoom por pellizco y rendimiento térmico.
 
 ## Fase 2 — Experiencia de usuario y persistencia avanzada
 - [ ] Múltiples ranuras de guardado con miniatura de fecha, país y partido (`saves/slot_1.json` ... `slot_5.json`).

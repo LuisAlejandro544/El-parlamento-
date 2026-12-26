@@ -283,13 +283,14 @@ bool RmlRenderVK11::Init(VulkanContext* vk_ctx, std::string& out_error) {
     gpci.renderPass = m_vk->GetRenderPass();
     gpci.subpass = 0;
 
-    VkResult res_tex = vkCreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gpci, nullptr, &m_pipe_tex);
+    VkPipelineCache pipe_cache = m_vk->GetPipelineCache();
+    VkResult res_tex = vkCreateGraphicsPipelines(dev, pipe_cache, 1, &gpci, nullptr, &m_pipe_tex);
 
     VkPipelineShaderStageCreateInfo stages_col[2] = { stages_tex[0], stages_tex[1] };
     stages_col[1].module = fs_col;
     gpci.pStages = stages_col;
     gpci.layout = m_layout_col;
-    VkResult res_col = vkCreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gpci, nullptr, &m_pipe_col);
+    VkResult res_col = vkCreateGraphicsPipelines(dev, pipe_cache, 1, &gpci, nullptr, &m_pipe_col);
 
     vkDestroyShaderModule(dev, vs, nullptr);
     vkDestroyShaderModule(dev, fs_tex, nullptr);

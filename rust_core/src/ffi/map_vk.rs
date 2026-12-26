@@ -19,6 +19,7 @@ pub unsafe extern "C" fn pulso_map_init_vk(
     phys_raw: u64,
     device_raw: u64,
     render_pass_raw: u64,
+    pipeline_cache_raw: u64,
     vert_spv: *const u8,
     vert_len: usize,
     frag_spv: *const u8,
@@ -42,6 +43,7 @@ pub unsafe extern "C" fn pulso_map_init_vk(
                 phys_raw,
                 device_raw,
                 render_pass_raw,
+                pipeline_cache_raw,
                 v_bytes,
                 f_bytes,
             ) {
@@ -58,7 +60,7 @@ pub unsafe extern "C" fn pulso_map_init_vk(
         }
         #[cfg(not(feature = "vulkan_renderer"))]
         {
-            let _ = (get_instance_proc_addr, instance_raw, phys_raw, device_raw, render_pass_raw, vert_len, frag_len);
+            let _ = (get_instance_proc_addr, instance_raw, phys_raw, device_raw, render_pass_raw, pipeline_cache_raw, vert_len, frag_len);
             string_to_c("ERR:Compilado sin vulkan_renderer".to_string())
         }
     }))
@@ -79,13 +81,15 @@ pub unsafe extern "C" fn pulso_map_load_glb_vk(
         unsafe {
             let engine = &mut *ptr_engine;
             let slice = std::slice::from_raw_parts(bytes, len);
+            let cache_dir = engine.cache_dir.clone();
             let Some(vk) = engine.map_vk.as_mut() else {
                 return string_to_c("ERR:Pipeline Vulkan 1.1 no iniciado".to_string());
             };
-            match vk.load_glb_bytes(slice) {
-                Ok((countries, states)) => {
+            match vk.load_glb_bytes(slice, cache_dir.as_deref()) {
+                Ok((countries, states, from_cache)) => {
                     sync_overlay_colors(engine);
-                    let msg = format!("Mapa 3D Rust Vulkan listo ({countries} países · {states} estados).");
+                    let src = if from_cache { "caché binaria" } else { ".glb" };
+                    let msg = format!("Mapa 3D Rust Vulkan listo ({countries} países · {states} estados · {src}).");
                     emit_log(1, "RustVK", &msg);
                     string_to_c(msg)
                 }

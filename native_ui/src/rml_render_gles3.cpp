@@ -13,12 +13,17 @@
 
 #include <android/log.h>
 #include <lunasvg.h>
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
 #include <sstream>
 #include <vector>
 
@@ -77,10 +82,138 @@ void main() {
 }
 )";
 
-GLuint LinkProgram(GLuint vert, GLuint frag) {
+constexpr uint32_t kShaderCacheMagic = 0x50434742u; // "PCGB"
+constexpr uint32_t kShaderCacheVersion = 1u;
+constexpr size_t kMaxShaderBinaryBytes = 8u * 1024u * 1024u;
+
+#pragma pack(push, 1)
+struct ShaderBinaryHeader {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t format;
+    uint32_t payload_len;
+    uint64_t key_hash;
+};
+#pragma pack(pop)
+
+void DrainGlErrors() {
+    for (int i = 0; i < 8; ++i) {
+        if (glGetError() == GL_NO_ERROR) break;
+    }
+}
+
+uint64_t Fnv1a64Chain(uint64_t h, const void* ptr, size_t len) {
+    const auto* bytes = static_cast<const uint8_t*>(ptr);
+    for (size_t i = 0; i < len; ++i) {
+        h ^= static_cast<uint64_t>(bytes[i]);
+        h *= 0x100000001b3ULL;
+    }
+    return h;
+}
+
+uint64_t ComputeProgramCacheKey(const char* vert_src, const char* frag_src) {
+    const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    const uint8_t sep = 0;
+    uint64_t h = 0xcbf29ce484222325ULL;
+    if (vert_src) h = Fnv1a64Chain(h, vert_src, std::strlen(vert_src));
+    h = Fnv1a64Chain(h, &sep, 1);
+    if (frag_src) h = Fnv1a64Chain(h, frag_src, std::strlen(frag_src));
+    h = Fnv1a64Chain(h, &sep, 1);
+    if (renderer) h = Fnv1a64Chain(h, renderer, std::strlen(renderer));
+    h = Fnv1a64Chain(h, &sep, 1);
+    if (version) h = Fnv1a64Chain(h, version, std::strlen(version));
+    return h;
+}
+
+GLuint TryLoadProgramBinary(const std::string& path, uint64_t expected_key) {
+    if (path.empty()) return 0;
+    std::ifstream ifs(path, std::ios::binary | std::ios::ate);
+    if (!ifs.is_open()) return 0;
+    const std::streamsize file_sz = ifs.tellg();
+    if (file_sz <= static_cast<std::streamsize>(sizeof(ShaderBinaryHeader)) ||
+        static_cast<size_t>(file_sz) > sizeof(ShaderBinaryHeader) + kMaxShaderBinaryBytes) {
+        return 0;
+    }
+    ifs.seekg(0, std::ios::beg);
+    ShaderBinaryHeader hdr {};
+    if (!ifs.read(reinterpret_cast<char*>(&hdr), sizeof(hdr))) return 0;
+
+    const size_t payload_sz = static_cast<size_t>(file_sz) - sizeof(hdr);
+    if (hdr.magic != kShaderCacheMagic ||
+        hdr.version != kShaderCacheVersion ||
+        hdr.key_hash != expected_key ||
+        hdr.payload_len == 0 ||
+        hdr.payload_len != payload_sz) {
+        std::remove(path.c_str());
+        return 0;
+    }
+
+    std::vector<uint8_t> payload(payload_sz);
+    if (!ifs.read(reinterpret_cast<char*>(payload.data()), static_cast<std::streamsize>(payload_sz))) {
+        return 0;
+    }
+
+    GLuint prog = glCreateProgram();
+    if (!prog) return 0;
+    glProgramBinary(prog, static_cast<GLenum>(hdr.format), payload.data(), static_cast<GLsizei>(payload.size()));
+    DrainGlErrors();
+    GLint ok = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        glDeleteProgram(prog);
+        std::remove(path.c_str());
+        return 0;
+    }
+    return prog;
+}
+
+void SaveProgramBinary(GLuint prog, const std::string& dir, const std::string& path, uint64_t key_hash) {
+    if (!prog || path.empty()) return;
+    GLint bin_len = 0;
+    glGetProgramiv(prog, GL_PROGRAM_BINARY_LENGTH, &bin_len);
+    DrainGlErrors();
+    if (bin_len <= 0 || static_cast<size_t>(bin_len) > kMaxShaderBinaryBytes) return;
+
+    std::vector<uint8_t> payload(static_cast<size_t>(bin_len));
+    GLsizei written = 0;
+    GLenum format = 0;
+    glGetProgramBinary(prog, bin_len, &written, &format, payload.data());
+    DrainGlErrors();
+    if (written <= 0 || static_cast<size_t>(written) > payload.size()) return;
+    payload.resize(static_cast<size_t>(written));
+
+    mkdir(dir.c_str(), 0755);
+    const std::string tmp_path = path + ".tmp";
+    ShaderBinaryHeader hdr {};
+    hdr.magic = kShaderCacheMagic;
+    hdr.version = kShaderCacheVersion;
+    hdr.format = static_cast<uint32_t>(format);
+    hdr.payload_len = static_cast<uint32_t>(payload.size());
+    hdr.key_hash = key_hash;
+
+    std::ofstream ofs(tmp_path, std::ios::binary | std::ios::trunc);
+    if (!ofs.is_open()) return;
+    ofs.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    ofs.write(reinterpret_cast<const char*>(payload.data()), static_cast<std::streamsize>(payload.size()));
+    bool ok = ofs.good();
+    ofs.close();
+    if (ok) {
+        if (std::rename(tmp_path.c_str(), path.c_str()) != 0) {
+            std::remove(tmp_path.c_str());
+        }
+    } else {
+        std::remove(tmp_path.c_str());
+    }
+}
+
+GLuint LinkProgram(GLuint vert, GLuint frag, bool retrievable_hint) {
     GLuint prog = glCreateProgram();
     glAttachShader(prog, vert);
     glAttachShader(prog, frag);
+    if (retrievable_hint) {
+        glProgramParameteri(prog, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+    }
     glLinkProgram(prog);
 
     GLint ok = 0;
@@ -142,24 +275,66 @@ GLuint RmlRenderGLES3::CompileShader(GLenum type, const char* src) {
     return shader;
 }
 
+void RmlRenderGLES3::SetCacheDir(const std::string& cache_dir) {
+    m_cache_dir = cache_dir;
+}
+
 bool RmlRenderGLES3::InitGL() {
     DestroyGL();
 
-    GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertShaderSrc);
-    GLuint fs_tex = CompileShader(GL_FRAGMENT_SHADER, kFragTexSrc);
-    GLuint fs_col = CompileShader(GL_FRAGMENT_SHADER, kFragColSrc);
-    if (!vs || !fs_tex || !fs_col) {
-        if (vs) glDeleteShader(vs);
-        if (fs_tex) glDeleteShader(fs_tex);
-        if (fs_col) glDeleteShader(fs_col);
-        return false;
+    GLint num_formats = 0;
+    glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &num_formats);
+    DrainGlErrors();
+    const bool can_cache = (num_formats > 0) && !m_cache_dir.empty();
+    const std::string shader_dir = can_cache ? (m_cache_dir + "/gles_shaders") : std::string();
+    const std::string tex_cache_path = can_cache ? (shader_dir + "/rml_tex_v1.bin") : std::string();
+    const std::string col_cache_path = can_cache ? (shader_dir + "/rml_col_v1.bin") : std::string();
+    const uint64_t tex_key = can_cache ? ComputeProgramCacheKey(kVertShaderSrc, kFragTexSrc) : 0;
+    const uint64_t col_key = can_cache ? ComputeProgramCacheKey(kVertShaderSrc, kFragColSrc) : 0;
+
+    bool tex_cached = false;
+    bool col_cached = false;
+    if (can_cache) {
+        m_program_tex = TryLoadProgramBinary(tex_cache_path, tex_key);
+        tex_cached = (m_program_tex != 0);
+        m_program_col = TryLoadProgramBinary(col_cache_path, col_key);
+        col_cached = (m_program_col != 0);
     }
 
-    m_program_tex = LinkProgram(vs, fs_tex);
-    m_program_col = LinkProgram(vs, fs_col);
-    glDeleteShader(vs);
-    glDeleteShader(fs_tex);
-    glDeleteShader(fs_col);
+    if (!m_program_tex || !m_program_col) {
+        GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertShaderSrc);
+        if (!vs) {
+            DestroyGL();
+            return false;
+        }
+        if (!m_program_tex) {
+            GLuint fs_tex = CompileShader(GL_FRAGMENT_SHADER, kFragTexSrc);
+            if (!fs_tex) {
+                glDeleteShader(vs);
+                DestroyGL();
+                return false;
+            }
+            m_program_tex = LinkProgram(vs, fs_tex, can_cache);
+            glDeleteShader(fs_tex);
+            if (m_program_tex && can_cache) {
+                SaveProgramBinary(m_program_tex, shader_dir, tex_cache_path, tex_key);
+            }
+        }
+        if (!m_program_col) {
+            GLuint fs_col = CompileShader(GL_FRAGMENT_SHADER, kFragColSrc);
+            if (!fs_col) {
+                glDeleteShader(vs);
+                DestroyGL();
+                return false;
+            }
+            m_program_col = LinkProgram(vs, fs_col, can_cache);
+            glDeleteShader(fs_col);
+            if (m_program_col && can_cache) {
+                SaveProgramBinary(m_program_col, shader_dir, col_cache_path, col_key);
+            }
+        }
+        glDeleteShader(vs);
+    }
 
     if (!m_program_tex || !m_program_col) {
         DestroyGL();
@@ -173,7 +348,11 @@ bool RmlRenderGLES3::InitGL() {
     m_col_u_translate = glGetUniformLocation(m_program_col, "u_translate");
 
     UpdateProjection();
-    LOGI("RmlRenderGLES3 inicializado correctamente");
+    LOGI(
+        "RmlRenderGLES3 listo (shader_tex=%s, shader_col=%s)",
+        tex_cached ? "cache" : "glsl",
+        col_cached ? "cache" : "glsl"
+    );
     return true;
 }
 
