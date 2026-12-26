@@ -1,72 +1,84 @@
 <div id="screen-party" class="screen-pad">
     <div class="row-stretch">
         <!-- Columna izquierda: Partido + Secretario + Relaciones + Agenda -->
-        <div class="scroll-y fill">
-            <div class="card">
-                <div class="row" style="gap: 12dp;">
+        <div class="scroll-y col-half">
+            <div class="scroll-card card">
+                <div class="row" style="gap: 10dp;">
                     <img id="py-logo" class="avatar-md" src="svg://logo/%23235382/96"/>
                     <div id="py-header-info" class="text-body fill">Cargando partido...</div>
-                    <img id="py-leader-mini" class="avatar-md" src="svg://mini/1/Masculine/44/%23235382/80"/>
+                    <img id="py-leader-mini" class="avatar-sm" src="svg://mini/1/Masculine/44/%23235382/80"/>
                 </div>
             </div>
 
-            <div class="card card-blue-border">
-                <div class="row" style="gap: 12dp;">
+            <div class="scroll-card card card-blue-border">
+                <div class="row" style="gap: 10dp;">
                     <img id="py-sec-portrait" class="avatar-md" src="svg://portrait/1/Masculine/40/%23235382/96"/>
                     <div id="py-sec-info" class="text-body fill">Secretario General</div>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="h3" style="font-size: 19dp;">Relaciones por Ideología</div>
-                <div id="py-relations-list" class="col" style="gap: 6dp;"/>
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Relaciones por Ideología</div>
+                <div id="py-relations-list" class="scroll-card-body"/>
             </div>
 
-            <div class="card">
-                <div class="h3" style="font-size: 19dp;">Agenda de Campañas Recientes</div>
-                <div id="py-campaigns-list" class="col" style="gap: 5dp;"/>
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Agenda de Campañas Recientes</div>
+                <div id="py-campaigns-list" class="scroll-card-body"/>
             </div>
         </div>
 
         <!-- Columna derecha: Programar campañas y discursos -->
-        <div class="scroll-y fill">
-            <div class="card">
-                <div class="h3">Programar Campaña</div>
-                <select id="py-state-opt"/>
-                <select id="py-kind-opt">
-                    <option value="rally">Mitin ciudadano ($180k)</option>
-                    <option value="tv_spot">Pauta en TV y radio ($340k)</option>
-                    <option value="door_to_door">Puerta a puerta ($120k)</option>
-                    <option value="debate">Foro / Debate público ($240k)</option>
-                    <option value="tour">Gira estatal intensiva ($420k)</option>
-                </select>
-                <div class="row" style="gap: 10dp;">
-                    <div class="text-muted" style="font-size: 16dp;">En (días):</div>
+        <div class="scroll-y col-half">
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Programar Campaña</div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 82dp;">Estado:</div>
+                    <select id="py-state-opt" class="form-field"/>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 82dp;">Tipo:</div>
+                    <select id="py-kind-opt" class="form-field">
+                        <option value="rally">Mitin ciudadano ($180k)</option>
+                        <option value="tv_spot">Pauta en TV y radio ($340k)</option>
+                        <option value="door_to_door">Puerta a puerta ($120k)</option>
+                        <option value="debate">Foro / Debate público ($240k)</option>
+                        <option value="tour">Gira estatal intensiva ($420k)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 82dp;">En (días):</div>
                     <input id="py-days" type="text" class="text" style="width: 72dp;" value="3"/>
-                    <button id="py-btn-sched" class="btn-green fill" style="font-size: 17dp;">Agendar Campaña</button>
+                    <button id="py-btn-sched" class="btn-green btn-sm fill">Agendar Campaña</button>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="h3">Pronunciar Discurso Público</div>
-                <select id="py-topic-opt">
-                    <option value="economia">Economía y Empleo</option>
-                    <option value="social">Salud y Bienestar Social</option>
-                    <option value="seguridad">Seguridad Ciudadana</option>
-                    <option value="ambiente">Transición Energética y Clima</option>
-                    <option value="derechos">Derechos Civiles y Transparencia</option>
-                    <option value="federalismo">Autonomía Estatal/Provincial</option>
-                </select>
-                <select id="py-tone-opt">
-                    <option value="moderado">Tono Moderado</option>
-                    <option value="firme">Tono Firme</option>
-                    <option value="tecnico">Tono Técnico</option>
-                    <option value="emocional">Tono Emocional</option>
-                </select>
-                <button id="py-btn-speak" class="btn-ochre" style="font-size: 17dp;">Emitir Mensaje Nacional</button>
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Pronunciar Discurso Público</div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 82dp;">Tema:</div>
+                    <select id="py-topic-opt" class="form-field">
+                        <option value="economia">Economía y Empleo</option>
+                        <option value="social">Salud y Bienestar Social</option>
+                        <option value="seguridad">Seguridad Ciudadana</option>
+                        <option value="ambiente">Transición Energética y Clima</option>
+                        <option value="derechos">Derechos Civiles y Transparencia</option>
+                        <option value="federalismo">Autonomía Estatal/Provincial</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-label" style="width: 82dp;">Tono:</div>
+                    <select id="py-tone-opt" class="form-field">
+                        <option value="moderado">Tono Moderado</option>
+                        <option value="firme">Tono Firme</option>
+                        <option value="tecnico">Tono Técnico</option>
+                        <option value="emocional">Tono Emocional</option>
+                    </select>
+                </div>
+                <button id="py-btn-speak" class="btn-ochre btn-block mt-4">Emitir Mensaje Nacional</button>
             </div>
 
-            <div id="py-feedback" class="text-feedback"/>
+            <div id="py-feedback" class="text-feedback mt-4"/>
         </div>
     </div>
 </div>

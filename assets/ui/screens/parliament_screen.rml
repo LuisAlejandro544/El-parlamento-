@@ -1,18 +1,18 @@
 <div id="screen-parliament" class="screen-pad">
     <div class="row-stretch">
-        <!-- Columna izquierda: Proyectos en trámite y votación nominal con logos -->
-        <div class="scroll-y fill">
-            <div class="card">
-                <div class="h3">Resoluciones y Proyectos en Trámite</div>
-                <div id="pa-bills-list" class="col" style="gap: 10dp;"/>
+        <!-- Columna izquierda: Proyectos en trámite y votación nominal -->
+        <div class="scroll-y col-half">
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Resoluciones y Proyectos en Trámite</div>
+                <div id="pa-bills-list" class="scroll-card-body"/>
             </div>
-            <div id="pa-status" class="text-feedback"/>
+            <div id="pa-status" class="text-feedback mt-4"/>
         </div>
 
         <!-- Columna derecha: Hemiciclo vectorial + Alianzas y bancadas -->
-        <div class="scroll-y fill">
-            <div class="card" style="padding: 12dp;">
-                <div class="h3">Composición Parlamentaria</div>
+        <div class="scroll-y col-half">
+            <div class="scroll-card card" style="padding: 10dp 12dp;">
+                <div class="h3 mb-4">Composición Parlamentaria</div>
                 <div class="hemicycle-box">
                     <img id="pa-hemicycle" class="hemicycle-img" src=""/>
                 </div>
@@ -20,9 +20,9 @@
                 <div id="pa-seat-summary" class="text-muted text-center"/>
             </div>
 
-            <div class="card" style="padding: 12dp;">
-                <div class="h3" style="font-size: 19dp;">Alianzas y Bancadas</div>
-                <div id="pa-coalitions-list" class="col" style="gap: 8dp;"/>
+            <div class="scroll-card card" style="padding: 10dp 12dp;">
+                <div class="h3 mb-6">Alianzas y Bancadas</div>
+                <div id="pa-coalitions-list" class="scroll-card-body"/>
             </div>
         </div>
     </div>

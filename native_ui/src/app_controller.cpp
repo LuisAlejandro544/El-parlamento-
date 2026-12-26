@@ -140,8 +140,8 @@ void AppController::InitEngine(AAssetManager* asset_mgr, const std::string& file
 }
 
 float AppController::FontScaleFactor(const std::string& size_key) {
-    if (size_key == "small") return 0.88f;
-    if (size_key == "large") return 1.12f;
+    if (size_key == "small") return 0.96f;
+    if (size_key == "large") return 1.04f;
     return 1.0f;
 }
 
@@ -151,16 +151,27 @@ std::string AppController::FontSizeDisplayName(const std::string& size_key) {
     return "Mediano";
 }
 
+void AppController::ApplyFontSizeClass() {
+    if (auto* root = El("shell-root")) {
+        root->SetClass("font-sm", m_font_size == "small");
+        root->SetClass("font-md", m_font_size != "small" && m_font_size != "large");
+        root->SetClass("font-lg", m_font_size == "large");
+    }
+}
+
 void AppController::ApplyUiScale() {
     m_base_dp_ratio = std::max(
         0.75f,
         std::min(static_cast<float>(m_width) / 1280.0f, static_cast<float>(m_height) / 720.0f)
     );
-    m_dp_ratio = m_base_dp_ratio * FontScaleFactor(m_font_size);
+    // La geometría se mantiene estable y el selector Pequeño/Mediano/Grande
+    // ajusta principalmente las clases tipográficas (.font-sm/.font-md/.font-lg).
+    m_dp_ratio = m_base_dp_ratio;
     if (m_context) {
         m_context->SetDimensions(Rml::Vector2i(m_width, m_height));
         m_context->SetDensityIndependentPixelRatio(m_dp_ratio);
     }
+    ApplyFontSizeClass();
 }
 
 bool AppController::SetupRmlContext(Rml::RenderInterface* iface, int width, int height) {
@@ -229,14 +240,13 @@ bool AppController::InitGL(int width, int height) {
             LogManager::Instance().Log(LogLevel::Warn, "Controller", "pulso_map_init_gl devolvió false; el mapa 3D podría no renderizar.");
         } else {
             m_map_assets_gl_loaded = false;
-            LoadMapAssetsIntoRust(false);
         }
     }
 
     m_render_ready = true;
     LogManager::Instance().Log(LogLevel::Info, "Controller", "Backend activo: OpenGL ES 3.0 (Rust glow + RmlUi 6.2).");
     LoadShellDocument();
-    NavigateTo(m_current_screen, false);
+    QueueStartupLoading(false);
     return true;
 }
 
@@ -297,7 +307,6 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
         if (vk_res == "OK") {
             m_map_vk_initialized = true;
             m_map_assets_vk_loaded = false;
-            LoadMapAssetsIntoRust(true);
         } else {
             m_map_vk_initialized = false;
             LogManager::Instance().Log(LogLevel::Error, "RustVK", "Fallo inicializando mapa Vulkan: " + vk_res);
@@ -306,8 +315,6 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
             return false;
         }
     }
-    // Persiste VkPipelineCache tras compilar pipelines RmlUi + mapa 3D.
-    m_vk_ctx->SavePipelineCache();
 
     m_render_ready = true;
     LogManager::Instance().Log(
@@ -317,7 +324,7 @@ bool AppController::InitVulkan(ANativeWindow* window, int width, int height) {
         (m_vk_ctx->IsValidationActive() ? ", Khronos Validation ACTIVA)" : ", Khronos Validation inactiva)")
     );
     LoadShellDocument();
-    NavigateTo(m_current_screen, false);
+    QueueStartupLoading(true);
     return true;
 }
 
@@ -439,8 +446,213 @@ bool AppController::LoadShellDocument() {
         return false;
     }
     m_shell_doc->Show();
+    ApplyFontSizeClass();
+    LoadLoadingOverlay();
     BindShellEvents();
     return true;
+}
+
+void AppController::LoadLoadingOverlay() {
+    if (!m_shell_doc) return;
+    std::string rel = "screens/loading_screen.rml";
+    std::string rml_body;
+    if (!m_files_dir.empty()) {
+        rml_body = ReadDiskFile(m_files_dir + "/mods/ui/" + rel);
+    }
+    if (rml_body.empty()) {
+        rml_body = ReadAssetText("ui/" + rel);
+    }
+    if (!rml_body.empty()) {
+        SetInnerRml("loading-overlay", rml_body);
+    }
+}
+
+void AppController::UpdateLoadingOverlay(int pct, const std::string& stage, const std::string& detail) {
+    int clamped = std::clamp(pct, 2, 100);
+    m_loading_pct = clamped;
+    m_loading_stage_text = stage;
+    m_loading_detail_text = detail;
+    SetText("ld-title", m_loading_title);
+    SetText("ld-subtitle", m_loading_subtitle);
+    SetText("ld-stage", stage);
+    SetText("ld-detail", detail);
+    SetText("ld-tip", m_loading_tip);
+    SetText("ld-pct", std::to_string(clamped) + "%");
+    if (auto* fill = El("ld-fill")) {
+        fill->SetAttribute("style", "width: " + std::to_string(clamped) + "%;");
+    }
+}
+
+void AppController::HideLoadingOverlay() {
+    m_loading_active = false;
+    m_loading_frame_shown = false;
+    m_loading_cooldown = 0.0f;
+    m_loading_steps.clear();
+    m_loading_index = 0;
+    m_loading_on_done = nullptr;
+    SetVisible("loading-overlay", false);
+}
+
+void AppController::BeginLoading(
+    const std::string& title,
+    const std::string& subtitle,
+    const std::string& tip,
+    std::vector<LoadingStep> steps,
+    std::function<void()> on_done
+) {
+    m_loading_title = title.empty() ? "PULSO CÍVICO" : title;
+    m_loading_subtitle = subtitle.empty() ? "Carga progresiva optimizada para móvil" : subtitle;
+    m_loading_tip = tip.empty()
+        ? "Consejo: ajusta el tamaño de letra y el límite de FPS en Ajustes."
+        : tip;
+    m_loading_steps = std::move(steps);
+    m_loading_index = 0;
+    m_loading_on_done = std::move(on_done);
+    m_loading_active = true;
+    m_loading_frame_shown = false;
+    m_loading_cooldown = 0.03f;
+    m_map_pointer_id = -1;
+    m_map_dragging = false;
+
+    SetVisible("loading-overlay", true);
+    if (!m_loading_steps.empty()) {
+        const auto& first = m_loading_steps.front();
+        UpdateLoadingOverlay(first.progress_pct, first.stage_text, first.detail_text);
+    } else {
+        UpdateLoadingOverlay(100, "Listo", "Abriendo pantalla...");
+    }
+}
+
+void AppController::TickLoading(float delta_sec) {
+    if (!m_loading_active) return;
+
+    // Permite dibujar primero la pantalla de carga antes de ejecutar el siguiente paso pesado.
+    if (!m_loading_frame_shown) {
+        m_loading_frame_shown = true;
+        return;
+    }
+
+    if (m_loading_cooldown > 0.0f) {
+        m_loading_cooldown -= std::min(delta_sec, 0.05f);
+        return;
+    }
+
+    if (m_loading_index < m_loading_steps.size()) {
+        auto step = m_loading_steps[m_loading_index];
+        UpdateLoadingOverlay(step.progress_pct, step.stage_text, step.detail_text);
+        if (step.work) {
+            step.work();
+        }
+        ++m_loading_index;
+        m_loading_cooldown = 0.05f;
+        m_loading_frame_shown = false;
+        return;
+    }
+
+    auto done_cb = std::move(m_loading_on_done);
+    HideLoadingOverlay();
+    if (done_cb) {
+        done_cb();
+    }
+}
+
+void AppController::QueueStartupLoading(bool for_vulkan) {
+    std::string target_screen = m_current_screen.empty() ? "title" : m_current_screen;
+    std::string backend_label = for_vulkan ? "Vulkan 1.1" : "OpenGL ES 3.0";
+    std::vector<LoadingStep> steps;
+
+    steps.push_back({
+        "Preparando motor gráfico (" + backend_label + ")",
+        "Cargando cachés y recursos base...",
+        15,
+        nullptr
+    });
+
+    if (m_engine && ((for_vulkan && m_map_vk_initialized) || (!for_vulkan && m_map_gl_initialized))) {
+        steps.push_back({
+            "Cargando mapa mundial 3D (.glb)",
+            "Construyendo mallas y polígonos de países",
+            36,
+            [this, for_vulkan]() { LoadMapGlbStage(for_vulkan); }
+        });
+        steps.push_back({
+            "Cargando fronteras mundiales",
+            "Preparando detección táctil de países",
+            58,
+            [this]() { LoadMapWorldCountriesStage(); }
+        });
+        steps.push_back({
+            "Cargando México, Argentina y Colombia",
+            "Integrando divisiones estatales y padrón",
+            76,
+            [this]() {
+                for (const char* cid : kPlayableIds) {
+                    LoadMapPlayableStage(cid);
+                }
+            }
+        });
+    }
+
+    if (for_vulkan) {
+        steps.push_back({
+            "Guardando caché de shaders Vulkan",
+            "Acelera los próximos arranques en este dispositivo",
+            88,
+            [this]() {
+                if (m_vk_ctx) m_vk_ctx->SavePipelineCache();
+            }
+        });
+    }
+
+    steps.push_back({
+        "Preparando menú principal",
+        "Últimos ajustes de interfaz y tipografía",
+        96,
+        [this, target_screen]() {
+            MountScreenTemplate(target_screen, false);
+            RefreshActiveScreen();
+        }
+    });
+
+    BeginLoading(
+        "PULSO CÍVICO",
+        "Iniciando en etapas para cuidar la temperatura",
+        "Consejo: las cachés locales hacen que los siguientes arranques sean más rápidos.",
+        std::move(steps)
+    );
+}
+
+void AppController::NavigateWithLoading(
+    const std::string& screen_id,
+    bool push_history,
+    const std::string& title,
+    const std::string& stage,
+    const std::string& tip
+) {
+    if (!m_shell_doc) return;
+    if (screen_id == m_current_screen && !m_loading_active) return;
+
+    std::vector<LoadingStep> steps = {
+        {
+            stage,
+            "Montando diseño de pantalla...",
+            42,
+            [this, screen_id, push_history]() { MountScreenTemplate(screen_id, push_history); }
+        },
+        {
+            "Actualizando datos y gráficos",
+            "Sincronizando estado con Rust y Lua 5.5.1",
+            88,
+            [this]() { RefreshActiveScreen(); }
+        }
+    };
+
+    BeginLoading(
+        title.empty() ? "PULSO CÍVICO" : title,
+        "Carga progresiva optimizada para móvil",
+        tip,
+        std::move(steps)
+    );
 }
 
 void AppController::ReloadUiFromDisk() {
@@ -558,19 +770,47 @@ void AppController::BindShellEvents() {
     for (const char* tab : tabs) {
         std::string tab_id(tab);
         add_shell_click("nav-" + tab_id, [this, tab_id](Rml::Event&) {
-            NavigateTo(tab_id, true);
+            if (tab_id == "parliament") {
+                NavigateWithLoading(
+                    tab_id,
+                    true,
+                    "CONGRESO",
+                    "Construyendo hemiciclo parlamentario",
+                    "Consejo: negocia coaliciones para asegurar la mayoría simple o calificada."
+                );
+            } else if (tab_id == "laws") {
+                NavigateWithLoading(
+                    tab_id,
+                    true,
+                    "LEYES Y REFORMAS",
+                    "Preparando editor legislativo Lua 5.5.1",
+                    "Consejo: cada cláusula muestra en vivo su impacto fiscal y electoral."
+                );
+            } else if (tab_id == "world_map") {
+                NavigateWithLoading(
+                    tab_id,
+                    true,
+                    "MAPA POLÍTICO",
+                    "Sincronizando mapa 3D y encuestas",
+                    "Consejo: toca un estado o provincia para organizar un mitin o discurso."
+                );
+            } else if (tab_id == "party") {
+                NavigateWithLoading(
+                    tab_id,
+                    true,
+                    "MI PARTIDO",
+                    "Cargando relaciones y campañas",
+                    "Consejo: los discursos modifican la relación con bancadas rivales y afines."
+                );
+            } else {
+                NavigateTo(tab_id, true);
+            }
         });
     }
 }
 
-void AppController::NavigateTo(const std::string& screen_id, bool push_history) {
+void AppController::MountScreenTemplate(const std::string& screen_id, bool push_history) {
     if (!m_shell_doc) return;
-    if (m_event_dispatch_depth > 0) {
-        m_has_pending_nav = true;
-        m_pending_nav_screen = screen_id;
-        m_pending_nav_push_history = push_history;
-        return;
-    }
     if (push_history && screen_id != m_current_screen && !m_current_screen.empty()) {
         m_history.push_back(m_current_screen);
         if (m_history.size() > 24) m_history.erase(m_history.begin());
@@ -594,9 +834,9 @@ void AppController::NavigateTo(const std::string& screen_id, bool push_history) 
     }
 
     SetInnerRml("content-host", rml_body);
+    ApplyFontSizeClass();
     UpdateChromeBars();
     BindScreenEvents(screen_id);
-    RefreshActiveScreen();
 
     if (m_engine) {
         if (screen_id == "new_game") {
@@ -612,6 +852,18 @@ void AppController::NavigateTo(const std::string& screen_id, bool push_history) 
             pulso_map_focus_active_country(m_engine);
         }
     }
+}
+
+void AppController::NavigateTo(const std::string& screen_id, bool push_history) {
+    if (!m_shell_doc) return;
+    if (m_event_dispatch_depth > 0) {
+        m_has_pending_nav = true;
+        m_pending_nav_screen = screen_id;
+        m_pending_nav_push_history = push_history;
+        return;
+    }
+    MountScreenTemplate(screen_id, push_history);
+    RefreshActiveScreen();
     if (m_event_dispatch_depth == 0) {
         m_retired_listeners.clear();
     }
@@ -691,15 +943,54 @@ void AppController::UpdateTopBarStats() {
 void AppController::BindScreenEvents(const std::string& screen_id) {
     if (screen_id == "title") {
         OnClick("btn-new-game", [this](Rml::Event&) {
-            NavigateTo("new_game", true);
+            NavigateWithLoading(
+                "new_game",
+                true,
+                "SELECCIÓN DE PAÍS",
+                "Preparando mapa mundial 3D",
+                "Consejo: arrastra para moverte y pellizca o usa +/- para acercar el mapa."
+            );
         });
         OnClick("btn-load-game", [this](Rml::Event&) {
-            if (LoadGameFromDisk()) {
-                m_in_game = true;
-                NavigateTo("world_map", true);
-            } else {
+            if (!HasSaveFile()) {
                 SetText("title-status", "No hay partida guardada todavía.");
+                return;
             }
+            std::vector<LoadingStep> steps = {
+                {
+                    "Leyendo archivo de guardado",
+                    "Restaurando estado político y económico...",
+                    35,
+                    [this]() {
+                        if (LoadGameFromDisk()) {
+                            m_in_game = true;
+                        }
+                    }
+                },
+                {
+                    "Preparando mapa político 3D",
+                    "Sincronizando estados y partidos",
+                    78,
+                    [this]() {
+                        if (m_in_game) MountScreenTemplate("world_map", true);
+                    }
+                },
+                {
+                    "Finalizando carga",
+                    "Actualizando encuestas y barras",
+                    95,
+                    [this]() {
+                        if (m_in_game) RefreshActiveScreen();
+                        else SetText("title-status", "No se pudo cargar la partida guardada.");
+                    }
+                }
+            };
+            BeginLoading(
+                "CARGANDO PARTIDA",
+                "Restaurando sesión guardada",
+                "Consejo: puedes guardar en cualquier momento desde Ajustes.",
+                std::move(steps)
+            );
         });
         OnClick("btn-options", [this](Rml::Event&) {
             NavigateTo("settings", true);
@@ -801,29 +1092,29 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
             m_setup_mode_create = false;
             SetVisible("ps-mode-existing", true);
             SetVisible("ps-mode-create", false);
-            SetButtonClass("ps-tab-exist", "btn-blue", "btn-navy-alt", true);
-            SetButtonClass("ps-tab-new", "btn-green", "btn-navy-alt", false);
+            SetButtonClass("ps-tab-exist", "btn-blue btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", true);
+            SetButtonClass("ps-tab-new", "btn-green btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", false);
         });
         OnClick("ps-tab-new", [this](Rml::Event&) {
             m_setup_mode_create = true;
             SetVisible("ps-mode-existing", false);
             SetVisible("ps-mode-create", true);
-            SetButtonClass("ps-tab-exist", "btn-blue", "btn-navy-alt", false);
-            SetButtonClass("ps-tab-new", "btn-green", "btn-navy-alt", true);
+            SetButtonClass("ps-tab-exist", "btn-blue btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", false);
+            SetButtonClass("ps-tab-new", "btn-green btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", true);
         });
         OnClick("ps-sub-members", [this](Rml::Event&) {
             m_setup_sub_custom = false;
             SetVisible("ps-members-panel", true);
             SetVisible("ps-custom-panel", false);
-            SetButtonClass("ps-sub-members", "btn-blue fill", "btn-navy-alt fill", true);
-            SetButtonClass("ps-sub-custom", "btn-ochre fill", "btn-navy-alt fill", false);
+            SetButtonClass("ps-sub-members", "btn-blue btn-sm fill", "btn-navy-alt btn-sm fill", true);
+            SetButtonClass("ps-sub-custom", "btn-ochre btn-sm fill", "btn-navy-alt btn-sm fill", false);
         });
         OnClick("ps-sub-custom", [this](Rml::Event&) {
             m_setup_sub_custom = true;
             SetVisible("ps-members-panel", false);
             SetVisible("ps-custom-panel", true);
-            SetButtonClass("ps-sub-members", "btn-blue fill", "btn-navy-alt fill", false);
-            SetButtonClass("ps-sub-custom", "btn-ochre fill", "btn-navy-alt fill", true);
+            SetButtonClass("ps-sub-members", "btn-blue btn-sm fill", "btn-navy-alt btn-sm fill", false);
+            SetButtonClass("ps-sub-custom", "btn-ochre btn-sm fill", "btn-navy-alt btn-sm fill", true);
         });
         OnClick("ps-cs-rand", [this](Rml::Event&) { RandomizeCustomMember(); });
         OnChange("ps-cs-gender", [this](Rml::Event&) { UpdatePartySetupPreviews(); });
@@ -903,14 +1194,14 @@ void AppController::BindScreenEvents(const std::string& screen_id) {
         });
         OnClick("st-btn-vulkan", [this](Rml::Event&) {
             m_selected_renderer = "vulkan";
-            SetButtonClass("st-btn-vulkan", "btn-blue", "btn-alt", true);
-            SetButtonClass("st-btn-gles3", "btn-blue", "btn-alt", false);
+            SetButtonClass("st-btn-vulkan", "btn-blue btn-block mb-6", "btn-alt btn-block mb-6", true);
+            SetButtonClass("st-btn-gles3", "btn-blue btn-block mb-8", "btn-alt btn-block mb-8", false);
             SetText("st-status", "Seleccionado: Vulkan 1.1 (Rust ash + RmlUi 6.2). Pulsa Guardar y Aplicar para reiniciar el motor gráfico.");
         });
         OnClick("st-btn-gles3", [this](Rml::Event&) {
             m_selected_renderer = "gles3";
-            SetButtonClass("st-btn-vulkan", "btn-blue", "btn-alt", false);
-            SetButtonClass("st-btn-gles3", "btn-blue", "btn-alt", true);
+            SetButtonClass("st-btn-vulkan", "btn-blue btn-block mb-6", "btn-alt btn-block mb-6", false);
+            SetButtonClass("st-btn-gles3", "btn-blue btn-block mb-8", "btn-alt btn-block mb-8", true);
             SetText("st-status", "Seleccionado: OpenGL ES 3.0 (Rust glow + RmlUi 6.2). Pulsa Guardar y Aplicar si quieres cambiar.");
         });
         OnChange("st-vk-val-chk", [this](Rml::Event&) {
@@ -1059,12 +1350,14 @@ AppController::MapRect AppController::GetMapViewportRect() const {
 }
 
 bool AppController::IsPointInMapSlot(float x, float y) const {
+    if (m_loading_active) return false;
     MapRect r = GetMapViewportRect();
     if (!r.valid) return false;
     return x >= r.x && x <= (r.x + r.w) && y >= r.y && y <= (r.y + r.h);
 }
 
 void AppController::AdvanceSimulationTick(float delta_sec) {
+    if (m_loading_active) return;
     if (m_in_game && !m_paused && m_engine) {
         if (pulso_tick(m_engine, delta_sec)) {
             RefreshSummaryCache();
@@ -1084,7 +1377,7 @@ void AppController::AdvanceSimulationTick(float delta_sec) {
 }
 
 void AppController::RenderMapLayerGL() {
-    if (!m_engine || !m_map_gl_initialized) return;
+    if (m_loading_active || !m_engine || !m_map_gl_initialized) return;
     MapRect r = GetMapViewportRect();
     if (!r.valid) return;
     int gl_y = m_height - r.y - r.h;
@@ -1092,7 +1385,7 @@ void AppController::RenderMapLayerGL() {
 }
 
 void AppController::RenderMapLayerVulkan(VkCommandBuffer cmd) {
-    if (!m_engine || !m_map_vk_initialized || cmd == VK_NULL_HANDLE) return;
+    if (m_loading_active || !m_engine || !m_map_vk_initialized || cmd == VK_NULL_HANDLE) return;
     MapRect r = GetMapViewportRect();
     if (!r.valid) return;
     uint64_t cmd_raw = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(cmd));
@@ -1103,6 +1396,7 @@ void AppController::RenderFrame(float delta_sec) {
     if (!m_render_ready || m_using_vulkan || !m_context) return;
 
     FlushDeferredUiOps();
+    TickLoading(delta_sec);
     AdvanceSimulationTick(delta_sec);
     m_context->Update();
 
@@ -1122,6 +1416,7 @@ void AppController::RenderFrameVulkan(float delta_sec) {
     if (!m_render_ready || !m_using_vulkan || !m_context || !m_vk_ctx || !m_vk_ctx->IsReady()) return;
 
     FlushDeferredUiOps();
+    TickLoading(delta_sec);
     AdvanceSimulationTick(delta_sec);
     m_context->Update();
 
@@ -1148,7 +1443,7 @@ void AppController::RenderFrameVulkan(float delta_sec) {
 }
 
 void AppController::OnTouchDown(int pointer_id, float x, float y) {
-    if (!m_context) return;
+    if (!m_context || m_loading_active) return;
 
     if (IsPointInMapSlot(x, y) && m_map_pointer_id == -1) {
         m_map_pointer_id = pointer_id;
@@ -1167,7 +1462,7 @@ void AppController::OnTouchDown(int pointer_id, float x, float y) {
 }
 
 void AppController::OnTouchMove(int pointer_id, float x, float y) {
-    if (!m_context) return;
+    if (!m_context || m_loading_active) return;
 
     if (pointer_id == m_map_pointer_id) {
         float dx = x - m_map_last_x;
@@ -1190,7 +1485,7 @@ void AppController::OnTouchMove(int pointer_id, float x, float y) {
 }
 
 void AppController::OnTouchUp(int pointer_id, float x, float y) {
-    if (!m_context) return;
+    if (!m_context || m_loading_active) return;
 
     if (pointer_id == m_map_pointer_id) {
         if (!m_map_dragging && m_engine) {
@@ -1215,7 +1510,7 @@ void AppController::OnTouchUp(int pointer_id, float x, float y) {
 }
 
 void AppController::OnPinchZoom(float scale_factor, float focus_x, float focus_y) {
-    if (!m_engine || scale_factor <= 0.01f) return;
+    if (!m_engine || m_loading_active || scale_factor <= 0.01f) return;
     if (!IsPointInMapSlot(focus_x, focus_y)) return;
     pulso_map_zoom_by(m_engine, 1.0f / scale_factor);
 }
@@ -1235,6 +1530,9 @@ void AppController::OnKeyDown(int rml_key_id, int key_modifiers) {
 }
 
 bool AppController::OnBackPressed() {
+    if (m_loading_active) {
+        return true;
+    }
     if (m_current_screen == "world_map" && !m_selected_state_id.empty()) {
         m_selected_state_id.clear();
         SetVisible("wm-info-panel", false);

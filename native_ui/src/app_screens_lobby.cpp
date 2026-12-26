@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <ctime>
+#include <memory>
 #include <sstream>
 
 using namespace app_internal;
@@ -50,19 +51,56 @@ void AppController::StartCountryAndOpenSetup(const std::string& country_id) {
         return;
     }
     std::string country_json = m_playable_jsons[country_id].get<std::string>();
-    int64_t seed = static_cast<int64_t>(std::time(nullptr));
-    if (!pulso_start_country(m_engine, country_id.c_str(), country_json.c_str(), seed)) {
-        SetText("ng-status", "No se pudo inicializar el país " + country_id);
-        LogManager::Instance().Log(LogLevel::Error, "Controller", "pulso_start_country falló para " + country_id);
-        return;
-    }
-    m_active_country_id = country_id;
-    m_setup_selected_party_id.clear();
-    m_selected_state_id.clear();
-    m_in_game = false;
-    m_paused = true;
-    RefreshSummaryCache();
-    NavigateTo("party_setup", true);
+    std::string cname = CountryDisplayName(country_id);
+    auto start_ok = std::make_shared<bool>(false);
+    std::vector<LoadingStep> steps = {
+        {
+            "Creando sistema electoral de " + cname,
+            "Generando distritos, partidos y bancadas...",
+            28,
+            [this, country_id, country_json, start_ok]() {
+                int64_t seed = static_cast<int64_t>(std::time(nullptr));
+                if (!pulso_start_country(m_engine, country_id.c_str(), country_json.c_str(), seed)) {
+                    LogManager::Instance().Log(LogLevel::Error, "Controller", "pulso_start_country falló para " + country_id);
+                    *start_ok = false;
+                    return;
+                }
+                *start_ok = true;
+                m_active_country_id = country_id;
+                m_setup_selected_party_id.clear();
+                m_selected_state_id.clear();
+                m_in_game = false;
+                m_paused = true;
+            }
+        },
+        {
+            "Sincronizando leyes e IA en Lua 5.5.1",
+            "Preparando resumen inicial de " + cname,
+            62,
+            [this, start_ok]() {
+                if (*start_ok) RefreshSummaryCache();
+            }
+        },
+        {
+            "Cargando partidos y retratos",
+            "Montando pantalla de configuración...",
+            90,
+            [this, start_ok, cname]() {
+                if (*start_ok) {
+                    MountScreenTemplate("party_setup", true);
+                    RefreshActiveScreen();
+                } else {
+                    SetText("ng-status", "No se pudo iniciar la simulación de " + cname + ". Revisa la Consola de Logs.");
+                }
+            }
+        }
+    };
+    BeginLoading(
+        "NUEVA PARTIDA · " + cname,
+        "Preparando simulación política por etapas",
+        "Consejo: podrás elegir un partido existente o fundar uno nuevo con 1 o 2 ideologías.",
+        std::move(steps)
+    );
 }
 
 void AppController::PopulateIdeologySelects() {
@@ -125,15 +163,15 @@ void AppController::RebuildPartySetupPartiesList() {
 
             rml << "<div id=\"ps-party-card-" << EscapeXml(pid) << "\" class=\""
                 << (selected ? "list-item-card-selected" : "list-item-card") << "\">"
-                << "<div class=\"row\" style=\"gap: 10dp;\">"
-                << "<img class=\"avatar-sm\" style=\"width: 44dp; height: 44dp; flex-shrink: 0;\" src=\"svg://logo/" << UrlEncodeHash(hex) << "/64\"/>"
+                << "<div class=\"row\" style=\"gap: 8dp;\">"
+                << "<img class=\"avatar-xs\" src=\"svg://logo/" << UrlEncodeHash(hex) << "/64\"/>"
                 << "<div class=\"col fill\" style=\"gap: 2dp;\">"
-                << "<div style=\"font-size: 17dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
+                << "<div class=\"text-card-title\" style=\"color: " << EscapeXml(hex) << ";\">"
                 << EscapeXml(name) << " (" << EscapeXml(acronym) << ")</div>"
                 << "<div class=\"text-sm\">Apoyo " << FormatDouble(support, 1) << "% · " << seats << " dip.</div>"
                 << "</div>"
                 << "<button id=\"ps-pick-party-" << EscapeXml(pid) << "\" class=\""
-                << (selected ? "btn-blue btn-nowrap" : "btn-navy-alt btn-nowrap") << "\" style=\"font-size: 15dp; padding: 6dp 12dp;\">"
+                << (selected ? "btn-blue btn-sm btn-nowrap" : "btn-navy-alt btn-sm btn-nowrap") << "\" style=\"min-width: 64dp;\">"
                 << (selected ? "Elegido" : "Elegir") << "</button>"
                 << "</div></div>";
             party_ids.push_back(pid);
@@ -188,14 +226,14 @@ void AppController::RebuildPartySetupMembersList() {
         double sal = JsonDouble(m, "monthly_salary", 55000.0);
 
         rml << "<div class=\"list-item-card\">"
-            << "<div class=\"row\" style=\"gap: 12dp;\">"
+            << "<div class=\"row\" style=\"gap: 10dp;\">"
             << "<img class=\"avatar-sm\" src=\"svg://portrait/" << seed << "/" << EscapeXml(gender) << "/" << age << "/" << UrlEncodeHash(party_hex) << "/80\"/>"
-            << "<div class=\"col fill\" style=\"gap: 3dp;\">"
-            << "<div style=\"font-size: 18dp; font-weight: bold; color: #1E2730;\">" << EscapeXml(mname) << "</div>"
+            << "<div class=\"col fill\" style=\"gap: 2dp;\">"
+            << "<div class=\"text-card-title\">" << EscapeXml(mname) << "</div>"
             << "<div class=\"text-sm\">" << EscapeXml(role) << " · " << age << " años · " << EscapeXml(occ) << "</div>"
             << "<div class=\"text-sm\" style=\"color: #235382; font-weight: bold;\">Sueldo: " << FormatMoney(sal) << "/mes</div>"
             << "</div>"
-            << "<button id=\"ps-pick-mem-" << idx << "\" class=\"btn-green btn-nowrap\" style=\"font-size: 15dp; padding: 8dp 14dp;\">Elegir</button>"
+            << "<button id=\"ps-pick-mem-" << idx << "\" class=\"btn-green btn-sm btn-nowrap\" style=\"min-width: 64dp;\">Elegir</button>"
             << "</div></div>";
         member_ids.push_back(mid);
         ++idx;
@@ -217,7 +255,13 @@ void AppController::RebuildPartySetupMembersList() {
             }
             m_in_game = true;
             RefreshSummaryCache();
-            NavigateTo("world_map", true);
+            NavigateWithLoading(
+                "world_map",
+                true,
+                "ENTRANDO AL MAPA",
+                "Preparando mapa político 3D",
+                "Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña."
+            );
         });
     }
 }
@@ -303,7 +347,13 @@ void AppController::ConfirmCustomMember() {
     }
     m_in_game = true;
     RefreshSummaryCache();
-    NavigateTo("world_map", true);
+    NavigateWithLoading(
+        "world_map",
+        true,
+        "ENTRANDO AL MAPA",
+        "Preparando mapa político 3D",
+        "Consejo: pulsa cualquier estado o provincia para revisar encuestas y hacer campaña."
+    );
 }
 
 void AppController::FoundCustomParty() {
@@ -345,7 +395,13 @@ void AppController::FoundCustomParty() {
     }
     m_in_game = true;
     RefreshSummaryCache();
-    NavigateTo("world_map", true);
+    NavigateWithLoading(
+        "world_map",
+        true,
+        "ENTRANDO AL MAPA",
+        "Preparando mapa político 3D",
+        "Consejo: puedes usar la barra inferior para cambiar entre Mapa, Partido, Congreso y Leyes."
+    );
 }
 
 void AppController::RefreshSettingsScreen() {
@@ -365,8 +421,8 @@ void AppController::RefreshSettingsScreen() {
         }
     }
     SetCheckboxChecked("st-vk-val-chk", m_vulkan_validation);
-    SetButtonClass("st-btn-vulkan", "btn-blue", "btn-alt", m_selected_renderer == "vulkan");
-    SetButtonClass("st-btn-gles3", "btn-blue", "btn-alt", m_selected_renderer != "vulkan");
+    SetButtonClass("st-btn-vulkan", "btn-blue btn-block mb-6", "btn-alt btn-block mb-6", m_selected_renderer == "vulkan");
+    SetButtonClass("st-btn-gles3", "btn-blue btn-block mb-8", "btn-alt btn-block mb-8", m_selected_renderer != "vulkan");
 
     std::string active_desc = m_using_vulkan
         ? ("Vulkan 1.1 (" + (m_vk_ctx ? m_vk_ctx->GetGpuName() : std::string("GPU")) +
@@ -387,14 +443,14 @@ void AppController::RefreshConsoleScreen() {
         : "Backend: OpenGL ES 3.0";
     SetText("cn-backend-lbl", backend_lbl);
 
-    SetButtonClass("cn-flt-all", "btn-blue", "btn-navy-alt", m_console_filter == -1);
-    SetButtonClass("cn-flt-err", "btn-red", "btn-navy-alt", m_console_filter == static_cast<int>(LogLevel::Error));
-    SetButtonClass("cn-flt-warn", "btn-ochre", "btn-navy-alt", m_console_filter == static_cast<int>(LogLevel::Warn));
-    SetButtonClass("cn-flt-info", "btn-blue", "btn-navy-alt", m_console_filter == static_cast<int>(LogLevel::Info));
-    SetButtonClass("cn-flt-vk", "btn-plum", "btn-navy-alt", m_console_filter == static_cast<int>(LogLevel::Vulkan));
+    SetButtonClass("cn-flt-all", "btn-blue btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", m_console_filter == -1);
+    SetButtonClass("cn-flt-err", "btn-red btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", m_console_filter == static_cast<int>(LogLevel::Error));
+    SetButtonClass("cn-flt-warn", "btn-ochre btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", m_console_filter == static_cast<int>(LogLevel::Warn));
+    SetButtonClass("cn-flt-info", "btn-blue btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", m_console_filter == static_cast<int>(LogLevel::Info));
+    SetButtonClass("cn-flt-vk", "btn-plum btn-sm btn-nowrap", "btn-navy-alt btn-sm btn-nowrap", m_console_filter == static_cast<int>(LogLevel::Vulkan));
 
     if (entries.empty()) {
-        SetInnerRml("cn-log-list", "<div class=\"text-muted\" style=\"font-size: 14dp;\">Sin entradas para este filtro.</div>");
+        SetInnerRml("cn-log-list", "<div class=\"text-muted\">Sin entradas para este filtro.</div>");
         return;
     }
 
@@ -402,7 +458,7 @@ void AppController::RefreshConsoleScreen() {
     int shown = 0;
     for (auto it = entries.rbegin(); it != entries.rend() && shown < 220; ++it, ++shown) {
         const char* color = LogManager::LevelColorHex(it->level);
-        rml << "<div style=\"border-bottom: 1dp #EBE7DE; padding: 4dp 2dp; font-size: 12dp; color: #1E2730;\">"
+        rml << "<div class=\"text-log-entry\" style=\"border-bottom: 1dp #EBE7DE; padding: 4dp 2dp;\">"
             << "<span style=\"color: #596673;\">[" << EscapeXml(it->timestamp) << "] </span>"
             << "<span style=\"font-weight: bold; color: " << color << ";\">[" << LogManager::LevelName(it->level) << "] </span>"
             << "<span style=\"font-weight: bold; color: #1F3448;\">[" << EscapeXml(it->tag) << "] </span>"

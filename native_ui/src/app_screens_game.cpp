@@ -143,9 +143,9 @@ void AppController::RefreshPartyScreen() {
             std::string tier = JsonString(r, "tier", "Neutral");
             double score_pct = std::clamp((rel_norm + 1.0) * 50.0, 0.0, 100.0);
             std::string tone = rel_norm >= 0.20 ? "#2E6F4E" : (rel_norm <= -0.20 ? "#9B2C2C" : "#596673");
-            rml << "<div class=\"row\" style=\"border-bottom: 1dp #EBE7DE; padding-bottom: 4dp;\">"
-                << "<div class=\"text-body fill\" style=\"font-size: 14dp;\">" << EscapeXml(pname) << "</div>"
-                << "<div style=\"font-size: 14dp; font-weight: bold; color: " << tone << ";\">"
+            rml << "<div class=\"list-divider-row\">"
+                << "<div class=\"text-body fill\">" << EscapeXml(pname) << "</div>"
+                << "<div class=\"text-sm flex-shrink-0\" style=\"font-weight: bold; color: " << tone << ";\">"
                 << EscapeXml(tier) << " (" << FormatDouble(score_pct, 0) << "/100)</div></div>";
         }
         SetInnerRml("py-relations-list", rml.str().empty() ? "<div class=\"text-sm\">Sin relaciones registradas.</div>" : rml.str());
@@ -323,12 +323,12 @@ void AppController::RefreshParliamentScreen() {
             double support = JsonDouble(b, "projected_yes_pct", 50.0);
             double clamped = std::clamp(support, 0.0, 100.0);
             const char* bar_color = clamped >= 50.0 ? "#2E6F4E" : (clamped >= 40.0 ? "#B76E22" : "#9B2C2C");
-            bills_rml << "<div class=\"card\">"
-                      << "<div class=\"h3\" style=\"font-size: 19dp;\">" << EscapeXml(title) << "</div>"
+            bills_rml << "<div class=\"list-item-card\">"
+                      << "<div class=\"text-card-title mb-4\">" << EscapeXml(title) << "</div>"
                       << "<div class=\"text-sm\">Etapa: " << EscapeXml(stage) << " · Apoyo estimado: " << FormatDouble(support, 1) << "%</div>"
                       << "<div class=\"vote-bar\"><div class=\"vote-bar-fill\" style=\"width: "
                       << FormatDouble(clamped, 1) << "%; background-color: " << bar_color << ";\">&#160;</div></div>"
-                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue\" style=\"font-size: 15dp;\">Forzar avance de votación</button>"
+                      << "<button id=\"pa-adv-" << EscapeXml(bid) << "\" class=\"btn-blue btn-sm btn-block\">Forzar avance de votación</button>"
                       << "</div>";
             bill_ids.push_back(bid);
         }
@@ -336,7 +336,7 @@ void AppController::RefreshParliamentScreen() {
     SetInnerRml(
         "pa-bills-list",
         bills_rml.str().empty()
-            ? "<div class=\"card\"><div class=\"text-muted\">No hay proyectos en trámite ahora. Crea uno en Leyes.</div></div>"
+            ? "<div class=\"list-item-card\"><div class=\"text-muted\">No hay proyectos en trámite ahora. Crea uno en Leyes.</div></div>"
             : bills_rml.str()
     );
     for (const auto& bid : bill_ids) {
@@ -368,10 +368,10 @@ void AppController::RefreshParliamentScreen() {
             int64_t seats = JsonInt(p, "lower_seats", 0);
             std::string hex = JsonString(p, "color_hex", "#596673");
             bool in_coal = p.contains("in_coalition") && p["in_coalition"].is_boolean() && p["in_coalition"].get<bool>();
-            coal_rml << "<div class=\"row\" style=\"border-bottom: 1dp #EBE7DE; padding-bottom: 6dp;\">"
-                     << "<div class=\"fill\" style=\"font-size: 16dp; font-weight: bold; color: " << EscapeXml(hex) << ";\">"
+            coal_rml << "<div class=\"list-divider-row\">"
+                     << "<div class=\"fill text-body\" style=\"font-weight: bold; color: " << EscapeXml(hex) << ";\">"
                      << EscapeXml(pname) << " (" << seats << " dip.)" << (in_coal ? " · Aliado" : "") << "</div>"
-                     << "<button id=\"pa-coal-" << EscapeXml(pid) << "\" class=\"btn-navy-alt btn-nowrap\" style=\"font-size: 14dp; padding: 5dp 10dp;\">Negociar</button>"
+                     << "<button id=\"pa-coal-" << EscapeXml(pid) << "\" class=\"btn-navy-alt btn-sm btn-nowrap\">Negociar</button>"
                      << "</div>";
             coal_ids.push_back(pid);
         }
@@ -401,11 +401,11 @@ void AppController::RefreshLawsScreen() {
             std::string title = l.value("title", std::string("Ley vigente"));
             std::string cat = l.value("category", std::string("economia"));
             std::string summary = l.value("summary", std::string());
-            rml << "<div class=\"card\" style=\"margin-bottom: 8dp;\">"
-                << "<div class=\"h3\" style=\"font-size: 16dp;\">" << EscapeXml(title) << "</div>"
-                << "<div class=\"text-sm\">Categoría: " << EscapeXml(CategoryDisplayName(cat)) << "</div>"
-                << "<div class=\"text-muted\" style=\"font-size: 13dp;\">" << EscapeXml(summary) << "</div>"
-                << "<button id=\"lw-reform-" << idx << "\" class=\"btn-navy-alt\" style=\"font-size: 14dp;\">Reformar</button>"
+            rml << "<div class=\"list-item-card-white\">"
+                << "<div class=\"text-card-title mb-4\">" << EscapeXml(title) << "</div>"
+                << "<div class=\"text-sm mb-4\">Categoría: " << EscapeXml(CategoryDisplayName(cat)) << "</div>"
+                << "<div class=\"text-muted mb-6\">" << EscapeXml(summary) << "</div>"
+                << "<button id=\"lw-reform-" << idx << "\" class=\"btn-navy-alt btn-sm btn-block\">Reformar</button>"
                 << "</div>";
             laws.push_back(l);
             ++idx;
@@ -496,10 +496,10 @@ void AppController::RebuildLawClausesUI() {
     std::ostringstream rml;
     for (size_t i = 0; i < m_editing_clauses.size(); ++i) {
         const auto& c = m_editing_clauses[i];
-        rml << "<div class=\"list-item-card\" style=\"background-color: #EBE7DE; padding: 8dp 10dp;\">"
+        rml << "<div class=\"list-item-alt\">"
             << "<div class=\"row\">"
-            << "<div class=\"text-body fill\" style=\"font-size: 16dp; font-weight: bold;\">" << EscapeXml(c.label) << "</div>"
-            << "<div id=\"lw-cval-" << i << "\" class=\"text-feedback\" style=\"font-size: 16dp;\">"
+            << "<div class=\"text-body fill\" style=\"font-weight: bold;\">" << EscapeXml(c.label) << "</div>"
+            << "<div id=\"lw-cval-" << i << "\" class=\"text-feedback flex-shrink-0\" style=\"font-weight: bold;\">"
             << FormatDouble(c.value, 2) << " " << EscapeXml(c.unit) << "</div>"
             << "</div>"
             << "<input id=\"lw-crange-" << i << "\" class=\"range\" type=\"range\" min=\"" << c.min_value << "\" max=\"" << c.max_value
@@ -623,11 +623,11 @@ void AppController::RefreshPresidencyScreen() {
         for (const auto& b : m_summary["active_bills"]) {
             if (JsonString(b, "stage") != "PresidentialDesk") continue;
             std::string bid = JsonString(b, "id");
-            desk_rml << "<div class=\"card-alt\" style=\"padding: 8dp;\">"
-                     << "<div class=\"text-body\" style=\"font-weight: bold;\">" << EscapeXml(JsonString(b, "title", "Decreto")) << "</div>"
+            desk_rml << "<div class=\"list-item-alt\">"
+                     << "<div class=\"text-card-title mb-6\">" << EscapeXml(JsonString(b, "title", "Decreto")) << "</div>"
                      << "<div class=\"row\">"
-                     << "<button id=\"pr-sign-" << EscapeXml(bid) << "\" class=\"btn-green fill\" style=\"font-size: 14dp;\">Promulgar</button>"
-                     << "<button id=\"pr-veto-" << EscapeXml(bid) << "\" class=\"btn-red fill\" style=\"font-size: 14dp;\">Vetar</button>"
+                     << "<button id=\"pr-sign-" << EscapeXml(bid) << "\" class=\"btn-green btn-sm fill\">Promulgar</button>"
+                     << "<button id=\"pr-veto-" << EscapeXml(bid) << "\" class=\"btn-red btn-sm fill\">Vetar</button>"
                      << "</div></div>";
             desk_ids.push_back(bid);
         }
@@ -652,8 +652,8 @@ void AppController::RefreshPresidencyScreen() {
     if (m_summary.contains("news") && m_summary["news"].is_array()) {
         for (const auto& n : m_summary["news"]) {
             std::string date_lbl = JsonString(n, "date_label");
-            news_rml << "<div class=\"card-alt\" style=\"padding: 8dp;\">"
-                     << "<div style=\"font-size: 14dp; font-weight: bold; color: #1F3448;\">"
+            news_rml << "<div class=\"list-item-alt\">"
+                     << "<div class=\"text-card-title mb-4\" style=\"color: #1F3448;\">"
                      << (date_lbl.empty() ? "" : ("[" + EscapeXml(date_lbl) + "] "))
                      << EscapeXml(JsonString(n, "headline", "Noticia")) << "</div>"
                      << "<div class=\"text-sm\">" << EscapeXml(JsonString(n, "impact_summary")) << "</div>"

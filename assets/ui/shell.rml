@@ -4,7 +4,7 @@
         <link type="text/rcss" href="rcss/theme.rcss"/>
     </head>
     <body>
-        <div id="shell-root" class="shell-root">
+        <div id="shell-root" class="shell-root font-md">
             <!-- Barra superior compacta (solo visible en pantallas dentro de partida) -->
             <div id="top-bar" class="top-bar hidden">
                 <img id="logo-top" class="top-logo" src="svg://logo/%23235382/56"/>
@@ -30,6 +30,9 @@
                 <button id="nav-presidency" class="btn-tab btn-navy-alt">Ejecutivo</button>
                 <button id="nav-settings" class="btn-tab btn-navy-alt">Ajustes</button>
             </div>
+
+            <!-- Capa de pantalla de carga por etapas (se monta desde screens/loading_screen.rml) -->
+            <div id="loading-overlay" class="loading-overlay hidden"/>
         </div>
     </body>
 </rml>

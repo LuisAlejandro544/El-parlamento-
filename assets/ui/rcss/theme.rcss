@@ -6,13 +6,23 @@
  *   ACCENT_BLUE #235382 | ACCENT_GREEN #2E6F4E | ACCENT_RED #9B2C2C
  *   ACCENT_OCHRE #B76E22 | ACCENT_PLUM #633B6B
  *
+ * Correcciones clave para RmlUi 6.2 en Android (Pequeño / Mediano / Grande):
+ * - Estiliza explícitamente `scrollbarvertical`, `select` (`selectvalue`, `selectarrow`,
+ *   `selectbox`, `option`), `input.checkbox` e `input.range` (`slidertrack`,
+ *   `sliderprogress`, `sliderbar`), ya que RmlUi no trae estilos por defecto.
+ * - Usa `display: block` y `width: auto` en tarjetas dentro de `.scroll-y` para evitar
+ *   el colapso a ancho cero cuando aparece el scrollbar vertical.
+ * - Escala tipografía mediante clases raíz (`.font-sm`, `.font-md`, `.font-lg`) sin
+ *   encoger botones ni áreas táctiles.
+ * - Incluye estilos de la pantalla de carga por etapas (`.loading-*`).
+ *
  * Modding de UI: coloca una copia modificada en `<filesDir>/mods/ui/rcss/theme.rcss`
  * para personalizar colores, bordes, tipografía y espaciado sin recompilar el APK.
  */
 
 body {
     font-family: "PulsoSans";
-    font-size: 18dp;
+    font-size: 16dp;
     color: #1E2730;
     background-color: transparent;
     width: 100%;
@@ -32,6 +42,7 @@ body {
 .shell-root {
     display: flex;
     flex-direction: column;
+    position: relative;
     width: 100%;
     height: 100%;
     margin: 0;
@@ -41,54 +52,120 @@ body {
 .content-host {
     flex: 1;
     width: 100%;
+    min-height: 0;
+    min-width: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
 }
 
-/* Barra superior compacta en una fila */
+/* =========================================================================
+ * Scrollbar vertical nativa de RmlUi 6.2 (sin estilo por defecto)
+ * ========================================================================= */
+scrollbarvertical {
+    width: 10dp;
+    margin-left: 2dp;
+    background-color: #EBE7DE;
+    border-radius: 5dp;
+}
+
+scrollbarvertical slidertrack {
+    width: 10dp;
+    background-color: #EBE7DE;
+    border-radius: 5dp;
+}
+
+scrollbarvertical sliderbar {
+    width: 8dp;
+    min-height: 28dp;
+    margin-left: 1dp;
+    background-color: #9AA5B1;
+    border-radius: 4dp;
+}
+
+scrollbarvertical sliderbar:hover,
+scrollbarvertical sliderbar:active {
+    background-color: #235382;
+}
+
+scrollbarvertical sliderarrowdec,
+scrollbarvertical sliderarrowinc {
+    width: 0;
+    height: 0;
+}
+
+scrollbarhorizontal {
+    height: 8dp;
+    background-color: #EBE7DE;
+}
+
+scrollbarhorizontal slidertrack {
+    height: 8dp;
+    background-color: #EBE7DE;
+}
+
+scrollbarhorizontal sliderbar {
+    height: 6dp;
+    min-width: 28dp;
+    margin-top: 1dp;
+    background-color: #9AA5B1;
+    border-radius: 3dp;
+}
+
+scrollbarhorizontal sliderarrowdec,
+scrollbarhorizontal sliderarrowinc {
+    width: 0;
+    height: 0;
+}
+
+/* =========================================================================
+ * Barras superior e inferior compactas
+ * ========================================================================= */
 .top-bar {
     display: flex;
     flex-direction: row;
     align-items: center;
     background-color: #1F3448;
-    padding: 8dp 12dp;
-    gap: 10dp;
+    padding: 6dp 12dp;
+    gap: 8dp;
     flex-shrink: 0;
+    min-height: 46dp;
+    box-sizing: border-box;
 }
 
 .top-logo {
-    width: 36dp;
-    height: 36dp;
+    width: 34dp;
+    height: 34dp;
     flex-shrink: 0;
 }
 
 .top-title {
-    font-size: 20dp;
+    font-size: 18dp;
     font-weight: bold;
     color: #F7F5F0;
-    min-width: 210dp;
+    min-width: 100dp;
     flex: 1;
     white-space: nowrap;
     overflow: hidden;
 }
 
 .top-stats {
-    font-size: 17dp;
+    font-size: 15dp;
     color: #D5DEE7;
-    flex: 1;
+    flex: 1.2;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
 }
 
 .top-date {
-    font-size: 18dp;
+    font-size: 15dp;
     color: #E7D8B6;
     font-weight: bold;
+    white-space: nowrap;
     flex-shrink: 0;
 }
 
-/* Barra inferior horizontal con busto del Secretario y pestañas */
 .bottom-bar {
     display: flex;
     flex-direction: row;
@@ -97,24 +174,30 @@ body {
     padding: 6dp 10dp;
     gap: 6dp;
     flex-shrink: 0;
+    min-height: 54dp;
+    box-sizing: border-box;
 }
 
 .bottom-sec-avatar {
-    width: 44dp;
-    height: 44dp;
+    width: 42dp;
+    height: 42dp;
     flex-shrink: 0;
 }
 
-/* Tarjetas y contenedores */
+/* =========================================================================
+ * Tarjetas y contenedores
+ * ========================================================================= */
 .card {
     box-sizing: border-box;
     background-color: #FFFFFF;
     border: 1dp #CFC9BC;
     border-radius: 12dp;
-    padding: 14dp;
+    padding: 12dp;
     display: flex;
     flex-direction: column;
     gap: 8dp;
+    min-width: 0;
+    min-height: 0;
     flex-shrink: 0;
 }
 
@@ -124,10 +207,7 @@ body {
     border: 1dp #CFC9BC;
     border-radius: 10dp;
     padding: 10dp;
-    display: flex;
-    flex-direction: column;
-    gap: 6dp;
-    flex-shrink: 0;
+    display: block;
 }
 
 .card-alt {
@@ -136,32 +216,33 @@ body {
     border: 1dp #CFC9BC;
     border-radius: 10dp;
     padding: 10dp;
-    display: flex;
-    flex-direction: column;
-    gap: 6dp;
-    flex-shrink: 0;
+    display: block;
 }
 
 .card-navy {
+    box-sizing: border-box;
     background-color: #1F3448;
     border: 1dp #B76E22;
-    border-radius: 18dp;
-    padding: 28dp;
+    border-radius: 16dp;
+    padding: 24dp;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 16dp;
+    gap: 14dp;
+    min-width: 0;
 }
 
 .card-menu {
+    box-sizing: border-box;
     background-color: #FFFFFF;
     border: 1dp #CFC9BC;
-    border-radius: 18dp;
-    padding: 28dp;
+    border-radius: 16dp;
+    padding: 24dp;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 16dp;
+    gap: 12dp;
+    min-width: 0;
 }
 
 .card-blue-border {
@@ -173,23 +254,41 @@ body {
     border-radius: 0;
 }
 
+.card-green-border {
+    border-color: #2E6F4E;
+}
+
+.card-sky-border {
+    border-color: #2D6A9F;
+}
+
+.card-ochre-border {
+    border-color: #B76E22;
+}
+
 .screen-pad {
-    padding: 12dp 16dp;
+    box-sizing: border-box;
+    padding: 10dp 14dp;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10dp;
+    gap: 8dp;
     overflow: hidden;
     background-color: #F4F2EC;
 }
 
 .screen-pad-lg {
-    padding: 28dp 42dp;
+    box-sizing: border-box;
+    padding: 22dp 32dp;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    gap: 28dp;
+    gap: 22dp;
     background-color: #F4F2EC;
 }
 
@@ -198,164 +297,271 @@ body {
     flex-direction: row;
     align-items: center;
     gap: 8dp;
+    min-width: 0;
+    flex-shrink: 0;
 }
 
 .row-stretch {
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    gap: 14dp;
+    gap: 12dp;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
 }
 
 .col {
     display: flex;
     flex-direction: column;
-    gap: 8dp;
+    gap: 7dp;
+    min-width: 0;
 }
 
 .col-fill {
     display: flex;
     flex-direction: column;
-    gap: 10dp;
+    gap: 8dp;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
 }
 
-/* Nota RmlUi 6.2: `display: block` en contenedores con scroll evita que el motor
- * comprima horizontal o verticalmente las tarjetas y botones internos al desbordar. */
+.block {
+    display: block;
+    width: auto;
+    box-sizing: border-box;
+}
+
+.mb-4 { margin-bottom: 4dp; }
+.mb-6 { margin-bottom: 6dp; }
+.mb-8 { margin-bottom: 8dp; }
+.mt-4 { margin-top: 4dp; }
+.mt-6 { margin-top: 6dp; }
+
+/* Nota crítica RmlUi 6.2:
+ * En `.scroll-y` (`overflow-y: auto`), los hijos directos deben ser `display: block`
+ * con `width: auto` (NO `width: 100%` + `display: flex` + `box-sizing: border-box`),
+ * ya que `width: 100%` con scrollbar activo colapsa el contenido a 0px de ancho. */
 .scroll-y {
     overflow-y: auto;
+    overflow-x: hidden;
     flex: 1;
     display: block;
     box-sizing: border-box;
-    width: 100%;
-    padding-right: 6dp;
+    min-height: 0;
+    min-width: 0;
+    padding-right: 4dp;
 }
 
+.scroll-y-fill {
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex: 1;
+    display: block;
+    box-sizing: border-box;
+    min-height: 0;
+    min-width: 0;
+    padding-right: 4dp;
+}
+
+.scroll-card,
 .scroll-y > .card,
 .scroll-y > .card-paper,
 .scroll-y > .card-alt {
-    width: 100%;
+    display: block;
+    width: auto;
+    box-sizing: border-box;
     margin-bottom: 8dp;
+    flex-shrink: 0;
 }
 
-.scroll-y > .row {
-    width: 100%;
-    margin-bottom: 8dp;
+.scroll-card-body {
+    display: block;
+    width: auto;
+    box-sizing: border-box;
 }
 
 .list-item-card {
     display: block;
-    width: 100%;
+    width: auto;
     box-sizing: border-box;
     background-color: #F4F2EC;
+    border: 1dp #CFC9BC;
+    border-radius: 10dp;
+    padding: 9dp 10dp;
+    margin-bottom: 7dp;
+}
+
+.list-item-card-selected {
+    display: block;
+    width: auto;
+    box-sizing: border-box;
+    background-color: #FFFFFF;
+    border: 2dp #235382;
+    border-radius: 10dp;
+    padding: 8dp 9dp;
+    margin-bottom: 7dp;
+}
+
+.list-item-card-white {
+    display: block;
+    width: auto;
+    box-sizing: border-box;
+    background-color: #FFFFFF;
     border: 1dp #CFC9BC;
     border-radius: 10dp;
     padding: 10dp;
     margin-bottom: 8dp;
 }
 
-.list-item-card-selected {
+.list-item-alt {
     display: block;
-    width: 100%;
+    width: auto;
     box-sizing: border-box;
-    background-color: #FFFFFF;
-    border: 1dp #235382;
-    border-radius: 10dp;
-    padding: 10dp;
-    margin-bottom: 8dp;
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    border-radius: 8dp;
+    padding: 8dp 10dp;
+    margin-bottom: 7dp;
+}
+
+.list-divider-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8dp;
+    border-bottom: 1dp #EBE7DE;
+    padding: 5dp 0;
+    min-width: 0;
 }
 
 .fill {
     flex: 1;
     min-width: 0;
+    min-height: 0;
+}
+
+.flex-shrink-0 {
+    flex-shrink: 0;
 }
 
 .hidden {
     display: none;
 }
 
-/* Tipografía */
-.h1 {
-    font-size: 44dp;
-    font-weight: bold;
-    color: #F7F5F0;
+/* Columnas proporcionales para pantallas de 2 paneles */
+.col-parties-list {
+    width: 39%;
+    min-width: 250dp;
+    max-width: 400dp;
+    flex-shrink: 0;
+    min-height: 0;
 }
 
-.h2 {
-    font-size: 26dp;
-    font-weight: bold;
-    color: #1F3448;
+.col-half {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
 }
 
-.h3 {
-    font-size: 22dp;
-    font-weight: bold;
-    color: #1F3448;
+.col-laws-list {
+    flex: 0.46;
+    min-width: 0;
+    min-height: 0;
 }
 
-.subtitle-gold {
-    font-size: 18dp;
-    color: #E7D8B6;
+.col-laws-editor {
+    flex: 0.54;
+    min-width: 0;
+    min-height: 0;
 }
 
-.text-hero {
-    font-size: 19dp;
-    color: #D7E0E8;
-}
+/* =========================================================================
+ * Tipografía base (Mediano) + escalas Pequeño (.font-sm) / Grande (.font-lg)
+ * Cambian solo el tamaño de letra sin romper proporciones ni áreas táctiles.
+ * ========================================================================= */
+.h1 { font-size: 38dp; font-weight: bold; color: #F7F5F0; }
+.h2 { font-size: 22dp; font-weight: bold; color: #1F3448; }
+.h3 { font-size: 18dp; font-weight: bold; color: #1F3448; }
 
-.text-tech {
-    font-size: 15dp;
-    color: #AEBECD;
-}
+.subtitle-gold { font-size: 16dp; color: #E7D8B6; }
+.text-hero { font-size: 17dp; color: #D7E0E8; line-height: 24dp; }
+.text-tech { font-size: 13dp; color: #AEBECD; }
+.text-muted { font-size: 14dp; color: #596673; }
+.text-sm { font-size: 13dp; color: #596673; }
+.text-body { font-size: 15dp; color: #1E2730; }
+.text-feedback { font-size: 14dp; color: #235382; }
+.text-error { font-size: 14dp; color: #9B2C2C; }
+.text-card-title { font-size: 16dp; font-weight: bold; color: #1E2730; }
+.text-log-entry { font-size: 12dp; color: #1E2730; }
 
-.text-muted {
-    font-size: 16dp;
-    color: #596673;
-}
+.font-sm .h1 { font-size: 34dp; }
+.font-sm .h2 { font-size: 19dp; }
+.font-sm .h3 { font-size: 16dp; }
+.font-sm .top-title { font-size: 16dp; }
+.font-sm .top-stats { font-size: 13dp; }
+.font-sm .top-date { font-size: 13dp; }
+.font-sm .subtitle-gold { font-size: 14dp; }
+.font-sm .text-hero { font-size: 15dp; line-height: 21dp; }
+.font-sm .text-tech { font-size: 12dp; }
+.font-sm .text-muted { font-size: 12dp; }
+.font-sm .text-sm { font-size: 12dp; }
+.font-sm .text-body { font-size: 13dp; }
+.font-sm .text-feedback { font-size: 12dp; }
+.font-sm .text-error { font-size: 12dp; }
+.font-sm .text-card-title { font-size: 14dp; }
+.font-sm .form-label { font-size: 12dp; }
+.font-sm .text-log-entry { font-size: 11dp; }
+.font-sm button, .font-sm .btn { font-size: 13dp; }
+.font-sm .btn-tab { font-size: 14dp; }
+.font-sm .btn-menu-lg { font-size: 19dp; }
+.font-sm .btn-menu-md { font-size: 16dp; }
+.font-sm input.text { font-size: 13dp; }
+.font-sm select { font-size: 13dp; }
 
-.text-sm {
-    font-size: 15dp;
-    color: #596673;
-}
+.font-lg .h1 { font-size: 42dp; }
+.font-lg .h2 { font-size: 24dp; }
+.font-lg .h3 { font-size: 20dp; }
+.font-lg .top-title { font-size: 20dp; }
+.font-lg .top-stats { font-size: 16dp; }
+.font-lg .top-date { font-size: 16dp; }
+.font-lg .subtitle-gold { font-size: 18dp; }
+.font-lg .text-hero { font-size: 19dp; line-height: 26dp; }
+.font-lg .text-tech { font-size: 14dp; }
+.font-lg .text-muted { font-size: 15dp; }
+.font-lg .text-sm { font-size: 15dp; }
+.font-lg .text-body { font-size: 17dp; }
+.font-lg .text-feedback { font-size: 16dp; }
+.font-lg .text-error { font-size: 16dp; }
+.font-lg .text-card-title { font-size: 18dp; }
+.font-lg .form-label { font-size: 15dp; }
+.font-lg .text-log-entry { font-size: 14dp; }
+.font-lg button, .font-lg .btn { font-size: 16dp; }
+.font-lg .btn-tab { font-size: 17dp; }
+.font-lg .btn-menu-lg { font-size: 22dp; }
+.font-lg .btn-menu-md { font-size: 19dp; }
+.font-lg input.text { font-size: 17dp; }
+.font-lg select { font-size: 16dp; }
 
-.text-body {
-    font-size: 18dp;
-    color: #1E2730;
-}
+.text-center { text-align: center; }
+.text-right { text-align: right; }
 
-.text-feedback {
-    font-size: 17dp;
-    color: #235382;
-}
-
-.text-error {
-    font-size: 17dp;
-    color: #9B2C2C;
-}
-
-.text-center {
-    text-align: center;
-}
-
-.text-right {
-    text-align: right;
-}
-
-/* Botones institucionales.
- * Nota RmlUi 6.2: NO usar `display: inline-flex` ni `flex` en `<button>`, porque RmlUi
- * no construye elementos flex anónimos para texto plano sin envolver en `<span>`. */
+/* =========================================================================
+ * Botones institucionales
+ * Nota RmlUi 6.2: NO usar `display: inline-flex` ni `flex` en `<button>`.
+ * ========================================================================= */
 button, .btn {
     display: inline-block;
     box-sizing: border-box;
     font-family: "PulsoSans";
-    padding: 8dp 14dp;
+    padding: 7dp 12dp;
     border-radius: 8dp;
     border: 1dp rgba(0, 0, 0, 32);
     color: #F7F5F0;
-    font-size: 17dp;
+    font-size: 15dp;
     font-weight: bold;
     background-color: #2C4660;
     text-align: center;
@@ -363,10 +569,21 @@ button, .btn {
     flex-shrink: 0;
 }
 
+.btn-block {
+    display: block;
+    width: auto;
+    text-align: center;
+}
+
 .btn-nowrap {
     white-space: nowrap;
     flex-shrink: 0;
-    min-width: 82dp;
+    min-width: 72dp;
+}
+
+.btn-sm {
+    font-size: 13dp;
+    padding: 5dp 10dp;
 }
 
 button:active, .btn:active {
@@ -374,6 +591,7 @@ button:active, .btn:active {
 }
 
 .btn-blue { background-color: #235382; }
+.btn-sky { background-color: #2D6A9F; }
 .btn-green { background-color: #2E6F4E; }
 .btn-red { background-color: #9B2C2C; }
 .btn-ochre { background-color: #B76E22; }
@@ -392,19 +610,22 @@ button:active, .btn:active {
 }
 
 .btn-speed {
-    min-width: 44dp;
-    height: 34dp;
-    padding: 4dp 8dp;
-    line-height: 24dp;
-    font-size: 14dp;
+    min-width: 40dp;
+    height: 32dp;
+    padding: 4dp 7dp;
+    line-height: 22dp;
+    font-size: 13dp;
 }
 
 .btn-tab {
     flex: 1;
-    height: 44dp;
-    padding: 4dp 8dp;
-    line-height: 34dp;
-    font-size: 17dp;
+    min-width: 0;
+    height: 40dp;
+    padding: 4dp 6dp;
+    line-height: 30dp;
+    font-size: 15dp;
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 .btn-tab-active {
@@ -412,60 +633,140 @@ button:active, .btn:active {
 }
 
 .btn-menu-lg {
-    height: 62dp;
-    padding: 8dp 14dp;
-    line-height: 44dp;
-    font-size: 22dp;
-}
-
-.btn-menu-md {
+    display: block;
+    width: auto;
     height: 56dp;
     padding: 8dp 14dp;
     line-height: 38dp;
-    font-size: 19dp;
+    font-size: 20dp;
+}
+
+.btn-menu-md {
+    display: block;
+    width: auto;
+    height: 48dp;
+    padding: 6dp 14dp;
+    line-height: 34dp;
+    font-size: 17dp;
 }
 
 .btn-icon {
-    min-width: 38dp;
-    height: 34dp;
+    min-width: 34dp;
+    height: 32dp;
     padding: 4dp 6dp;
-    line-height: 24dp;
-    font-size: 17dp;
+    line-height: 22dp;
+    font-size: 16dp;
 }
 
-/* Inputs, selects y sliders */
+/* =========================================================================
+ * Inputs, selects, checkboxes y sliders (100% estilizados para RmlUi 6.2)
+ * ========================================================================= */
 input.text {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
     background-color: #FFFFFF;
     border: 1dp #CFC9BC;
     border-radius: 6dp;
-    padding: 8dp 10dp;
-    font-size: 17dp;
+    padding: 7dp 10dp;
+    font-size: 15dp;
     color: #1E2730;
-    min-height: 38dp;
+    height: 36dp;
+    min-width: 0;
 }
 
 input.text:focus {
     border-color: #235382;
 }
 
+/* Checkbox visible (RmlUi no dibuja caja por defecto) */
+input.checkbox {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 22dp;
+    height: 22dp;
+    border: 2dp #596673;
+    border-radius: 5dp;
+    background-color: #FFFFFF;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+input.checkbox:checked {
+    background-color: #2E6F4E;
+    border-color: #1F4E37;
+}
+
+input.checkbox:hover {
+    border-color: #235382;
+}
+
+/* Select completo con flecha, valor recortado y menú desplegable legible */
 select {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    height: 36dp;
+    min-width: 110dp;
     background-color: #FFFFFF;
     border: 1dp #CFC9BC;
     border-radius: 6dp;
-    padding: 6dp 10dp;
-    font-size: 16dp;
+    font-size: 15dp;
     color: #1E2730;
-    min-height: 38dp;
+    padding: 0;
+}
+
+select:focus,
+select:checked {
+    border-color: #235382;
+}
+
+select selectvalue {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    height: 100%;
+    padding: 0 28dp 0 10dp;
+    line-height: 34dp;
+    color: #1E2730;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+select selectarrow {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 26dp;
+    height: 100%;
+    background-color: #EBE7DE;
+    border-left: 1dp #CFC9BC;
+    border-radius: 0 5dp 5dp 0;
 }
 
 select selectbox {
+    display: block;
+    box-sizing: border-box;
     background-color: #FFFFFF;
     border: 1dp #1F3448;
+    border-radius: 6dp;
+    max-height: 190dp;
+    overflow-y: auto;
+    padding: 2dp 0;
+    z-index: 120;
 }
 
 select selectbox option {
-    padding: 8dp 10dp;
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    padding: 7dp 10dp;
+    background-color: #FFFFFF;
     color: #1E2730;
+    font-size: 14dp;
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 select selectbox option:hover,
@@ -474,22 +775,102 @@ select selectbox option:checked {
     color: #F7F5F0;
 }
 
+/* Range slider completo para editor legislativo Lua 5.5.1 */
 input.range {
+    display: block;
+    box-sizing: border-box;
     width: 100%;
-    height: 24dp;
+    height: 26dp;
+    margin-top: 4dp;
 }
 
-/* Barras de relación y votación parlamentaria */
+input.range slidertrack {
+    height: 8dp;
+    margin-top: 9dp;
+    background-color: #D9D3C5;
+    border: 1dp #BFB8A8;
+    border-radius: 4dp;
+}
+
+input.range sliderprogress {
+    height: 8dp;
+    background-color: #235382;
+    border-radius: 4dp;
+}
+
+input.range sliderbar {
+    width: 20dp;
+    height: 20dp;
+    margin-top: 3dp;
+    background-color: #1F3448;
+    border: 2dp #FFFFFF;
+    border-radius: 10dp;
+}
+
+input.range sliderbar:hover,
+input.range sliderbar:active {
+    background-color: #B76E22;
+}
+
+input.range sliderarrowdec,
+input.range sliderarrowinc {
+    width: 0;
+    height: 0;
+}
+
+/* =========================================================================
+ * Rejilla de formularios limpia y estable
+ * ========================================================================= */
+.form-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8dp;
+    margin-bottom: 6dp;
+    min-width: 0;
+}
+
+.form-label {
+    width: 132dp;
+    font-size: 14dp;
+    color: #596673;
+    flex-shrink: 0;
+}
+
+.form-field {
+    flex: 1;
+    min-width: 0;
+}
+
+.field-group {
+    display: block;
+    margin-bottom: 8dp;
+}
+
+.field-label {
+    display: block;
+    font-size: 13dp;
+    color: #596673;
+    font-weight: bold;
+    margin-bottom: 3dp;
+}
+
+/* =========================================================================
+ * Barras de relación y votación parlamentaria
+ * ========================================================================= */
 .rel-bar-track {
+    display: block;
     width: 100%;
     height: 8dp;
     background-color: #EBE7DE;
     border: 1dp #CFC9BC;
     border-radius: 4dp;
     overflow: hidden;
+    margin-top: 4dp;
 }
 
 .rel-bar-fill {
+    display: block;
     height: 100%;
     background-color: #2E6F4E;
 }
@@ -497,13 +878,13 @@ input.range {
 .vote-bar {
     display: block;
     box-sizing: border-box;
-    width: 100%;
+    width: auto;
     height: 12dp;
     background-color: #EBE7DE;
     border: 1dp #CFC9BC;
     border-radius: 6dp;
     overflow: hidden;
-    flex-shrink: 0;
+    margin: 6dp 0 8dp 0;
 }
 
 .vote-bar .vote-yes,
@@ -524,7 +905,7 @@ input.range {
     border-radius: 8dp;
     gap: 6dp;
     color: #F7F5F0;
-    font-size: 15dp;
+    font-size: 14dp;
     font-weight: bold;
 }
 
@@ -533,102 +914,91 @@ input.range {
 .vote-no { background-color: #B45252; border: 1dp #9B2C2C; }
 
 .vote-icon {
-    width: 26dp;
-    height: 26dp;
+    width: 24dp;
+    height: 24dp;
     flex-shrink: 0;
 }
 
-/* Área transparente donde el renderizador Rust OpenGL ES 3.0 dibuja el mapa .glb */
+/* =========================================================================
+ * Área transparente del mapa 3D y paneles laterales
+ * ========================================================================= */
 .map-canvas-slot {
     flex: 1;
     height: 100%;
+    min-width: 0;
     background-color: transparent;
 }
 
 .side-panel-left {
-    width: 345dp;
+    box-sizing: border-box;
+    width: 310dp;
     flex-shrink: 0;
     background-color: #FFFFFF;
     border-right: 1dp #CFC9BC;
-    padding: 12dp;
+    padding: 10dp;
     display: flex;
     flex-direction: column;
-    gap: 10dp;
+    gap: 8dp;
     overflow: hidden;
+    min-height: 0;
 }
 
 .side-panel-right {
-    width: 360dp;
+    box-sizing: border-box;
+    width: 310dp;
     flex-shrink: 0;
     background-color: #FFFFFF;
     border-left: 1dp #1F3448;
-    padding: 14dp;
+    padding: 12dp;
     display: flex;
     flex-direction: column;
-    gap: 10dp;
+    gap: 8dp;
     overflow: hidden;
-}
-
-/* Rejilla de 2 columnas para formularios */
-.form-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 10dp;
-}
-
-.form-label {
-    width: 170dp;
-    font-size: 16dp;
-    color: #596673;
-    flex-shrink: 0;
-}
-
-.form-field {
-    flex: 1;
+    min-height: 0;
 }
 
 .swatch {
-    width: 44dp;
-    height: 34dp;
+    width: 38dp;
+    height: 30dp;
     padding: 0;
     border-radius: 6dp;
     border: 2dp #FFFFFF;
+    flex-shrink: 0;
 }
 
 .swatch-active {
     border: 2dp #1F3448;
 }
 
-.avatar-lg { width: 88dp; height: 88dp; flex-shrink: 0; }
-.avatar-md { width: 72dp; height: 72dp; flex-shrink: 0; }
-.avatar-sm { width: 56dp; height: 56dp; flex-shrink: 0; }
-.avatar-xs { width: 38dp; height: 38dp; flex-shrink: 0; }
+.avatar-lg { width: 78dp; height: 78dp; flex-shrink: 0; }
+.avatar-md { width: 62dp; height: 62dp; flex-shrink: 0; }
+.avatar-sm { width: 48dp; height: 48dp; flex-shrink: 0; }
+.avatar-xs { width: 34dp; height: 34dp; flex-shrink: 0; }
 
+/* Hemiciclo parlamentario y chips de leyenda */
 .hemicycle-box {
     display: block;
-    width: 100%;
+    width: auto;
     text-align: center;
     background-color: #FAF8F3;
     border: 1dp #E0D9CA;
     border-radius: 10dp;
-    padding: 6dp 0 2dp 0;
+    padding: 6dp 4dp 2dp 4dp;
+    margin: 6dp 0;
     box-sizing: border-box;
 }
 
 .hemicycle-img {
     display: inline-block;
-    width: 420dp;
-    height: 218dp;
+    width: 340dp;
+    height: 176dp;
 }
 
 .hemi-legend {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6dp;
-    justify-content: center;
-    margin-top: 2dp;
+    display: block;
+    width: auto;
+    text-align: center;
+    margin: 4dp 0 6dp 0;
 }
 
 .hemi-chip {
@@ -637,17 +1007,132 @@ input.range {
     background-color: #F4F2EC;
     border: 1dp #CFC9BC;
     border-radius: 6dp;
-    padding: 3dp 8dp;
-    font-size: 14dp;
+    padding: 3dp 7dp;
+    margin: 2dp;
+    font-size: 13dp;
     color: #1E2730;
     white-space: nowrap;
 }
 
 .hemi-dot {
     display: inline-block;
-    width: 10dp;
-    height: 10dp;
+    width: 9dp;
+    height: 9dp;
     border-radius: 5dp;
     margin-right: 4dp;
     vertical-align: middle;
+}
+
+/* =========================================================================
+ * Pantalla de carga por etapas (overlay sobre #shell-root)
+ * ========================================================================= */
+.loading-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 500;
+    background-color: #1F3448;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 24dp;
+    box-sizing: border-box;
+}
+
+.loading-card {
+    box-sizing: border-box;
+    width: 560dp;
+    max-width: 92%;
+    background-color: #F4F2EC;
+    border: 2dp #B76E22;
+    border-radius: 16dp;
+    padding: 24dp 28dp;
+    display: block;
+    text-align: center;
+}
+
+.loading-logo {
+    display: inline-block;
+    width: 68dp;
+    height: 68dp;
+    margin-bottom: 8dp;
+}
+
+.loading-title {
+    display: block;
+    font-size: 28dp;
+    font-weight: bold;
+    color: #1F3448;
+    text-align: center;
+    margin-bottom: 2dp;
+}
+
+.loading-subtitle {
+    display: block;
+    font-size: 14dp;
+    color: #B76E22;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 16dp;
+}
+
+.loading-stage {
+    display: block;
+    font-size: 16dp;
+    font-weight: bold;
+    color: #1E2730;
+    text-align: center;
+    margin-bottom: 4dp;
+}
+
+.loading-detail {
+    display: block;
+    font-size: 13dp;
+    color: #596673;
+    text-align: center;
+    margin-bottom: 12dp;
+}
+
+.loading-track {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 14dp;
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    border-radius: 7dp;
+    overflow: hidden;
+    margin-bottom: 6dp;
+}
+
+.loading-fill {
+    display: block;
+    height: 14dp;
+    background-color: #2E6F4E;
+    border-radius: 6dp;
+}
+
+.loading-pct {
+    display: block;
+    font-size: 14dp;
+    font-weight: bold;
+    color: #235382;
+    text-align: right;
+    margin-bottom: 12dp;
+}
+
+.loading-tip {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    background-color: #EBE7DE;
+    border: 1dp #CFC9BC;
+    border-radius: 8dp;
+    padding: 8dp 12dp;
+    font-size: 13dp;
+    color: #596673;
+    text-align: center;
 }

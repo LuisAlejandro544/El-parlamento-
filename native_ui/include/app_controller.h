@@ -115,14 +115,45 @@ private:
         bool valid = false;
     };
 
+    struct LoadingStep {
+        std::string stage_text;
+        std::string detail_text;
+        int progress_pct = 0;
+        std::function<void()> work;
+    };
+
     bool SetupRmlContext(Rml::RenderInterface* iface, int width, int height);
     void ApplyUiScale();
+    void ApplyFontSizeClass();
     static float FontScaleFactor(const std::string& size_key);
     static std::string FontSizeDisplayName(const std::string& size_key);
     bool LoadAssetsAndFonts();
     bool LoadMapAssetsIntoRust(bool for_vulkan);
+    bool LoadMapGlbStage(bool for_vulkan);
+    void LoadMapWorldCountriesStage();
+    void LoadMapPlayableStage(const std::string& cid);
     bool LoadShellDocument();
+    void LoadLoadingOverlay();
+    void BeginLoading(
+        const std::string& title,
+        const std::string& subtitle,
+        const std::string& tip,
+        std::vector<LoadingStep> steps,
+        std::function<void()> on_done = nullptr
+    );
+    void UpdateLoadingOverlay(int pct, const std::string& stage, const std::string& detail);
+    void HideLoadingOverlay();
+    void TickLoading(float delta_sec);
+    void QueueStartupLoading(bool for_vulkan);
+    void NavigateWithLoading(
+        const std::string& screen_id,
+        bool push_history,
+        const std::string& title,
+        const std::string& stage,
+        const std::string& tip
+    );
     void NavigateTo(const std::string& screen_id, bool push_history = true);
+    void MountScreenTemplate(const std::string& screen_id, bool push_history);
     void ReloadUiFromDisk();
     void UpdateChromeBars();
     void UpdateTopBarStats();
@@ -284,6 +315,20 @@ private:
     float m_map_last_x = 0.0f;
     float m_map_last_y = 0.0f;
     bool m_map_dragging = false;
+
+    // Estado de la pantalla de carga por etapas (evita picos de CPU/calor en móvil)
+    bool m_loading_active = false;
+    bool m_loading_frame_shown = false;
+    float m_loading_cooldown = 0.0f;
+    std::vector<LoadingStep> m_loading_steps;
+    size_t m_loading_index = 0;
+    std::function<void()> m_loading_on_done;
+    std::string m_loading_title;
+    std::string m_loading_subtitle;
+    std::string m_loading_tip;
+    std::string m_loading_stage_text;
+    std::string m_loading_detail_text;
+    int m_loading_pct = 0;
 };
 
 #endif // APP_CONTROLLER_H

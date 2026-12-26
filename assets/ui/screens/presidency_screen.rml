@@ -1,32 +1,32 @@
 <div id="screen-presidency" class="screen-pad">
     <div class="row-stretch">
         <!-- Columna izquierda: ficha presidencial, despacho e indicadores -->
-        <div class="scroll-y fill">
-            <div class="card">
-                <div class="row" style="gap: 14dp;">
-                    <img id="pr-portrait" style="width: 92dp; height: 92dp; flex-shrink: 0;" src="svg://portrait/1/Masculine/52/%23235382/120"/>
+        <div class="scroll-y col-half">
+            <div class="scroll-card card">
+                <div class="row" style="gap: 12dp;">
+                    <img id="pr-portrait" class="avatar-lg" src="svg://portrait/1/Masculine/52/%23235382/120"/>
                     <div id="pr-info" class="text-body fill">Presidencia de la República</div>
                 </div>
             </div>
 
-            <div id="pr-status" class="text-feedback"/>
+            <div id="pr-status" class="text-feedback mb-6"/>
 
-            <div class="card">
-                <div class="h3" style="font-size: 19dp;">Despacho Presidencial (Firma o Veto)</div>
-                <div id="pr-desk-list" class="col" style="gap: 8dp;"/>
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Despacho Presidencial (Firma o Veto)</div>
+                <div id="pr-desk-list" class="scroll-card-body"/>
             </div>
 
-            <div class="card">
-                <div class="h3" style="font-size: 19dp;">Indicadores del País</div>
-                <div id="pr-macro" class="text-muted" style="font-size: 15dp;"/>
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Indicadores del País</div>
+                <div id="pr-macro" class="text-muted"/>
             </div>
         </div>
 
         <!-- Columna derecha: boletín de noticias -->
-        <div class="scroll-y fill">
-            <div class="card">
-                <div class="h3" style="font-size: 19dp;">Últimas Noticias Políticas</div>
-                <div id="pr-news-list" class="col" style="gap: 8dp;"/>
+        <div class="scroll-y col-half">
+            <div class="scroll-card card">
+                <div class="h3 mb-6">Últimas Noticias Políticas</div>
+                <div id="pr-news-list" class="scroll-card-body"/>
             </div>
         </div>
     </div>

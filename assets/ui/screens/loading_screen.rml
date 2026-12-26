@@ -1,0 +1,12 @@
+<div id="screen-loading" class="loading-card">
+    <img id="ld-logo" class="loading-logo" src="svg://logo/%231F3448/96"/>
+    <div id="ld-title" class="loading-title">PULSO CÍVICO</div>
+    <div id="ld-subtitle" class="loading-subtitle">Carga progresiva optimizada para móvil</div>
+    <div id="ld-stage" class="loading-stage">Preparando recursos...</div>
+    <div id="ld-detail" class="loading-detail">Iniciando en etapas suaves para evitar picos de calor</div>
+    <div class="loading-track">
+        <div id="ld-fill" class="loading-fill" style="width: 10%;">&#160;</div>
+    </div>
+    <div id="ld-pct" class="loading-pct">10%</div>
+    <div id="ld-tip" class="loading-tip">Consejo: puedes ajustar el tamaño de letra y el límite de FPS en Ajustes.</div>
+</div>

@@ -134,11 +134,8 @@ bool AppController::LoadAssetsAndFonts() {
     return loaded_regular;
 }
 
-bool AppController::LoadMapAssetsIntoRust(bool for_vulkan) {
+bool AppController::LoadMapGlbStage(bool for_vulkan) {
     if (!m_engine || !m_asset_mgr) return false;
-    if (for_vulkan && m_map_assets_vk_loaded) return true;
-    if (!for_vulkan && m_map_assets_gl_loaded) return true;
-
     std::vector<uint8_t> glb = ReadAssetBytes("data/map/world_political_map.glb");
     if (!glb.empty()) {
         std::string res = for_vulkan
@@ -149,25 +146,41 @@ bool AppController::LoadMapAssetsIntoRust(bool for_vulkan) {
             "MapLoader",
             res
         );
-    } else {
-        LogManager::Instance().Log(LogLevel::Warn, "MapLoader", "No se encontró data/map/world_political_map.glb en assets.");
+        if (for_vulkan) m_map_assets_vk_loaded = true;
+        else m_map_assets_gl_loaded = true;
+        return true;
     }
+    LogManager::Instance().Log(LogLevel::Warn, "MapLoader", "No se encontró data/map/world_political_map.glb en assets.");
+    return false;
+}
 
+void AppController::LoadMapWorldCountriesStage() {
+    if (!m_engine || !m_asset_mgr) return;
     std::string world_json = ReadAssetText("data/map/world_countries.json");
     if (!world_json.empty()) {
         pulso_map_load_world_countries_json(m_engine, world_json.c_str());
     }
+}
 
-    for (const char* cid : kPlayableIds) {
-        if (m_playable_jsons.contains(cid)) {
-            std::string json_str = m_playable_jsons[cid].get<std::string>();
-            pulso_map_append_playable_json(m_engine, json_str.c_str());
-        }
+void AppController::LoadMapPlayableStage(const std::string& cid) {
+    if (!m_engine) return;
+    if (m_playable_jsons.contains(cid)) {
+        std::string json_str = m_playable_jsons[cid].get<std::string>();
+        pulso_map_append_playable_json(m_engine, json_str.c_str());
     }
+}
 
-    if (for_vulkan) m_map_assets_vk_loaded = !glb.empty();
-    else m_map_assets_gl_loaded = !glb.empty();
-    return !glb.empty();
+bool AppController::LoadMapAssetsIntoRust(bool for_vulkan) {
+    if (!m_engine || !m_asset_mgr) return false;
+    if (for_vulkan && m_map_assets_vk_loaded) return true;
+    if (!for_vulkan && m_map_assets_gl_loaded) return true;
+
+    bool ok = LoadMapGlbStage(for_vulkan);
+    LoadMapWorldCountriesStage();
+    for (const char* cid : kPlayableIds) {
+        LoadMapPlayableStage(cid);
+    }
+    return ok;
 }
 
 void AppController::LoadGraphicsPrefs() {
