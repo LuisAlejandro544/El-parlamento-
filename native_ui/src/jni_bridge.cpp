@@ -28,7 +28,7 @@
 namespace {
 
 JavaVM* g_vm = nullptr;
-jobject g_bridge_global = nullptr;
+jclass g_bridge_global = nullptr;
 jmethodID g_mid_keyboard = nullptr;
 jmethodID g_mid_fps = nullptr;
 jmethodID g_mid_copy = nullptr;
@@ -146,7 +146,7 @@ Java_org_pulsocivico_simulador_NativeBridge_nativeInit(
     std::lock_guard<std::mutex> lock(g_state_mutex);
 
     if (!g_bridge_global) {
-        g_bridge_global = env->NewGlobalRef(clazz);
+        g_bridge_global = static_cast<jclass>(env->NewGlobalRef(clazz));
         g_mid_keyboard = env->GetStaticMethodID(clazz, "onKeyboardVisibilityChanged", "(Z)V");
         g_mid_fps = env->GetStaticMethodID(clazz, "onFpsLimitChanged", "(I)V");
         g_mid_copy = env->GetStaticMethodID(clazz, "onCopyTextRequested", "(Ljava/lang/String;)V");
