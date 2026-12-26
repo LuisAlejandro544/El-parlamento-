@@ -169,7 +169,7 @@ pub fn build_portrait_svg(
             String::new()
         };
         format!(
-            r#"<polygon points="46.2,80 53.8,80 52.8,100 47.2,100" fill="{ac}"/><polygon points="46.2,80 50,80 49.4,100 47.2,100" fill="#FFFFFF" fill-opacity="0.16"/><polygon points="44.8,76 55.2,76 53.2,82.5 46.8,82.5" fill="{ad}"/>{pocket}"#,
+            r##"<polygon points="46.2,80 53.8,80 52.8,100 47.2,100" fill="{ac}"/><polygon points="46.2,80 50,80 49.4,100 47.2,100" fill="#FFFFFF" fill-opacity="0.16"/><polygon points="44.8,76 55.2,76 53.2,82.5 46.8,82.5" fill="{ad}"/>{pocket}"##,
             ac = ap.accent_hex,
             ad = accent_dark,
             pocket = pocket
@@ -194,7 +194,7 @@ pub fn build_portrait_svg(
 
     let blush_svg = if ap.has_blush {
         format!(
-            r#"<ellipse cx="{bl:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/><ellipse cx="{br:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/>"#,
+            r##"<ellipse cx="{bl:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/><ellipse cx="{br:.1}" cy="57.2" rx="4.6" ry="2.5" fill="#D47470" fill-opacity="0.18"/>"##,
             bl = 50.0 - ap.eye_sep - 2.0,
             br = 50.0 + ap.eye_sep + 2.0
         )

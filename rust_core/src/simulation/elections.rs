@@ -176,7 +176,7 @@ impl PoliticalSimulation {
                     Some(st) => (st.id.clone(), st.name.clone()),
                     None => ("NAT".to_string(), "Nacional".to_string()),
                 };
-                let occupation = (*rng.pick(CANDIDATE_OCCUPATIONS)).to_string();
+                let occupation = rng.pick(CANDIDATE_OCCUPATIONS).to_string();
                 let age = 26 + (rng.next_u64() % 44) as u8;
                 let charisma = rng.range_f32(0.42, 0.96);
                 let loyalty = rng.range_f32(0.55, 0.98);

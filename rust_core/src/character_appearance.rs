@@ -101,11 +101,11 @@ impl CharacterAppearance {
         let mut rng = DetRng::new(seed ^ 0xCAFE_BABE_DEAD_BEEF);
         let accent_hex = sanitize_hex(accent_color_hex);
 
-        let bg_hex = (*rng.pick(BG_TINTS)).to_string();
-        let skin_hex = (*rng.pick(SKIN_TONES)).to_string();
+        let bg_hex = rng.pick(BG_TINTS).to_string();
+        let skin_hex = rng.pick(SKIN_TONES).to_string();
         let skin_shadow_hex = shift_hex_brightness(&skin_hex, -26);
 
-        let mut hair_base = *rng.pick(HAIR_COLORS);
+        let mut hair_base = rng.pick(HAIR_COLORS);
         // Mayor probabilidad de canas en políticos mayores de 52 años
         if age >= 52 && rng.next_f32() < 0.68 {
             hair_base = if rng.next_f32() < 0.50 {
@@ -117,9 +117,9 @@ impl CharacterAppearance {
         let hair_hex = hair_base.to_string();
         let hair_highlight_hex = shift_hex_brightness(&hair_hex, 28);
 
-        let suit_hex = (*rng.pick(SUIT_COLORS)).to_string();
+        let suit_hex = rng.pick(SUIT_COLORS).to_string();
         let suit_shadow_hex = shift_hex_brightness(&suit_hex, -22);
-        let shirt_hex = (*rng.pick(SHIRT_COLORS)).to_string();
+        let shirt_hex = rng.pick(SHIRT_COLORS).to_string();
 
         let eye_roll = rng.next_f32();
         let eye_hex = if eye_roll < 0.66 {
