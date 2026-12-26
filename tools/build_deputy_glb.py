@@ -83,8 +83,10 @@ def make_cylinder_y(
 
 
 def combine_parts(*parts: trimesh.Trimesh) -> trimesh.Trimesh:
+    # Las primitivas de trimesh.creation ya tienen winding hacia afuera y las
+    # transformaciones aplicadas preservan su orientación; evitar fix_normals()
+    # sobre mallas multibody impide que trimesh intente importar scipy.
     merged = trimesh.util.concatenate(list(parts))
-    merged.fix_normals()
     return paint_neutral(merged)
 
 
